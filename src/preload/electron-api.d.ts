@@ -19,6 +19,7 @@ declare global {
     asteriumStudioWake?: DesktopBridge['asteriumStudioWake'];
     asteriumExtensions?: DesktopBridge['asteriumExtensions'];
     asteriumPartnerDiary?: DesktopBridge['asteriumPartnerDiary'];
+    asteriumFeatherBox?: DesktopBridge['asteriumFeatherBox'];
     asteriumMemoryFallback?: DesktopBridge['asteriumMemoryFallback'];
     asteriumAppearance?: DesktopBridge['asteriumAppearance'];
     asteriumAgents?: DesktopBridge['asteriumAgents'];

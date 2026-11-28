@@ -26,6 +26,8 @@ await runAutoTest(async () => {
   await loader.close();
   const conversationId = fixture.activeConversationId;
   const original = fixture.conversations.find(chat => chat.id === conversationId);
+  const savedText = original.messages[0].content;
+  const savedNote = '独立资料里的合成私有标注。';
   const largeOutput = 'x'.repeat(65_535) + '星😀'.repeat(2_000) + '合成工具输出结尾';
   const legacyFile = path.join(profile, 'single-chat-messages.v1.json');
   const projected = {
@@ -90,7 +92,14 @@ await runAutoTest(async () => {
         if (await fetch(endpoint + '/json/version').then(response => response.ok, () => false)) {
           const browser = await chromium.connectOverCDP(endpoint);
           const context = browser.contexts()[0];
-          const page = context.pages().find(candidate => !candidate.url().includes('/startup.html')) ?? await context.waitForEvent('page');
+          const mainDeadline = Date.now() + 15_000;
+          let page;
+          while (Date.now() < mainDeadline) {
+            page = context.pages().find(candidate => !candidate.isClosed() && candidate.url().includes('/index.html'));
+            if (page) break;
+            await new Promise(resolve => setTimeout(resolve, 60));
+          }
+          if (!page) throw new Error('Isolated Electron main page did not open: ' + stderr);
           try {
             await page.getByLabel('主要页面').waitFor({ timeout: 15_000 });
             return { child, browser, page };
@@ -108,7 +117,26 @@ await runAutoTest(async () => {
     let outputId;
     try {
       await first.page.getByText('旧投影补回记录', { exact: true }).waitFor();
+      assert.deepEqual(await first.page.evaluate(async () => (await window.asteriumFeatherBox.list()).entries), []);
+      const favoriteMessage = first.page.locator('#chat-message-' + original.messages[0].id);
+      await favoriteMessage.hover();
+      await favoriteMessage.getByRole('button', { name: '收藏', exact: true }).click();
+      await first.page.getByText('已收入片羽匣', { exact: true }).waitFor();
+      const saved = JSON.parse(await readFile(path.join(profile, 'AsteriumData', 'feather-box.v1.json'), 'utf8'));
+      assert.equal(saved.entries[0].text, savedText);
+      assert.equal(saved.entries[0].author.id, original.partnerId);
+      await first.page.evaluate(async entry => {
+        await window.asteriumFeatherBox.categorize({ kind: 'assign', entryId: entry.id, categoryId: 'warm-moments' });
+      }, saved.entries[0]);
+      await first.page.getByRole('button', { name: '片羽匣', exact: true }).click();
+      const box = first.page.getByRole('dialog', { name: '片羽匣' });
+      await box.getByRole('button', { name: '添加标注' }).click();
+      await box.getByRole('textbox', { name: '我的标注' }).fill(savedNote);
+      await box.getByRole('button', { name: '保存标注' }).click();
+      await box.getByText(savedNote, { exact: true }).waitFor();
+      await box.getByRole('button', { name: '关闭', exact: true }).click();
       const snapshot = await first.page.evaluate(() => window.asteriumConversations.openHistory());
+      assert.ok(!JSON.stringify(snapshot).includes(savedNote));
       generation = snapshot.generation;
       assert.equal(snapshot.conversations.find(chat => chat.id === conversationId).messages[0].id, original.messages[0].id);
       const pageAndSearch = await first.page.evaluate(async id => {
@@ -140,11 +168,7 @@ await runAutoTest(async () => {
       const stale = await first.page.evaluate(() => window.asteriumConversations.migrateHistory({ stale: true }));
       assert.equal(stale.generation, generation);
     } finally {
-      const exit = once(first.child, 'exit');
-      if (process.platform === 'win32') await execute('taskkill.exe', ['/PID', String(first.child.pid), '/T', '/F'], { windowsHide: true });
-      else first.child.kill('SIGKILL');
-      await exit;
-      await first.browser.close();
+      await stopElectron(first);
     }
 
     const staleProjection = JSON.stringify({ version: 1, conversations: {} });
@@ -152,11 +176,25 @@ await runAutoTest(async () => {
     const second = await launch();
     try {
       await second.page.getByText('强退前已保存的合成消息', { exact: true }).waitFor();
+      await second.page.getByRole('button', { name: '片羽匣', exact: true }).click();
+      const box = second.page.getByRole('dialog', { name: '片羽匣' });
+      await box.getByText(savedText, { exact: true }).waitFor();
+      await box.getByText(savedNote, { exact: true }).waitFor();
+      assert.equal(await box.getByRole('combobox', { name: '纸笺分类' }).inputValue(), 'warm-moments');
+      await box.getByRole('button', { name: /^打开纸笺/ }).click();
+      const fullPaper = box.getByRole('region', { name: '纸笺全文' });
+      const card = fullPaper.getByRole('article');
+      await card.getByRole('button', { name: '删除收藏' }).click();
+      await card.getByRole('button', { name: '确认删除' }).click();
+      await box.getByText(/还没有收藏/).waitFor();
+      await box.getByRole('button', { name: '关闭', exact: true }).click();
       const old = await second.page.evaluate(key => localStorage.getItem(key), stateKey);
       assert.equal(old, '{"stale":true}');
       const active = await second.page.evaluate(() => window.asteriumConversations.openHistory());
       assert.equal(active.generation, generation);
       assert.ok(active.conversations.find(chat => chat.id === conversationId).messages.some(message => message.id === 'main-projection-only'));
+      assert.ok(active.conversations.find(chat => chat.id === conversationId).messages.some(message => message.content === savedText));
+      assert.deepEqual(JSON.parse(await readFile(path.join(profile, 'AsteriumData', 'feather-box.v1.json'), 'utf8')).entries, []);
       assert.equal(await readFile(legacyFile, 'utf8'), staleProjection);
       const recovered = await second.page.evaluate(async ({ conversationId, outputId }) => {
         const bridge = window.asteriumConversations;
@@ -168,14 +206,24 @@ await runAutoTest(async () => {
       assert.equal(recovered.text, largeOutput);
       assert.equal(recovered.nextOffset, 65_535);
       assert.equal(recovered.invalid, true);
-      console.log('Isolated Electron recovered the same migration generation, messages and paged tool output after forced exit.');
+      console.log('Isolated Electron recovered the same migration generation, messages, paged tool output and private Feather Box notes after forced exit.');
     } finally {
-      await second.browser.close();
+      await stopElectron(second);
     }
   } finally {
     await new Promise((resolve, reject) => server.httpServer.close(error => error ? reject(error) : resolve()));
   }
 });
+
+async function stopElectron({ child, browser }) {
+  if (child.exitCode === null && child.signalCode === null) {
+    const exit = once(child, 'exit');
+    if (process.platform === 'win32') await execute('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true });
+    else child.kill('SIGKILL');
+    await exit;
+  }
+  await browser.close();
+}
 
 async function reservePort() {
   const server = createTestNetServer();

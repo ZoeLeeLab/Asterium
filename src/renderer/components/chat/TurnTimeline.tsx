@@ -22,6 +22,7 @@ import type { Conversation, Message, TurnOperationCategory, TurnTimelineItem } f
 import { visibleAssistantText } from '../../app/messageQuote';
 import { friendlyRuntimeErrorMessage } from '../../app/runtimeErrorPresentation';
 import { MarkdownContent } from './MarkdownContent';
+import { SelectableMessageText } from './SelectableMessageText';
 import { toolPresentation, type ToolSemantic } from './toolPresentation';
 import { UserInputRow } from './UserInputCard';
 
@@ -73,7 +74,7 @@ export function TurnTimeline({ message, delegationReceipts, partnerName, pending
 
   if (!timeline?.length) return <div className="turn-timeline">
     {receipts.map(receipt => <Fragment key={receipt.id}>{receipt.card}</Fragment>)}
-    {visibleAssistantText(message.content) && <QuoteableText onQuoteSelection={onQuoteSelection}><MarkdownContent onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{visibleAssistantText(message.content)}</MarkdownContent></QuoteableText>}
+    {visibleAssistantText(message.content) && <SelectableMessageText className="assistant-quote-source" onSelection={onQuoteSelection}><MarkdownContent onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{visibleAssistantText(message.content)}</MarkdownContent></SelectableMessageText>}
     {message.toolNote && <details className="timeline-entry state-success"><summary><Check size={15} /><span>{message.toolNote}</span></summary></details>}
     {message.error && <div className="timeline-entry timeline-entry--error state-failure"><CircleAlert size={15} /><span>{friendlyErrorLabel(message.error.message, partnerName)}</span></div>}
   </div>;
@@ -86,7 +87,7 @@ export function TurnTimeline({ message, delegationReceipts, partnerName, pending
     {blocks.map((block) => {
       if (block.kind === 'text') {
         const text = visibleAssistantText(block.text);
-        return text ? <QuoteableText key={block.id} className="turn-text-segment" onQuoteSelection={onQuoteSelection}><MarkdownContent onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{text}</MarkdownContent></QuoteableText> : null;
+        return text ? <SelectableMessageText key={block.id} className="assistant-quote-source turn-text-segment" onSelection={onQuoteSelection}><MarkdownContent onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{text}</MarkdownContent></SelectableMessageText> : null;
       }
       if (block.kind === 'reasoning') return <ReasoningRow key={block.id} row={block.row} partnerName={partnerName} />;
       if (block.kind === 'delegation') return <Fragment key={block.receipt.id}>{block.receipt.card}</Fragment>;
@@ -94,21 +95,6 @@ export function TurnTimeline({ message, delegationReceipts, partnerName, pending
       return <TimelineRow key={block.id} row={block.row} partnerName={partnerName} pendingAuthorization={pendingAuthorization} pendingUserInput={pendingUserInput} onResolveAuthorization={onResolveAuthorization} onResolveUserInput={onResolveUserInput} onOpenArtifact={onOpenArtifact} />;
     })}
   </div>;
-}
-
-function QuoteableText({ children, className = '', onQuoteSelection }: { children: ReactNode; className?: string; onQuoteSelection?: (text: string, x: number, y: number) => void }) {
-  const handleContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented || !onQuoteSelection) return;
-    const selection = window.getSelection();
-    const container = event.currentTarget;
-    const selected = Boolean(selection && !selection.isCollapsed && selection.anchorNode && selection.focusNode);
-    if (selected && (!container.contains(selection!.anchorNode) || !container.contains(selection!.focusNode))) return;
-    const text = selected ? selection!.toString().trim() : '';
-    if (!text) return;
-    event.preventDefault();
-    onQuoteSelection(text, event.clientX, event.clientY);
-  };
-  return <div className={`assistant-quote-source ${className}`.trim()} onContextMenu={handleContextMenu}>{children}</div>;
 }
 
 function ActionGroup({ rows, partnerName, onOpenArtifact }: {

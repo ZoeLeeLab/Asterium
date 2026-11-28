@@ -8,7 +8,7 @@ import { registerAgentIpc } from '../../src/main/agentIpc';
 import { ProjectFileDeletionService } from '../../src/main/project/ProjectFileDeletionService';
 import { ProjectWorkspaceStore } from '../../src/main/project/ProjectWorkspaceStore';
 import { ProjectFileStore } from '../../src/main/project/ProjectFileStore';
-import { DESKTOP_IPC } from '../../src/shared/desktopIpc';
+import { DESKTOP_INVOKE_CHANNELS, DESKTOP_IPC } from '../../src/shared/desktopIpc';
 import type { FileDeletionInspection, FileDeletionResult } from '../../src/shared/projectWorkspace';
 import { testRm } from '../helpers/autoTest.mjs';
 
@@ -32,7 +32,7 @@ beforeEach(async () => {
   await invoke('studioMcpStatus'); sender.send.mockClear();
 });
 afterEach(async () => {
-  try { vi.restoreAllMocks(); await dispose?.(); expect(handlers.size).toBe(0); expect(removed).toHaveLength(230); for (const key of keys) expect(removed.filter(channel => channel === DESKTOP_IPC[key])).toHaveLength(1); }
+  try { vi.restoreAllMocks(); await dispose?.(); expect(handlers.size).toBe(0); expect(removed).toEqual([...DESKTOP_INVOKE_CHANNELS]); for (const key of keys) expect(removed.filter(channel => channel === DESKTOP_IPC[key])).toHaveLength(1); }
   finally { dispose = undefined; await testRm(root, { recursive: true, force: true }); }
 });
 const input = { projectId: 'fixture-project', fileId: 'fixture-file' }, target = { kind: 'project_file' as const, ...input };

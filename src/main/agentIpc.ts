@@ -50,6 +50,8 @@ import { registerMemoryFallbackModelListIpc, registerMemoryFallbackSettingsIpc }
 import { registerMemoryImportIpc } from './ipc/memoryImportIpc';
 import { registerNativeSessionHistoryIpc, registerNativeSessionImportIpc, registerNativeSessionLifecycleIpc, registerNativeSingleBindingIpc } from './ipc/nativeSessionIpc';
 import { registerPartnerDiaryIpc } from './ipc/partnerDiaryIpc';
+import { registerFeatherBoxIpc } from './ipc/featherBoxIpc';
+import { FeatherBoxStore } from './featherBox/FeatherBoxStore';
 import { registerPartnerWorkspaceIpc } from './ipc/partnerWorkspaceIpc';
 import { registerPartnerProfileIpc, registerPartnerProfileRefreshIpc, registerProfileDirectoryIpc, registerUserProfileIpc } from './ipc/profileIpc';
 import { registerProjectFileDeletionIpc, registerProjectFileOpenIpc, registerProjectFileQueryIpc } from './ipc/projectFilesIpc';
@@ -818,6 +820,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   registerProfileDirectoryIpc(ipcMain, profileDataRoot, requireSender);
 
   registerPartnerDiaryIpc(ipcMain, { diaries, diarySettings, diaryCatalog, diaryScheduler, singleChatMessages }, requireSender);
+  registerFeatherBoxIpc(ipcMain, new FeatherBoxStore(path.join(profileDataRoot, 'feather-box.v1.json')), requireSender);
   registerMemoryFallbackModelListIpc(ipcMain, memoryFallbackSettings, apiProviders, requireSender);
   registerMemoryFallbackSettingsIpc(ipcMain, {
     prepareMemoryStorage, memoryFallbackSettings, memoryFallbackScheduler, memoryFallbackInventory,

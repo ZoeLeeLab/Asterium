@@ -92,7 +92,12 @@ async function withMain(run: (fixture: {
     await run({ invoke, poll, checkFinished: () => checked, write, send });
   } finally {
     window.asteriumAgents = undefined; window.asteriumConversations = undefined;
-    try { await dispose?.(); expect(handlers.size).toBe(0); expect(removed).toHaveLength(230); }
+    try {
+      const registered = [...handlers.keys()].sort();
+      await dispose?.();
+      expect(handlers.size).toBe(0);
+      expect(removed.sort()).toEqual(registered);
+    }
     finally { vi.restoreAllMocks(); await testRm(root, { recursive: true, force: true }); }
   }
 }

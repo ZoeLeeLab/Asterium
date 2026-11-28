@@ -11,7 +11,7 @@ import { ConversationAttachmentStore, MAX_MESSAGE_ATTACHMENTS } from '../../src/
 import { ArtifactRegistry } from '../../src/main/security/ArtifactRegistry';
 import { ProjectFileDeliveryCoordinator } from '../../src/main/project/ProjectFileDeliveryCoordinator';
 import { PartnerDelegation } from '../../src/main/runtime/PartnerDelegation';
-import { DESKTOP_IPC } from '../../src/shared/desktopIpc';
+import { DESKTOP_INVOKE_CHANNELS, DESKTOP_IPC } from '../../src/shared/desktopIpc';
 import { CYBERBOSS_CHAT_IMAGE_EXTENSIONS } from '../../src/shared/cyberBossChatAttachments';
 import type { ConversationAttachmentInfo, MessageAttachment, PendingMessageAttachment } from '../../src/shared/agentProtocol';
 import type { SnapshotCleanupPreview, SnapshotCleanupResult } from '../../src/shared/snapshotCleanup';
@@ -66,7 +66,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   try {
-    await dispose?.(); expect(handlers.size).toBe(0); expect(removed).toHaveLength(230);
+    await dispose?.(); expect(handlers.size).toBe(0); expect(removed).toEqual([...DESKTOP_INVOKE_CHANNELS]);
     for (const key of keys) expect(removed.filter(channel => channel === DESKTOP_IPC[key])).toHaveLength(1);
   } finally { dispose = undefined; vi.restoreAllMocks(); await testRm(root, { recursive: true, force: true }); }
 });

@@ -149,6 +149,12 @@
 
 本轮最终完整离线回归为 213 文件／1672 通过／2 既有 TODO；另有真实 Electron 窄范围并行、renderer-only 及 mock 合同检查。没有新产品候选、安装升级、真实 API／CLI 会员服务或外部宿主人工验收。详见 [S5 审计](../../development-data-isolation-s5.md)。
 
+## 片羽匣（开发版）
+
+桌面用户可在单聊中手动保存整条正文或选中文字，并通过右栏「伙伴日记本」下方的入口打开居中阅读窗。纸笺列表和分类栏支持滚动，滚动条隐藏。列表中的正文固定预览一行，超出时显示省略号。收藏以文字快照、说话人标识和收藏时间保存在当前应用资料目录的 `AsteriumData/feather-box.v1.json`，独立于会话历史及伙伴记忆。同一说话人的相同正文只保存一次，最新收藏排在最上面。头像读取当前星丛资料，旧版纯文字收藏保留原内容并使用羽毛占位，缺失的收藏时间留空。桌面用户可按说话人或分类筛选，创建或重命名收藏夹，调整单张纸笺的分类，写、改或清空本机标注。左栏可在当前列表本机搜索正文、说话人和标注，全文详情可确认移除收藏快照及其标注。标注仅通过桌面片羽匣显示，由受信任的主窗口通过固定的 `featherBoxList`、`featherBoxAdd`、`featherBoxCategorize`、`featherBoxUpdateNote` 和 `featherBoxRemoveEntry` IPC 访问。
+
+开发中的代码及拟绑定核验范围见 `src/main/featherBox/FeatherBoxStore.ts`、`src/main/ipc/featherBoxIpc.ts`、`src/renderer/components/featherBox/FeatherBox.tsx`、`tests/unit/featherBox.test.ts`、`tests/feather-box-browser.mjs` 和 `tests/single-chat-history-electron.mjs`。片羽匣待绑定独立代码提交，本条已有核验版本保持原有归属。
+
 ## 搜索当前单聊
 
 单聊顶部的放大镜可搜索当前对话中渲染的消息正文。搜索栏按匹配消息计数，高亮关键词，支持用上下箭头按钮或 Enter、Shift+Enter 跳转。Esc 可关闭搜索栏。切换单聊时清空关键词。左栏的聊天记录搜索按对话筛选，工具卡、引用卡和附件名不计入当前正文搜索。

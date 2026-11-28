@@ -19,6 +19,7 @@ import {
   CircleAlert,
   Copy,
   ExternalLink,
+  Feather,
   FileImage,
   FileSearch,
   FileText,
@@ -62,6 +63,9 @@ import { PartnerQuickCard } from '../components/ui/PartnerQuickCard';
 import { MarkdownContent } from '../components/chat/MarkdownContent';
 import { MessageQuoteCard } from '../components/chat/MessageQuoteCard';
 import { TurnTimeline } from '../components/chat/TurnTimeline';
+import { SelectableMessageText } from '../components/chat/SelectableMessageText';
+import { FeatherBoxLauncher, FeatherBoxModal } from '../components/featherBox/FeatherBox';
+import { useFeatherBox } from '../components/featherBox/useFeatherBox';
 import { FilePreviewPane, type PreviewTab } from '../components/chat/FilePreviewPane';
 import type { Conversation, ConversationArtifact, Message, MessageQuote } from '../types/domain';
 import type { DelegationBatchView } from '../../main/runtime/PartnerDelegation';
@@ -70,8 +74,9 @@ import { assistantMessageText, formatMessageWithQuote } from '../app/messageQuot
 import { partnerStatusLabel } from '../components/chat/partnerStatusLabel';
 import { friendlyRuntimeErrorMessage } from '../app/runtimeErrorPresentation';
 import type { FileDeletionInspection } from '../../shared/projectWorkspace';
+import type { FeatherBoxSave } from '../../shared/featherBox';
 
-type ChatOverlay = 'new-chat' | 'rename-chat' | 'archive-chat' | 'archive-partner' | 'save-artifact' | 'diary' | null;
+type ChatOverlay = 'new-chat' | 'rename-chat' | 'archive-chat' | 'archive-partner' | 'save-artifact' | 'diary' | 'feather-box' | null;
 const emptyDelegationBatches: DelegationBatchView[] = [];
 
 export function ChatPage() {
@@ -279,7 +284,8 @@ export function ChatPage() {
   const [lifecycleError, setLifecycleError] = useState('');
   const [pendingGuidanceByConversation, setPendingGuidanceByConversation] = useState<Record<string, { content: string; quote?: MessageQuote; targetRunId: string; clientMessageId: string; state: 'staged' | 'deferred' | 'sending'; error?: string }>>({});
   const [pendingQuote, setPendingQuote] = useState<MessageQuote>();
-  const [quoteMenu, setQuoteMenu] = useState<{ quote: MessageQuote; x: number; y: number } | null>(null);
+  const [quoteMenu, setQuoteMenu] = useState<{ quote?: MessageQuote; favorite?: FeatherBoxSave; x: number; y: number } | null>(null);
+  const featherBox = useFeatherBox();
   const [workspaceSendRequest, setWorkspaceSendRequest] = useState<{
     conversationId: string;
     content: string;
@@ -1109,13 +1115,14 @@ export function ChatPage() {
     setComposerFocusKey((value) => value + 1);
   };
 
-  const openQuoteSelectionMenu = (message: Message, text: string, x: number, y: number) => {
-    const quote = makeQuote(message, 'selection', text);
-    if (!quote) return;
+  const openTextSelectionMenu = (text: string, x: number, y: number, favoriteAuthor?: FeatherBoxSave['author'], quoteSource?: Message) => {
+    const quote = quoteSource && makeQuote(quoteSource, 'selection', text);
+    const favorite = favoriteAuthor && { text, author: favoriteAuthor };
+    if (!quote && !favorite) return;
     artifactMenuRequest.current += 1;
     setArtifactMenu(null);
     setAttachmentMenu(null);
-    setQuoteMenu({ quote, x, y });
+    setQuoteMenu({ quote, favorite, x, y });
   };
 
   const copyMessage = async (message: Message) => {
@@ -1241,6 +1248,13 @@ export function ChatPage() {
                 const canQuote = !mine && Boolean(quoteText) && !message.isStreaming
                   && (message.runState === undefined || message.runState === 'completed')
                   && (!activeConversation.activeRun || activeConversation.activeRun.runId !== message.runId);
+                const favoriteText = mine ? message.content : quoteText;
+                const canFavorite = Boolean(featherBox.bridge && favoriteText.trim() && !receiptOnly && !message.isStreaming
+                  && message.runState !== 'running' && editingMessageId !== message.id);
+                const favoriteAuthor = canFavorite ? {
+                  id: mine ? userProfile.id : message.authorId,
+                  name: (mine ? userProfile.displayName : author?.publicIdentity.displayName)?.trim() || (mine ? '我' : '伙伴'),
+                } : undefined;
                 const delegationReceipts = batches.map(batch => {
                   const pending = batch.tasks.some(task => task.status === 'queued' || task.status === 'running');
                   const uncertain = batch.tasks.some(task => task.status === 'uncertain');
@@ -1304,9 +1318,11 @@ export function ChatPage() {
                             <div><button type="button" onClick={() => { setEditingMessageId(''); setEditingText(''); }}><X size={14} />取消</button><button type="button" disabled={!editingText.trim() && !message.attachments?.length} onClick={() => { regenerateChatTurn(activeConversation.id, editingText); setEditingMessageId(''); setEditingText(''); }}><Check size={14} />重新生成</button></div>
                           </div> : mine ? <>
                             {message.quote && <MessageQuoteCard quote={message.quote} className="message-quote-card--sent" />}
-                            {message.content && <MarkdownContent className="message-content--user" onLocalArtifactLink={openLocalArtifactLink}>{message.content}</MarkdownContent>}
+                            {message.content && <SelectableMessageText onSelection={favoriteAuthor ? (text, x, y) => openTextSelectionMenu(text, x, y, favoriteAuthor) : undefined}>
+                              <MarkdownContent className="message-content--user" onLocalArtifactLink={openLocalArtifactLink}>{message.content}</MarkdownContent>
+                            </SelectableMessageText>}
                             <MessageAttachmentCards attachments={message.attachments} conversationId={activeConversation.id} onPreview={(attachment) => void openUserAttachment(attachment.id)} onContextMenu={(attachment, x, y) => { setArtifactMenu(null); setQuoteMenu(null); setAttachmentMenu({ id: attachment.id, x, y }); }} />
-                          </> : <TurnTimeline message={message} delegationReceipts={delegationReceipts} partnerName={author?.publicIdentity.displayName ?? '伙伴'} pendingAuthorization={activeConversation.pendingAuthorization} pendingUserInput={activeConversation.pendingUserInput} onResolveAuthorization={(decision, persist) => resolveChatAuthorization(activeConversation.id, decision, persist)} onResolveUserInput={(answers, custom, requestId) => resolveChatUserInput(activeConversation.id, answers, custom, requestId)} onOpenArtifact={openArtifact} onLocalArtifactLink={openLocalArtifactLink} onArtifactContextMenu={openArtifactMenu} onLocalArtifactContextMenu={openLocalArtifactMenu} onQuoteSelection={canQuote ? (text, x, y) => openQuoteSelectionMenu(message, text, x, y) : undefined} />}
+                          </> : <TurnTimeline message={message} delegationReceipts={delegationReceipts} partnerName={author?.publicIdentity.displayName ?? '伙伴'} pendingAuthorization={activeConversation.pendingAuthorization} pendingUserInput={activeConversation.pendingUserInput} onResolveAuthorization={(decision, persist) => resolveChatAuthorization(activeConversation.id, decision, persist)} onResolveUserInput={(answers, custom, requestId) => resolveChatUserInput(activeConversation.id, answers, custom, requestId)} onOpenArtifact={openArtifact} onLocalArtifactLink={openLocalArtifactLink} onArtifactContextMenu={openArtifactMenu} onLocalArtifactContextMenu={openLocalArtifactMenu} onQuoteSelection={canQuote || favoriteAuthor ? (text, x, y) => openTextSelectionMenu(text, x, y, favoriteAuthor, canQuote ? message : undefined) : undefined} />}
                         </div>
                       </div>
                       {retryableCodexMessage?.id === message.id && <div className="run-notice message-retry">
@@ -1315,7 +1331,13 @@ export function ChatPage() {
                         <button className="text-button" type="button" disabled={chatHistorySaving} onClick={() => void retryCodexMessage(activeConversation.id, message.id)}>重试</button>
                       </div>}
                       {showStreamTail && <span className="stream-tail" role="status" aria-label={`${author?.publicIdentity.displayName ?? '伙伴'}仍在工作`}><i /><i /><i /></span>}
-                      {!receiptOnly && <div className="message-actions"><button className={copiedMessageId === message.id ? 'copied' : ''} type="button" onClick={() => void copyMessage(message)} title="复制本段对话">{copiedMessageId === message.id ? <Check size={14} /> : <Copy size={14} />}<span>{copiedMessageId === message.id ? '已复制' : '复制'}</span></button>{canQuote && <button type="button" onClick={() => quoteWholeMessage(message)} title="引用这段回复"><Quote size={14} /><span>引用</span></button>}{canRegenerate && mine && isLatestUser && <button type="button" onClick={() => { setEditingMessageId(message.id); setEditingText(message.content); }} title="编辑并重新生成"><Pencil size={14} /><span>编辑并重新生成</span></button>}{canRegenerate && !mine && isLatestAssistant && <button type="button" onClick={() => regenerateChatTurn(activeConversation.id)} title="重新生成"><RotateCcw size={14} /><span>重新生成</span></button>}</div>}
+                      {!receiptOnly && <div className="message-actions">
+                        <button className={copiedMessageId === message.id ? 'copied' : ''} type="button" onClick={() => void copyMessage(message)} title="复制本段对话">{copiedMessageId === message.id ? <Check size={14} /> : <Copy size={14} />}<span>{copiedMessageId === message.id ? '已复制' : '复制'}</span></button>
+                        {favoriteAuthor && <button type="button" onClick={() => void featherBox.save({ text: favoriteText, author: favoriteAuthor })} title="收藏到片羽匣"><Feather size={14} /><span>收藏</span></button>}
+                        {canQuote && <button type="button" onClick={() => quoteWholeMessage(message)} title="引用这段回复"><Quote size={14} /><span>引用</span></button>}
+                        {canRegenerate && mine && isLatestUser && <button type="button" onClick={() => { setEditingMessageId(message.id); setEditingText(message.content); }} title="编辑并重新生成"><Pencil size={14} /><span>编辑并重新生成</span></button>}
+                        {canRegenerate && !mine && isLatestAssistant && <button type="button" onClick={() => regenerateChatTurn(activeConversation.id)} title="重新生成"><RotateCcw size={14} /><span>重新生成</span></button>}
+                      </div>}
                     </div>
                     {mine && <Avatar name={userProfile.displayName} src={userAvatar} accent="#91a9cf" size="md" />}
                   </article>
@@ -1412,6 +1434,7 @@ export function ChatPage() {
       <div hidden={rails.right} className="rail-resizer rail-resizer--right" role="separator" aria-label="调整右侧栏宽度" aria-orientation="vertical" onPointerDown={(event) => startRailResize('right', event)} />
 
       <aside hidden={rails.right} className="glass-panel right-rail">
+        <div className="chat-right-scroll">
         <PartnerQuickCard
           key={activePartner?.id}
           partner={activePartner}
@@ -1497,12 +1520,18 @@ export function ChatPage() {
             {!participatingProjects.length && <p className="resource-empty">当前伙伴尚未参与项目</p>}
           </div>
         </section>
-        <button className="diary-launcher" type="button" disabled={!activePartner || Boolean(activePartner.managedDataDeletedAt)} onClick={() => setOverlay('diary')} aria-label={`打开${activePartner?.publicIdentity.displayName ?? '伙伴'}的日记本`}>
-          <span className="diary-book" aria-hidden="true"><span /><span /><span /></span>
-          <span className="diary-launcher-copy"><strong>伙伴日记本</strong><small>翻开{activePartner?.publicIdentity.displayName ?? '伙伴'}的日常</small></span>
-          <ChevronRight size={17} aria-hidden="true" />
-        </button>
+        </div>
+        <div className="chat-right-footer">
+          <button className="diary-launcher" type="button" disabled={!activePartner || Boolean(activePartner.managedDataDeletedAt)} onClick={() => setOverlay('diary')} aria-label={`打开${activePartner?.publicIdentity.displayName ?? '伙伴'}的日记本`}>
+            <span className="diary-book" aria-hidden="true"><span /><span /><span /></span>
+            <span className="diary-launcher-copy"><strong>伙伴日记本</strong><small>翻开{activePartner?.publicIdentity.displayName ?? '伙伴'}的日常</small></span>
+            <ChevronRight size={17} aria-hidden="true" />
+          </button>
+          {featherBox.bridge && <FeatherBoxLauncher onOpen={() => setOverlay('feather-box')} />}
+        </div>
       </aside>
+      {overlay === 'feather-box' && featherBox.bridge && <FeatherBoxModal bridge={featherBox.bridge} revision={featherBox.revision} onClose={() => setOverlay(null)} />}
+      {featherBox.bridge && <div className="feather-box-notice" role="status">{featherBox.notice}</div>}
 
       {overlay === 'diary' && activePartner && <DiaryModal key={activePartner.id} partnerId={activePartner.id} onClose={() => setOverlay(null)} />}
 
@@ -1533,7 +1562,10 @@ export function ChatPage() {
           </>}
         </div>;
       })()}
-      {quoteMenu && <div className="artifact-context-menu quote-context-menu" role="menu" aria-label="引用选中内容" style={contextMenuPosition(quoteMenu.x, quoteMenu.y)} onPointerDown={(event) => event.stopPropagation()}><button type="button" role="menuitem" onClick={() => { setPendingQuote(quoteMenu.quote); setQuoteMenu(null); setComposerFocusKey((value) => value + 1); }}><Quote size={14} />引用选中内容</button></div>}
+      {quoteMenu && <div className="artifact-context-menu quote-context-menu" role="menu" aria-label={quoteMenu.favorite ? '选中文字操作' : '引用选中内容'} style={contextMenuPosition(quoteMenu.x, quoteMenu.y)} onPointerDown={(event) => event.stopPropagation()}>
+        {quoteMenu.quote && <button type="button" role="menuitem" onClick={() => { setPendingQuote(quoteMenu.quote); setQuoteMenu(null); setComposerFocusKey((value) => value + 1); }}><Quote size={14} />引用选中内容</button>}
+        {quoteMenu.favorite && <button type="button" role="menuitem" onClick={() => { if (quoteMenu.favorite) void featherBox.save(quoteMenu.favorite); setQuoteMenu(null); }}><Feather size={14} />收藏选中文字</button>}
+      </div>}
 
       {fileDeletionInspection && <FileDeletionModal inspection={fileDeletionInspection} busy={fileDeletionBusy} error={fileDeletionError} onClose={() => { if (!fileDeletionBusy) { setArtifactDeletionTarget(undefined); setFileDeletionInspection(undefined); setFileDeletionError(''); } }} onConfirm={() => void confirmArtifactDeletion()} />}
 

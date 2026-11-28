@@ -12,7 +12,7 @@ import { StudioRoomStore } from '../../src/main/studio/StudioRoomStore';
 import { StudioAttachments } from '../../src/main/studio/StudioAttachments';
 import { NativeThreadBindingStore } from '../../src/main/studio/NativeThreadBindingStore';
 import { MemoryFallbackInventory } from '../../src/main/memory/fallback/MemoryFallbackInventory';
-import { DESKTOP_IPC } from '../../src/shared/desktopIpc';
+import { DESKTOP_INVOKE_CHANNELS, DESKTOP_IPC } from '../../src/shared/desktopIpc';
 import { studioAttachmentConversationId, type StudioRoomSnapshot } from '../../src/shared/studioRuntime';
 import type { MessageAttachment, PendingMessageAttachment } from '../../src/shared/agentProtocol';
 import { testRm } from '../helpers/autoTest.mjs';
@@ -33,7 +33,7 @@ beforeEach(async () => {
   await invoke('studioMcpStatus'); room = await invoke<StudioRoomSnapshot>('studioSyncRoom', metadata); sender.send.mockClear();
 });
 afterEach(async () => {
-  try { vi.restoreAllMocks(); await dispose?.(); expect(handlers.size).toBe(0); expect(removed).toHaveLength(230); for (const key of keys) expect(removed.filter(channel => channel === DESKTOP_IPC[key])).toHaveLength(1); }
+  try { vi.restoreAllMocks(); await dispose?.(); expect(handlers.size).toBe(0); expect(removed).toEqual([...DESKTOP_INVOKE_CHANNELS]); for (const key of keys) expect(removed.filter(channel => channel === DESKTOP_IPC[key])).toHaveLength(1); }
   finally { dispose = undefined; await testRm(root, { recursive: true, force: true }); }
 });
 

@@ -14,7 +14,7 @@ import { PartnerDelegation } from '../../src/main/runtime/PartnerDelegation';
 import { PartnerDiarySettingsStore } from '../../src/main/diary/PartnerDiarySettingsStore';
 import { PartnerDiaryScheduler } from '../../src/main/diary/PartnerDiaryScheduler';
 import { MemoryFallbackInventory } from '../../src/main/memory/fallback/MemoryFallbackInventory';
-import { DESKTOP_IPC } from '../../src/shared/desktopIpc';
+import { DESKTOP_INVOKE_CHANNELS, DESKTOP_IPC } from '../../src/shared/desktopIpc';
 import type { SingleChatHistorySnapshot, SingleChatHistoryWrite } from '../../src/shared/singleChatHistory';
 import type { Conversation } from '../../src/renderer/types/domain';
 import { createTestState } from '../fixtures/applicationState';
@@ -57,7 +57,7 @@ beforeEach(async () => {
   await invoke('studioMcpStatus');
 });
 afterEach(async () => {
-  try { vi.restoreAllMocks(); await dispose?.(); expect(handlers.size).toBe(0); expect(removed).toHaveLength(230);
+  try { vi.restoreAllMocks(); await dispose?.(); expect(handlers.size).toBe(0); expect(removed).toEqual([...DESKTOP_INVOKE_CHANNELS]);
     for (const key of keys) expect(removed.filter(channel => channel === DESKTOP_IPC[key])).toHaveLength(1);
   } finally { dispose = undefined; await testRm(root, { recursive: true, force: true }); }
 });
