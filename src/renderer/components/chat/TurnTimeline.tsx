@@ -68,13 +68,15 @@ export function TurnTimeline({ message, delegationReceipts, partnerName, pending
   const timeline = message.timeline;
   const receipts = delegationReceipts?.length ? delegationReceipts : emptyReceipts;
   const completed = message.runState === 'completed';
+  const cacheParse = !message.isStreaming && (completed || message.runState === undefined);
   const coalescedTimeline = useMemo(() => timeline ? coalesceActionEvents(timeline) : [], [timeline]);
   const blocks = useMemo(() => timeline?.length ? buildTimelineBlocks(timeline, coalescedTimeline, receipts, completed) : [],
     [timeline, coalescedTimeline, receipts, completed]);
+  const liveText = message.isStreaming && blocks.at(-1);
 
   if (!timeline?.length) return <div className="turn-timeline">
     {receipts.map(receipt => <Fragment key={receipt.id}>{receipt.card}</Fragment>)}
-    {visibleAssistantText(message.content) && <SelectableMessageText className="assistant-quote-source" onSelection={onQuoteSelection}><MarkdownContent onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{visibleAssistantText(message.content)}</MarkdownContent></SelectableMessageText>}
+    {visibleAssistantText(message.content) && <SelectableMessageText className="assistant-quote-source" onSelection={onQuoteSelection}><MarkdownContent cacheParse={cacheParse} streaming={message.isStreaming} onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{visibleAssistantText(message.content)}</MarkdownContent></SelectableMessageText>}
     {message.toolNote && <details className="timeline-entry state-success"><summary><Check size={15} /><span>{message.toolNote}</span></summary></details>}
     {message.error && <div className="timeline-entry timeline-entry--error state-failure"><CircleAlert size={15} /><span>{friendlyErrorLabel(message.error.message, partnerName)}</span></div>}
   </div>;
@@ -87,7 +89,7 @@ export function TurnTimeline({ message, delegationReceipts, partnerName, pending
     {blocks.map((block) => {
       if (block.kind === 'text') {
         const text = visibleAssistantText(block.text);
-        return text ? <SelectableMessageText key={block.id} className="assistant-quote-source turn-text-segment" onSelection={onQuoteSelection}><MarkdownContent onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{text}</MarkdownContent></SelectableMessageText> : null;
+        return text ? <SelectableMessageText key={block.id} className="assistant-quote-source turn-text-segment" onSelection={onQuoteSelection}><MarkdownContent cacheParse={cacheParse} streaming={liveText === block} onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{text}</MarkdownContent></SelectableMessageText> : null;
       }
       if (block.kind === 'reasoning') return <ReasoningRow key={block.id} row={block.row} partnerName={partnerName} />;
       if (block.kind === 'delegation') return <Fragment key={block.receipt.id}>{block.receipt.card}</Fragment>;
@@ -102,6 +104,7 @@ function ActionGroup({ rows, partnerName, onOpenArtifact }: {
   partnerName: string;
   onOpenArtifact: (artifactId: string) => void;
 }) {
+  const [hasOpened, setHasOpened] = useState(false);
   const renderRow = (row: ActionClusterRow) => <TimelineRow key={row.id} row={row} partnerName={partnerName}
     onResolveAuthorization={() => undefined} onResolveUserInput={() => undefined} onOpenArtifact={onOpenArtifact} />;
   const actions = rows.filter((row): row is ActionRow => row.kind !== 'file');
@@ -117,7 +120,9 @@ function ActionGroup({ rows, partnerName, onOpenArtifact }: {
   const state = running ? 'running' : failed ? 'failure' : 'success';
 
   return <>
-    <details className={`timeline-tool-group state-${state}`}>
+    <details className={`timeline-tool-group state-${state}`} onToggle={event => {
+      if (!hasOpened && event.currentTarget.open) setHasOpened(true);
+    }}>
       <summary>
         <span>
           {label}
@@ -126,7 +131,7 @@ function ActionGroup({ rows, partnerName, onOpenArtifact }: {
         </span>
         <OutcomeIcon state={state} /><ChevronDown size={12} />
       </summary>
-      <div className="timeline-tool-group__body">{actions.map(renderRow)}</div>
+      <div className="timeline-tool-group__body">{hasOpened && actions.map(renderRow)}</div>
     </details>
     {rows.filter(row => row.kind === 'file').map(renderRow)}
   </>;

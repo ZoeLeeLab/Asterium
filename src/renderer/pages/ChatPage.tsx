@@ -127,6 +127,7 @@ export function ChatPage() {
   } = usePrototype();
   const messageEndRef = useRef<HTMLDivElement>(null);
   const messageListRef = useRef<HTMLDivElement>(null);
+  const messageListObserver = useRef<MutationObserver | undefined>(undefined);
   const previousConversationIdRef = useRef<string | undefined>(undefined);
   const followLatestMessageRef = useRef(true);
   const scrollAnchor = useRef<{ id: string; top: number } | undefined>(undefined);
@@ -255,6 +256,8 @@ export function ChatPage() {
   const [rightRailWidth, setRightRailWidth] = useState(() => readRailWidth('asterium.chat.rightRailWidth', 286, 230, 380));
   const [previewWidth, setPreviewWidth] = useState(() => readRailWidth('asterium.chat.previewWidth', 420, 320, 860));
   const [previewTabs, setPreviewTabs] = useState<PreviewTab[]>([]);
+  const previewTabsRef = useRef(previewTabs);
+  useLayoutEffect(() => { previewTabsRef.current = previewTabs; }, [previewTabs]);
   const [activePreviewId, setActivePreviewId] = useState('');
   const [editingMessageId, setEditingMessageId] = useState('');
   const [editingText, setEditingText] = useState('');
@@ -555,6 +558,10 @@ export function ChatPage() {
       previousScrollTop.current = 0;
     }
     if (!switchedConversation && !followLatestMessageRef.current) return;
+    // A streamed event can update state while its rendered text is unchanged.
+    // Consume actual synchronous mutations here to avoid a second scroll.
+    const observer = messageListObserver.current;
+    if (!switchedConversation && activeConversation?.activeRun && observer && !observer.takeRecords().length) return;
     root.scrollTop = root.scrollHeight;
     followLatestMessageRef.current = true;
   }, [activeConversation, activeConversationId]);
@@ -606,18 +613,20 @@ export function ChatPage() {
   useEffect(() => {
     const root = messageListRef.current;
     if (!root || typeof MutationObserver === 'undefined') return;
-    let pendingScroll: ReturnType<typeof setTimeout> | undefined;
+    let pendingScroll: number | undefined;
     const observer = new MutationObserver(() => {
-      if (!followLatestMessageRef.current) return;
-      if (pendingScroll) clearTimeout(pendingScroll);
-      pendingScroll = setTimeout(() => {
+      if (!followLatestMessageRef.current || pendingScroll !== undefined) return;
+      pendingScroll = window.requestAnimationFrame(() => {
+        pendingScroll = undefined;
         if (followLatestMessageRef.current) root.scrollTop = root.scrollHeight;
-      }, 0);
+      });
     });
     observer.observe(root, { childList: true, subtree: true, characterData: true });
+    messageListObserver.current = observer;
     return () => {
       observer.disconnect();
-      if (pendingScroll) clearTimeout(pendingScroll);
+      messageListObserver.current = undefined;
+      if (pendingScroll !== undefined) window.cancelAnimationFrame(pendingScroll);
     };
   }, [activeConversationId]);
 
@@ -694,7 +703,7 @@ export function ChatPage() {
   }, [pendingGuidanceByConversation, sendChatMessage, state.conversations]);
 
   useEffect(() => {
-    setPreviewTabs([]);
+    setPreviewTabs((current) => current.length ? [] : current);
     setActivePreviewId('');
     setArtifactMenu(null);
     setAttachmentMenu(null);
@@ -857,7 +866,7 @@ export function ChatPage() {
 
   const previewArtifact = useCallback(async (artifact: ConversationArtifact, previewOnly = false) => {
     const artifactId = artifact.id;
-    const existing = previewTabs.some((tab) => tab.id === artifactId);
+    const existing = previewTabsRef.current.some((tab) => tab.id === artifactId);
     setActivePreviewId(artifactId);
     if (existing) {
       if (previewOnly) setPreviewTabs((current) => current.map((tab) => tab.id === artifactId ? { ...tab, previewOnly } : tab));
@@ -871,7 +880,7 @@ export function ChatPage() {
     } catch (error) {
       setPreviewTabs((current) => current.map((item) => item.id === artifactId ? { ...item, error: artifactPreviewError(error, artifact.name) } : item));
     }
-  }, [previewTabs]);
+  }, []);
 
   const openArtifact = (artifactId: string) => {
     if (!activeConversationId) return;
@@ -912,13 +921,13 @@ export function ChatPage() {
       }
       if (action === 'reveal') await bridge.reveal(artifact.id);
       else {
-        const delivery = deliveryRecords?.find((item) => item.artifactRef === artifact.id);
+        const delivery = deliveryRecordsRef.current?.find((item) => item.artifactRef === artifact.id);
         await previewArtifact(delivery ?? { ...artifact, artifactRef: artifact.id }, true);
       }
     } catch {
       if (request === localFileLinkRequest.current) setArtifactActionError({ conversationId: activeConversationId, message: '无法打开此文件链接，请确认交付文件仍可用。' });
     }
-  }, [activeConversationId, deliveryRecords, previewArtifact]);
+  }, [activeConversationId, previewArtifact]);
 
   const openLocalArtifactMenu = useCallback(async (href: string, event: ReactMouseEvent<HTMLElement>) => {
     event.preventDefault();

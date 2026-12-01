@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MarkdownContent } from '../../src/renderer/components/chat/MarkdownContent';
 
@@ -28,6 +28,68 @@ describe('MarkdownContent external links', () => {
     fireEvent.click(screen.getByRole('link', { name: '邮件' }));
     expect(open).not.toHaveBeenCalled();
     open.mockRestore();
+  });
+
+  it('reuses a long reply without changing its markup or keeping the previous link handler', () => {
+    const markdown = [
+      '## 合成历史回复',
+      '[打开交付](C:/fixture/report.md)',
+      '| 字段 | 合成值 |\n| --- | --- |\n| 结果 | **完成** |',
+      ...Array.from({ length: 40 }, (_, index) => `合成段落 ${index} 描述这份示例交付的格式和内容，供渲染回归核对。`),
+    ].join('\n\n');
+    const previousHandler = vi.fn();
+    const first = render(<MarkdownContent cacheParse onLocalArtifactLink={previousHandler}>{markdown}</MarkdownContent>);
+    const originalMarkup = first.container.innerHTML;
+    first.unmount();
+
+    const currentHandler = vi.fn();
+    const revisited = render(<MarkdownContent cacheParse onLocalArtifactLink={currentHandler}>{markdown}</MarkdownContent>);
+    expect(revisited.container.innerHTML).toBe(originalMarkup);
+    fireEvent.click(screen.getByRole('link', { name: '打开交付' }));
+    expect(currentHandler).toHaveBeenCalledWith('C:/fixture/report.md');
+    expect(previousHandler).not.toHaveBeenCalled();
+  });
+
+  it('keeps visible text while a long stream is parsed and displays the final source after completion', () => {
+    class MarkdownWorker {
+      static instance: MarkdownWorker;
+      onmessage?: (event: MessageEvent<string>) => void;
+      postMessage = vi.fn();
+      terminate = vi.fn();
+
+      constructor() { MarkdownWorker.instance = this; }
+
+      finish(source: string) {
+        this.onmessage?.(new MessageEvent('message', {
+          data: JSON.stringify({
+            type: 'root',
+            children: [{ type: 'element', tagName: 'p', properties: {}, children: [{ type: 'text', value: source }] }],
+          }),
+        }));
+      }
+    }
+
+    vi.stubGlobal('Worker', MarkdownWorker);
+    try {
+      const first = '合成回复 '.repeat(2_100).trim();
+      const final = first + ' 末尾内容';
+      const view = render(<MarkdownContent streaming>{first}</MarkdownContent>);
+      const worker = MarkdownWorker.instance;
+      expect(screen.getByText(first)).toBeInTheDocument();
+      expect(worker.postMessage.mock.calls).toEqual([[first]]);
+      view.rerender(<MarkdownContent streaming>{first + ' 中间内容'}</MarkdownContent>);
+      view.rerender(<MarkdownContent>{final}</MarkdownContent>);
+      expect(screen.getByText(first)).toBeInTheDocument();
+      expect(worker.postMessage.mock.calls).toEqual([[first]]);
+
+      act(() => worker.finish(first));
+      expect(worker.postMessage.mock.calls).toEqual([[first], [final]]);
+      act(() => worker.finish(final));
+      expect(screen.getByText(final)).toBeInTheDocument();
+      expect(worker.terminate).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('renders Mermaid fences on demand and copies their source', async () => {

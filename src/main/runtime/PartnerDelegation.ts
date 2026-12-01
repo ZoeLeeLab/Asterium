@@ -97,8 +97,12 @@ function sameTurn(a: DelegationOwner, b: DelegationOwner) {
   return a.conversationId === b.conversationId && a.partnerId === b.partnerId && a.turnId === b.turnId;
 }
 
+const cachedConversationLimit = 8;
+
 export class PartnerDelegation {
   private readonly store: AtomicJsonStore<Database>;
+  private readonly listCache = new Map<string, DelegationBatchView[]>();
+  private listCachePath?: string;
   private readonly active = new Map<string, { target: string; controller: AbortController }>();
   private readonly waits = new Map<string, Set<AbortController>>();
   private readonly interruptedTurns = new Set<string>();
@@ -108,7 +112,7 @@ export class PartnerDelegation {
   private closed = false;
   private readonly ready: Promise<void>;
 
-  constructor(file: AtomicJsonStorePath, private readonly execute: ExecuteTask, private readonly changed: () => void = () => undefined) {
+  constructor(private readonly file: AtomicJsonStorePath, private readonly execute: ExecuteTask, private readonly changed: () => void = () => undefined) {
     this.store = new AtomicJsonStore({ filePath: file, empty: (): Database => ({ version: 1, batches: [] }), decode: value => database.parse(value) });
     this.ready = this.store.runExclusive(async () => {
       const data = await this.store.readNow();
@@ -137,7 +141,7 @@ export class PartnerDelegation {
         task.status = task.review?.requestId ? 'uncertain' : 'interrupted';
         dirty = true;
       }
-      if (dirty) await this.store.writeNow(data);
+      if (dirty) await this.writeDatabase(data);
     });
     void this.ready.catch(() => console.error('Delegation records could not be recovered.'));
   }
@@ -166,7 +170,7 @@ export class PartnerDelegation {
       const created: DelegationBatch = { ...owner, id: randomUUID(), requestId, createdAt: Date.now(), tasks: prepared };
       if (target) created.delivery = { destination: destination.parse(target), state: 'pending', clientMessageId: `delegation-result:${created.id}` };
       data.batches.push(created);
-      await this.store.writeNow(data);
+      await this.writeDatabase(data, owner.conversationId);
       return created;
     });
     this.changed();
@@ -176,7 +180,32 @@ export class PartnerDelegation {
 
   async list(conversationId: string) {
     await this.ready;
-    return (await this.store.read()).batches.filter(item => item.conversationId === conversationId).map(batchView);
+    const batches = await this.store.runExclusive(async () => {
+      const file = typeof this.file === 'function' ? this.file() : this.file;
+      if (this.listCachePath !== file) {
+        this.listCache.clear();
+        this.listCachePath = file;
+      }
+      const cached = this.listCache.get(conversationId);
+      const view = cached ?? (await this.store.readNow()).batches
+        .filter(batch => batch.conversationId === conversationId).map(batchView);
+      if (cached) this.listCache.delete(conversationId);
+      this.listCache.set(conversationId, view);
+      if (this.listCache.size > cachedConversationLimit) {
+        const oldest = this.listCache.keys().next().value;
+        if (oldest !== undefined) this.listCache.delete(oldest);
+      }
+      return view;
+    });
+    return structuredClone(batches);
+  }
+
+  private async writeDatabase(data: Database, ...conversationIds: string[]) {
+    // Call within the store transaction so lists cannot see the new file
+    // alongside a stale view. A failed write leaves the existing view valid.
+    await this.store.writeNow(data);
+    if (conversationIds.length === 0) this.listCache.clear();
+    else for (const id of conversationIds) this.listCache.delete(id);
   }
 
   async resumeReviews(conversationId: string) {
@@ -190,7 +219,7 @@ export class PartnerDelegation {
       if (!tasks.length) return false;
       this.nextReviewLookup.set(conversationId, Date.now() + 5_000);
       for (const task of tasks) task.status = 'queued';
-      await this.store.writeNow(data);
+      await this.writeDatabase(data, conversationId);
       return true;
     });
     if (queued) this.schedule();
@@ -248,7 +277,7 @@ export class PartnerDelegation {
       if (!batch || batch.summaryState || !canSummarize(batch) || (batch.delivery && batch.delivery.state !== 'pending')) return false;
       batch.summaryState = state;
       if (turnId) batch.summaryTurnId = turnId;
-      await this.store.writeNow(data);
+      await this.writeDatabase(data, batch.conversationId);
       return true;
     });
   }
@@ -264,7 +293,7 @@ export class PartnerDelegation {
         batch.summaryState = result ? 'done' : 'interrupted';
         if (result) batch.summary = result.text;
       }
-      await this.store.writeNow(data);
+      await this.writeDatabase(data, batch.conversationId);
     });
     this.changed();
   }
@@ -283,7 +312,7 @@ export class PartnerDelegation {
         else delete batch.summaryState;
         delete batch.summaryTurnId;
       }
-      await this.store.writeNow(data);
+      await this.writeDatabase(data, ...batches.map(batch => batch.conversationId));
     });
     this.changed();
   }
@@ -328,7 +357,7 @@ export class PartnerDelegation {
       if (patch.state === 'starting' && (batch.summaryState || !canSummarize(batch))) return false;
       Object.assign(batch.delivery, patch);
       if (patch.state === 'completed') { batch.summaryState = 'done'; batch.summary = summary; }
-      await this.store.writeNow(data);
+      await this.writeDatabase(data, batch.conversationId);
       return true;
     });
   }
@@ -360,7 +389,7 @@ export class PartnerDelegation {
             previousInputs: [...(batch.delivery.previousInputs ?? []), { clientMessageId: batch.delivery.clientMessageId, runId: batch.delivery.runId }] };
         }
       }
-      await this.store.writeNow(data);
+      await this.writeDatabase(data, conversationId);
       if (action === 'cancel') this.active.get(taskId)?.controller.abort();
     });
     this.changed();
@@ -375,7 +404,7 @@ export class PartnerDelegation {
       const removed = data.batches.filter(batch => batch.conversationId === conversationId);
       if (!removed.length) return;
       data.batches = data.batches.filter(batch => batch.conversationId !== conversationId);
-      await this.store.writeNow(data);
+      await this.writeDatabase(data, conversationId);
       for (const batch of removed) for (const task of batch.tasks) this.active.get(task.id)?.controller.abort();
     });
     this.changed();
@@ -383,6 +412,7 @@ export class PartnerDelegation {
 
   close() {
     this.closed = true;
+    this.listCache.clear();
     for (const run of this.active.values()) run.controller.abort();
   }
 
@@ -409,7 +439,7 @@ export class PartnerDelegation {
           const lookupOnly = Boolean(task.review?.requestId);
           if (task.review && !task.review.requestId) task.review.requestId = randomUUID();
           task.status = 'running';
-          await this.store.writeNow(data);
+          await this.writeDatabase(data, batch.conversationId);
           this.active.set(task.id, { target: task.targetPartnerId, controller });
           if (this.closed) controller.abort();
           return { batch, task, controller, lookupOnly };
@@ -451,7 +481,7 @@ export class PartnerDelegation {
         delete stored.reason;
         Object.assign(stored, outcome);
         if (task.review && outcome.status !== 'uncertain' && outcome.reason !== 'DELEGATION_REVIEW_BUSY') delete stored.reviewDraft;
-        await this.store.writeNow(data);
+        await this.writeDatabase(data, batch.conversationId);
       });
       this.changed();
     } finally {

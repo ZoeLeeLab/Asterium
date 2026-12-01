@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { TurnTimeline } from '../../src/renderer/components/chat/TurnTimeline';
 import type { Message } from '../../src/renderer/types/domain';
@@ -267,7 +267,7 @@ describe('user-facing runtime presentation', () => {
     expect(screen.getByText('本地伙伴冲浪回来了')).toBeVisible();
   });
 
-  it('folds three repeated operations while keeping a separate short mixed segment inline', () => {
+  it('folds three repeated operations while keeping a separate short mixed segment inline', async () => {
     const timeline: NonNullable<Message['timeline']> = [
       ...['first', 'second', 'third'].map((id, sequence) => ({
         id, sequence, kind: 'tool' as const, toolCallId: id, toolName: 'commandExecution', summary: '运行命令', state: 'success' as const,
@@ -281,15 +281,16 @@ describe('user-facing runtime presentation', () => {
       onResolveAuthorization={vi.fn()} onResolveUserInput={vi.fn()} onOpenArtifact={vi.fn()} />);
     const summary = screen.getByText('电脑操作 3 次').closest('summary')!;
     expect(summary.parentElement).not.toHaveAttribute('open');
+    expect(within(summary.parentElement!).queryByText('测试伙伴从电脑里忙完回来了')).not.toBeInTheDocument();
     expect(screen.getByText('测试伙伴看完 文件 了')).toBeVisible();
     expect(screen.getByText('测试伙伴冲浪回来了')).toBeVisible();
     expect(screen.getByText('测试伙伴把图片画好了')).toBeVisible();
     fireEvent.click(summary);
     expect(summary.parentElement).toHaveAttribute('open');
-    expect(within(summary.parentElement!).getAllByText('测试伙伴从电脑里忙完回来了')).toHaveLength(3);
+    expect(await within(summary.parentElement!).findAllByText('测试伙伴从电脑里忙完回来了')).toHaveLength(3);
   });
 
-  it('keeps a long mixed segment collapsed through progress while exposing failures and file deliveries', () => {
+  it('keeps a long mixed segment collapsed through progress while exposing failures and file deliveries', async () => {
     const timeline: NonNullable<Message['timeline']> = [
       { id: 'read', sequence: 1, kind: 'tool', toolCallId: 'read', toolName: 'read_file', summary: '读取文件', state: 'success' },
       { id: 'web', sequence: 2, kind: 'tool', toolCallId: 'web', toolName: 'mcp__fixture__web_search', summary: '查资料', state: 'success' },
@@ -307,9 +308,9 @@ describe('user-facing runtime presentation', () => {
     expect(screen.getByRole('button', { name: /结果\.md/ })).toBeVisible();
 
     fireEvent.click(summary);
-    expect([...details.querySelectorAll('.timeline-operation > span')].map(row => row.textContent)).toEqual([
+    await waitFor(() => expect([...details.querySelectorAll('.timeline-operation > span')].map(row => row.textContent)).toEqual([
       '测试伙伴看完 文件 了', '测试伙伴冲浪回来了', '电脑操作没有完成', '测试伙伴正在画图…',
-    ]);
+    ]));
     view.rerender(<TurnTimeline {...props} message={{ ...baseMessage, timeline: [...timeline,
       { id: 'image-end', sequence: 6, kind: 'tool', toolCallId: 'image', summary: '画图结束', state: 'success' },
     ] }} />);

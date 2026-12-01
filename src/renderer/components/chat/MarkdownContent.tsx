@@ -3,6 +3,12 @@ import { isValidElement, memo, type MouseEvent as ReactMouseEvent, type ReactNod
 import ReactMarkdown, { defaultUrlTransform, type Components, type UrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { isLocalArtifactLink } from '../../../shared/artifactLinks';
+import { cacheChatMarkdownParse } from './chatMarkdownParseCache';
+import { useStreamingMarkdown } from './useStreamingMarkdown';
+
+const chatRemarkPlugins = [remarkGfm];
+const cachedChatRemarkPlugins = [remarkGfm, cacheChatMarkdownParse];
+const noStudioAnnotations: never[] = [];
 
 let mermaidModule: Promise<typeof import('mermaid')> | undefined;
 let mermaidRenderQueue = Promise.resolve();
@@ -133,15 +139,19 @@ export interface StudioRenderedMention {
 export const MarkdownContent = memo(function MarkdownContent({
   children,
   className = '',
-  studioReferences = [],
-  studioReferenceAuthors = [],
-  studioMentions = [],
+  cacheParse = false,
+  streaming = false,
+  studioReferences = noStudioAnnotations,
+  studioReferenceAuthors = noStudioAnnotations,
+  studioMentions = noStudioAnnotations,
   onStudioReference,
   onLocalArtifactLink,
   onLocalArtifactContextMenu,
 }: {
   children: string;
   className?: string;
+  cacheParse?: boolean;
+  streaming?: boolean;
   studioReferences?: StudioMessageReference[];
   studioReferenceAuthors?: string[];
   studioMentions?: StudioRenderedMention[];
@@ -150,6 +160,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   onLocalArtifactContextMenu?: (href: string, event: ReactMouseEvent<HTMLElement>) => void;
 }) {
   const isUserMessage = className.split(/\s+/).includes('message-content--user');
+  const { source, tree } = useStreamingMarkdown(children, streaming);
   const annotations = useMemo(() => createStudioAnnotationPlugin(studioReferences, studioReferenceAuthors, studioMentions), [studioMentions, studioReferenceAuthors, studioReferences]);
   const components = useMemo<Components>(() => ({
     ...markdownComponents,
@@ -190,16 +201,19 @@ export const MarkdownContent = memo(function MarkdownContent({
       >{label}</a>;
     },
   }), [onLocalArtifactContextMenu, onLocalArtifactLink, onStudioReference]);
-  return (
-    <div className={`markdown-content ${className}`.trim()}>
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={isUserMessage ? [userMessageBlockSpacing, annotations] : [annotations]}
-        components={components}
-        urlTransform={onLocalArtifactLink ? chatLinkUrlTransform : undefined}
-      >{children}</ReactMarkdown>
-    </div>
-  );
+  const rendersLocalLinks = Boolean(onLocalArtifactLink);
+  const remarkPlugins = tree ? undefined : cacheParse ? cachedChatRemarkPlugins : chatRemarkPlugins;
+  const body = useMemo(() => {
+    const rehypePlugins = isUserMessage ? [userMessageBlockSpacing, annotations] : [annotations];
+    if (tree) rehypePlugins.unshift(() => () => JSON.parse(tree) as HastNode);
+    return <ReactMarkdown
+      remarkPlugins={remarkPlugins}
+      rehypePlugins={rehypePlugins}
+      components={components}
+      urlTransform={rendersLocalLinks ? chatLinkUrlTransform : undefined}
+    >{tree ? '' : source}</ReactMarkdown>;
+  }, [annotations, components, isUserMessage, remarkPlugins, rendersLocalLinks, source, tree]);
+  return <div className={`markdown-content ${className}`.trim()}>{body}</div>;
 });
 
 interface HastNode {

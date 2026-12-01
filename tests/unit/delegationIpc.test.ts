@@ -123,6 +123,20 @@ it('keeps delegation review lookup, foreground interruption, cancellation and re
       const reviewCalls = fixture.execute.mock.calls.filter(([, task]) => task.id === reviewId);
       expect(reviewCalls.map(([, , , lookupOnly]) => lookupOnly)).toEqual([false, true]);
       expect(reviewCalls[1][1].review?.requestId).toBe(reviewCalls[0][1].review?.requestId);
+
+      fixture.execute.mockRejectedValueOnce(new Error('DELEGATION_CHAT_UNCERTAIN'));
+      const attachment = await delegation.submit({ ...owner, turnId: 'fixture-attachment-turn' }, 'fixture-attachment', taskInput, async () => ({
+        existingChat: { threadId: 'fixture-thread', message: 'Read the fixture attachment.' },
+      }));
+      const attachmentStatus = expect.objectContaining({ id: attachment.tasks[0].id, status: 'uncertain', externalAttachment: true });
+      await vi.waitFor(async () => {
+        expect((await delegation.list(owner.conversationId)).flatMap(batch => batch.tasks)).toContainEqual(attachmentStatus);
+      });
+      const resumeReviews = vi.spyOn(delegation, 'resumeReviews');
+      try {
+        expect(await readTasks()).toContainEqual(attachmentStatus);
+        expect(resumeReviews).not.toHaveBeenCalled();
+      } finally { resumeReviews.mockRestore(); }
     } finally {
       await dispose();
     }
