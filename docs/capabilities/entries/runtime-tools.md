@@ -49,6 +49,11 @@
     "src/main/runtime/RuntimeToolBindings.ts",
     "src/main/runtime/DelegationExecutor.ts",
     "src/main/runtime/DelegationToolHandler.ts",
+    "src/main/runtime/ExistingPartnerAttachmentDelegation.ts",
+    "src/main/runtime/DelegationDocuments.ts",
+    "src/main/runtime/DelegationDocumentHost.ts",
+    "src/renderer/delegationExtraction.ts",
+    "src/shared/delegationDocuments.ts",
     "src/main/runtime/SessionMaintenanceRuntime.ts",
     "src/main/runtime/ExistingThreadService.ts",
     "src/main/studio/StudioTurnRuntime.ts"
@@ -69,6 +74,10 @@
     "tests/unit/studioAttachments.test.ts",
     "tests/unit/partnerRuntimePort.test.ts",
     "tests/unit/existingPartnerReview.test.ts",
+    "tests/unit/existingPartnerAttachmentDelegation.test.ts",
+    "tests/unit/delegationDocuments.test.ts",
+    "tests/delegation-documents-electron.mjs",
+    "tests/renderer/DelegationOriginalAttachments.test.tsx",
     "tests/unit/delegationAccess.test.ts",
     "tests/unit/partnerDelegation.test.ts",
     "tests/unit/delegationResultDelivery.test.ts",
@@ -101,7 +110,7 @@
     "docs/agent-ipc-final-service-granularity.md",
     "docs/agent-ipc-final-service-verification-20261124.md"
   ],
-  "lastVerifiedCommit": "4ed57df4cab29444a48ad9f8b128e1dbc0ad5045"
+  "lastVerifiedCommit": "913bb07a691cb034ffa8727d4908bf901ac7061e"
 }
 ---
 
@@ -136,11 +145,11 @@ CLI 子进程单独关闭后台自更新，不更改用户全局设置，仍由�
 
 接回伙伴的 Markdown 复核使用现有 v1 接口，发送一份 Markdown 文件和简短说明，回执回到发起单聊任务卡。详见 [接回伙伴复核契约](../../existing-partner-review-v1.md)。
 
-开发中的普通附件转交复用接收方已开放的普通文件 v1 能力和原线程。单份 Markdown 继续使用专用复核，其他格式或多件附件使用普通消息提交原始字节和任务说明。本次只接受用户在本轮选定且绑定到原消息的附件快照，派单与提交前复查格式、限额及线程。回复按原消息 ID 匹配，无消息 ID 时要求原提交回显和本次唯一回执标记。确认后回到发起任务卡。已提交却无法确认的任务保留待确认，普通附件通道没有专用复核的查询接口，重启后不重复提交。普通消息可见性由接收方部署决定。独立核验绑定待代码提交。
+普通附件转交复用接收方已开放的普通文件 v1 能力和原线程。单份 Markdown 继续使用专用复核，其他格式或多件附件使用普通消息提交原始字节和任务说明。本次只接受用户在本轮选定且绑定到原消息的附件快照，派单与提交前复查格式、限额及线程。回复按原消息 ID 匹配，无消息 ID 时要求原提交回显和本次唯一回执标记。确认后回到发起任务卡。已提交却无法确认的任务保留待确认，普通附件通道没有专用复核的查询接口，重启后不重复提交。普通消息可见性由接收方部署决定。已在明确授权的隔离连接用合成 ZIP 核对原件可读及回执回到发起任务卡。
 
-开发中的文档提取为本机 Codex、Claude 和 API 委派共用。Main 只读取本轮明确选中、绑定原消息的附件快照并复核哈希。TXT、MD、CSV、JSON 读取 UTF-8 正文，PDF、DOCX、XLSX、PPTX 在无 Preload 和 Node 的独立沙箱窗口内解析，解析每件最多 20 秒。PDF 保留原页码，XLSX 保留工作表顺序、名称和单元格范围，PPTX 按演示顺序保留正文。Word 正文、PDF 文字层、单元格显示值及幻灯片正文是提取范围。扫描 OCR、公式执行、ZIP 作为文档解包与原版式交付不在此范围内。
+文档提取为本机 Codex、Claude 和 API 委派共用。Main 只读取本轮明确选中、绑定原消息的附件快照并复核哈希。TXT、MD、CSV、JSON 读取 UTF-8 正文，PDF、DOCX、XLSX、PPTX 在无 Preload 和 Node 的独立沙箱窗口内解析，解析每件最多 20 秒。PDF 保留原页码，XLSX 保留工作表顺序、名称和单元格范围，PPTX 按演示顺序保留正文。Word 正文、PDF 文字层、单元格显示值及幻灯片正文是提取范围。扫描 OCR、公式执行、ZIP 作为文档解包与原版式交付不在此范围内。
 
-每件纯文本上限 160,000 字节，其余使用 20 MiB 附件快照上限。任务说明及提取文字合计最多 40,000 字符。PDF 最多解析前 100 页，PPTX 最多解析前 100 张幻灯片。表格最多解析前 24 个工作表，每表前 500 行及使用范围起点后的 128 列。超出结构上限或部分页面无文本时，发送给伙伴的材料标记为部分提取。新文档提取失败、没有正文或超限时，使用现有任务卡的失败状态和原因字段，该项任务不会提交给接收伙伴。核验使用合成文档和隔离 Electron，独立代码绑定待提交。
+每件纯文本上限 160,000 字节，其余使用 20 MiB 附件快照上限。任务说明及提取文字合计最多 40,000 字符。PDF 最多解析前 100 页，PPTX 最多解析前 100 张幻灯片。表格最多解析前 24 个工作表，每表前 500 行及使用范围起点后的 128 列。超出结构上限或部分页面无文本时，发送给伙伴的材料标记为部分提取。新文档提取失败、没有正文或超限时，使用现有任务卡的失败状态和原因字段，该项任务不会提交给接收伙伴。合成文档和隔离 Electron 的核验绑定见上方 lastVerifiedCommit。
 
 Markdown 复核阶段的代码提交为 `a8c1a7838c732fa834d23cc463dff39d393f44cb`。该阶段仓库内验证覆盖模拟宿主的文件上传、同 ID 恢复查询、忙碌重试和界面回卡，实际连接与验收原件在私有环境留存；本轮结构化 SHA 与验证范围见上方源码增量和委派任务权限记录。
 
