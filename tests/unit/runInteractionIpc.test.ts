@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { BrowserWindow, IpcMain } from 'electron';
@@ -19,7 +19,7 @@ import { PartnerDiaryCatalog } from '../../src/main/diary/PartnerDiaryCatalog';
 import { CyberBossBridgeClient } from '../../src/main/adapters/CyberBossBridgeClient';
 import type { DelegationBatchView } from '../../src/main/runtime/PartnerDelegation';
 import { DESKTOP_IPC } from '../../src/shared/desktopIpc';
-import { AGENT_PROTOCOL_VERSION, type ResolveUserInputCommand, type SendGuidanceCommand, type SendGuidanceResult } from '../../src/shared/agentProtocol';
+import { AGENT_PROTOCOL_VERSION, type MessageAttachment, type PendingMessageAttachment, type ResolveUserInputCommand, type SendGuidanceCommand, type SendGuidanceResult } from '../../src/shared/agentProtocol';
 import { MockAdapter } from '../helpers/MockAdapter';
 import { testRm } from '../helpers/autoTest.mjs';
 
@@ -225,6 +225,8 @@ it.each([
     vi.spyOn(StudioRuntimeCatalog.prototype, 'partner').mockImplementation(id => id === remote.partnerId ? remote as never : undefined);
     vi.spyOn(PartnerDiaryCatalog.prototype, 'current').mockReturnValue({ identity: { sourceMode: 'existing_thread', available: true }, existing: { serviceUrl: 'https://review.example.test', credentialRef: 'fixture-review', threadId: 'fixture-review-thread' } });
     vi.spyOn(CyberBossBridgeClient.prototype, 'reviewCapability').mockResolvedValue({ version: 1, threadId: 'fixture-review-thread' });
+    vi.spyOn(CyberBossBridgeClient.prototype, 'checkSession').mockResolvedValue({ threadId: 'fixture-review-thread' });
+    vi.spyOn(CyberBossBridgeClient.prototype, 'chatFileCapabilities').mockResolvedValue(undefined);
     const submit = vi.spyOn(CyberBossBridgeClient.prototype, 'submitReview').mockImplementation(async request => ({ version: 1, requestId: request.requestId, threadId: request.threadId, status: 'succeeded', result: '合成委派结果' }));
     const request = apiRequest();
     await invoke(DESKTOP_IPC.sendApiMessage, { ...request, command: { ...request.command, execution: { permissionMode: row.permissionMode, planMode: row.planMode },
@@ -263,6 +265,57 @@ it('keeps local runtime grant enforcement after validation and does not add a pa
     await expect(invoke(DESKTOP_IPC.sendMessage, localRequest())).rejects.toThrow('PARTNER_ROOT_GRANT_REQUIRED');
     await expect(invoke(DESKTOP_IPC.sendMessage, { ...localRequest(), partnerId: '' })).rejects.toThrow('PARTNER_ROOT_GRANT_REQUIRED');
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+it('delegates a staged original attachment through Main and returns it on the source IPC task list', async () => {
+  await withRunInteraction(async invoke => {
+    const threadId = 'fixture-chat-attachment-thread';
+    const recipient = { partnerId: 'fixture-file-recipient', sourceMode: 'existing_thread', available: true, publicIdentity: { displayName: '合成接收伙伴' }, runtime: { kind: 'unsupported' } } as const;
+    const bytes = Buffer.from('名称,数量\n示例,1\n');
+    const file = path.join(electron.userData, 'example.csv');
+    await writeFile(file, bytes);
+    const sourceMessage = { messageId: 'fixture-csv-message', authorType: 'user', authorId: 'fixture-user', content: '请转交合成附件。', createdAt: '12:00' };
+    const [pending] = await invoke(DESKTOP_IPC.attachmentStageFiles, [file]) as PendingMessageAttachment[];
+    const attachments = await invoke(DESKTOP_IPC.attachmentCommit, {
+      conversationId: target.conversationId, messageId: sourceMessage.messageId, selectionIds: [pending.selectionId],
+    }) as MessageAttachment[];
+    vi.spyOn(ApiConnectionStore.prototype, 'resolve').mockResolvedValue(apiConnection);
+    vi.spyOn(CredentialStore.prototype, 'get').mockResolvedValue('fixture-secret');
+    vi.spyOn(SessionBootstrapService.prototype, 'prepare').mockResolvedValue(undefined);
+    vi.spyOn(RunCoordinator.prototype, 'start').mockResolvedValue({ runId: 'fixture-run', sessionId: 'fixture-session' });
+    const create = vi.spyOn(PartnerRuntimeFactory.prototype, 'createApi').mockReturnValue(new MockAdapter() as never);
+    vi.spyOn(StudioRuntimeCatalog.prototype, 'allPartners').mockReturnValue([recipient] as never);
+    vi.spyOn(StudioRuntimeCatalog.prototype, 'partner').mockImplementation(id => id === recipient.partnerId ? recipient as never : undefined);
+    vi.spyOn(PartnerDiaryCatalog.prototype, 'current').mockReturnValue({
+      identity: { sourceMode: 'existing_thread', available: true },
+      existing: { serviceUrl: 'https://delegate.example.test', credentialRef: 'fixture-recipient', threadId },
+    });
+    vi.spyOn(CyberBossBridgeClient.prototype, 'checkSession').mockResolvedValue({ threadId });
+    vi.spyOn(CyberBossBridgeClient.prototype, 'chatFileCapabilities').mockResolvedValue({
+      fileTypes: { csv: 'text/csv' }, maxFileBytes: 1024, maxAttachments: 3, maxImages: 2, maxImageBytes: 1024, maxTotalBytes: 2048, mixedWithImages: true,
+    });
+    const review = vi.spyOn(CyberBossBridgeClient.prototype, 'submitReview');
+    const uploaded = vi.spyOn(CyberBossBridgeClient.prototype, 'uploadChatFile').mockResolvedValue('fixture-uploaded-csv');
+    let completeMessage!: (message: Parameters<CyberBossBridgeClient['sendChatWithFiles']>[0]) => void;
+    const posted = new Promise<Parameters<CyberBossBridgeClient['sendChatWithFiles']>[0]>(resolve => { completeMessage = resolve; });
+    const send = vi.spyOn(CyberBossBridgeClient.prototype, 'sendChatWithFiles').mockImplementation(async input => { completeMessage(input); });
+    vi.spyOn(CyberBossBridgeClient.prototype, 'events').mockImplementation(async function* (_signal, connected) {
+      connected?.();
+      const { clientMessageId } = await posted;
+      yield { event: 'chat', id: 'fixture-reply', clientMessageId, role: 'assistant', text: '已检查合成表格。', status: '', createdAt: '', media: [] };
+    });
+    const request = apiRequest();
+    await invoke(DESKTOP_IPC.sendApiMessage, { ...request, command: { ...request.command, messageId: sourceMessage.messageId, sourceMessage, attachments } });
+    const delegate = create.mock.calls[0][0].runtimeTools.delegation!;
+    await delegate('delegate_tasks', { tasks: [{ targetPartnerId: recipient.partnerId, instruction: '请检查表格。', attachmentIds: [attachments[0].id] }] }, new AbortController().signal, 'fixture-csv-call');
+    await vi.waitFor(async () => {
+      const [batch] = await invoke(DESKTOP_IPC.delegationList, target.conversationId) as DelegationBatchView[];
+      expect(batch.tasks[0]).toMatchObject({ status: 'succeeded', result: '已检查合成表格。', externalAttachment: true });
+    });
+    expect(uploaded).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'example.csv' }), bytes, threadId, expect.any(AbortSignal));
+    expect(send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: expect.stringContaining('请检查表格。'), attachmentIds: ['fixture-uploaded-csv'], threadId }), expect.any(AbortSignal));
+    expect(review).not.toHaveBeenCalled();
   });
 });
 

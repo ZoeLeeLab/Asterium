@@ -62,3 +62,32 @@ it('uses one turn-wide wait budget and preserves completed results for backgroun
     await testRm(root, { recursive: true, force: true });
   }
 });
+
+it('retains an unconfirmed attachment dispatch across restart without sending again', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'delegation-attachment-uncertain-'));
+  const filename = path.join(root, 'tasks.json');
+  const execute = vi.fn(async () => { throw new Error('DELEGATION_CHAT_UNCERTAIN'); });
+  const store = new PartnerDelegation(filename, execute);
+  let reopened: PartnerDelegation | undefined;
+  try {
+    const input = { tasks: [{ targetPartnerId: 'recipient', instruction: 'Read the sample ZIP', attachmentIds: ['sample-zip'] }] };
+    const batch = await store.submit(owner, 'send-file', input, async () => ({
+      existingChat: { threadId: 'fixture-thread', message: 'Read the sample ZIP' },
+    }));
+    const uncertain = { externalAttachment: true, status: 'uncertain', reason: 'DELEGATION_CHAT_UNCERTAIN' };
+    await vi.waitFor(async () => expect((await store.list(owner.conversationId))[0].tasks[0]).toMatchObject(uncertain));
+    expect(execute).toHaveBeenCalledTimes(1);
+    store.close();
+    const afterRestart = vi.fn(async () => 'unexpected repeat');
+    reopened = new PartnerDelegation(filename, afterRestart);
+    expect((await reopened.list(owner.conversationId))[0].tasks[0]).toMatchObject(uncertain);
+    await expect(reopened.control(owner.conversationId, batch.tasks[0].id, 'retry')).rejects.toThrow('DELEGATION_RETRY_UNAVAILABLE');
+    await reopened.resumeReviews(owner.conversationId);
+    expect((await reopened.list(owner.conversationId))[0].tasks[0]).toMatchObject(uncertain);
+    expect(afterRestart).not.toHaveBeenCalled();
+  } finally {
+    store.close();
+    reopened?.close();
+    await testRm(root, { recursive: true, force: true });
+  }
+});

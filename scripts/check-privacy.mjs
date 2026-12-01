@@ -16,13 +16,13 @@ const blockedNames = new Set([
   'da5a634993e1ba9b7ae073817b5fcf74c268abc1ccba458abf935299d95dae7f',
 ]);
 
-// Public documentation references and protocol endpoints used by contract tests.
+// Public documentation references, protocol endpoints and standard XML namespaces used by contract tests.
 const publicHosts = new Set([
   'api-docs.deepseek.com', 'api.anthropic.com', 'api.deepseek.com', 'api.github.com',
   'api.moonshot.cn', 'api.openai.com', 'api.search.brave.com', 'api.siliconflow.cn',
   'code.claude.com', 'developers.openai.com', 'docs.github.com', 'docs.siliconflow.cn',
   'github.com', 'learn.microsoft.com', 'lite.duckduckgo.com', 'openai.com',
-  'platform.claude.com', 'platform.kimi.com', 'release-assets.githubusercontent.com',
+  'platform.claude.com', 'platform.kimi.com', 'release-assets.githubusercontent.com', 'schemas.openxmlformats.org',
   'www.eclipse.org', 'www.electron.build', 'www.mozilla.org', 'www.w3.org',
 ]);
 const syntheticHost = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|(?:[\w-]+\.)*example\.(?:com|org|net)|(?:[\w-]+\.)+(?:invalid|test|example|localhost))$/i;

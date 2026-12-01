@@ -1267,11 +1267,11 @@ export function ChatPage() {
                       <section className="delegation-receipt" aria-label="指派任务">
                         <header className="delegation-receipt__header">
                           <Inbox size={15} aria-hidden="true" />
-                          <span role="status">{uncertain ? '正在确认复核结果' : pending ? '正在等小弟汇报回来' : hasResult ? `${senderName}派出的小弟带回了结果` : '指派任务'}</span>
+                          <span role="status">{uncertain ? (batch.tasks.some(task => task.externalAttachment && task.status === 'uncertain') ? '转交结果待确认' : '正在确认复核结果') : pending ? '正在等小弟汇报回来' : hasResult ? `${senderName}派出的小弟带回了结果` : '指派任务'}</span>
                         </header>
                         {batch.summaryState === 'interrupted' && <small>汇总未完成，原始回复可在下方查看。</small>}
                         {batch.tasks.map(task => {
-                          const cancel = task.status === 'queued' || (task.status === 'running' && !task.externalReview);
+                          const cancel = task.status === 'queued' || (task.status === 'running' && !task.externalReview && !task.externalAttachment);
                           const retry = !task.rejected && ['failed', 'interrupted', 'timed_out'].includes(task.status);
                           const reason = task.reason && (delegationReviewReason[task.reason] ?? task.reason);
                           return (
@@ -1759,6 +1759,10 @@ function deliveryLabel(status?: 'sending' | 'awaiting_confirmation' | 'delivered
 }
 
 const delegationReviewReason: Record<string, string> = {
+  DELEGATION_DOCUMENT_NO_TEXT: '文档没有可提取的正文。扫描件需要先识别文字。',
+  DELEGATION_DOCUMENT_UNREADABLE: '无法提取文档正文，文件可能损坏或受密码保护。',
+  DELEGATION_DOCUMENT_TIMEOUT: '提取文档正文超时。',
+  DELEGATION_TEXT_LIMIT: '任务说明和附件文字合计超过本轮上限。',
   DELEGATION_REVIEW_UNCERTAIN: '还没有确认回执，星丛会查询原任务。',
   DELEGATION_REVIEW_BUSY: '伙伴的原线程正忙，可以稍后重试。',
   DELEGATION_REVIEW_THREAD_CHANGED: '伙伴的原线程已切换，请确认后发起新的复核。',
@@ -1769,4 +1773,15 @@ const delegationReviewReason: Record<string, string> = {
   DELEGATION_REVIEW_MESSAGE_TOO_LONG: '转交说明太长，请将方案内容放在 Markdown 文件里。',
   DELEGATION_REVIEW_SINGLE_TARGET: '每次复核只能发给一位接回伙伴。',
   DELEGATION_REVIEW_FAILED: '伙伴未能完成这次复核。',
+  DELEGATION_CHAT_UNCERTAIN: '还没有收到能匹配本次转交的回复。请在对方原线程确认，避免重复发送。',
+  DELEGATION_CHAT_THREAD_CHANGED: '伙伴的原线程已切换，请确认目标后重新发起。',
+  DELEGATION_CHAT_UNAVAILABLE: '该伙伴当前无法接收普通文件转交。',
+  DELEGATION_CHAT_FILE_TYPE: '对方连接不支持所选文件类型。',
+  DELEGATION_CHAT_FILE_SIZE: '有文件为空或超出对方的单件大小限制。',
+  DELEGATION_CHAT_IMAGE_SIZE: '有图片为空或超出对方的单张大小限制。',
+  DELEGATION_CHAT_TOO_MANY_ATTACHMENTS: '附件超过对方允许的数量。',
+  DELEGATION_CHAT_TOTAL_SIZE: '附件合计超过对方的大小限制。',
+  DELEGATION_CHAT_MIXED_UNSUPPORTED: '该伙伴需要分开发送图片和普通文件。',
+  DELEGATION_CHAT_MESSAGE_TOO_LONG: '任务说明太长，请缩短后重新发起。',
+  DELEGATION_CHAT_REMOTE_FAILED: '对方处理任务时失败，或回复超过任务卡可接收的长度。',
 };

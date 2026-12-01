@@ -56,10 +56,10 @@ export class CyberBossBridgeClient {
     }
   }
 
-  async checkSession(forChatAttachment = false) {
+  async checkSession(forChatAttachment = false, signal?: AbortSignal) {
     const response = await this.authorizedFetch('/api/session', {
       method: 'GET',
-      ...(forChatAttachment ? { redirect: 'error' as const, signal: AbortSignal.timeout(10_000), cache: 'no-store' as const } : {}),
+      ...(forChatAttachment ? { redirect: 'error' as const, signal: chatRequestSignal(10_000, signal), cache: 'no-store' as const } : {}),
     });
     if (!response.ok) throw new Error('CYBERBOSS_SESSION_UNAVAILABLE');
     this.captureCookie(response.headers);
@@ -75,7 +75,7 @@ export class CyberBossBridgeClient {
     }
   }
 
-  async uploadChatImage(image: { name: string; mediaType: string }, bytes: Uint8Array, mixed = false) {
+  async uploadChatImage(image: { name: string; mediaType: string }, bytes: Uint8Array, mixed = false, signal?: AbortSignal) {
     const errorCode = 'CYBERBOSS_CHAT_IMAGE_UPLOAD_FAILED';
     let response: Response | undefined;
     try {
@@ -84,7 +84,7 @@ export class CyberBossBridgeClient {
         headers: { 'Content-Type': image.mediaType, 'X-File-Name-B64': Buffer.from(image.name, 'utf8').toString('base64url') },
         body: new Uint8Array(bytes),
         redirect: 'error',
-        signal: AbortSignal.timeout(60_000),
+        signal: chatRequestSignal(60_000, signal),
       }, !mixed);
       if (response.status === 401 && mixed) throw new Error('CYBERBOSS_AUTH_FAILED');
       if (response.status !== 201) throw new Error(errorCode);
@@ -102,10 +102,10 @@ export class CyberBossBridgeClient {
     }
   }
 
-  async chatFileCapabilities() {
+  async chatFileCapabilities(signal?: AbortSignal) {
     const errorCode = 'CYBERBOSS_CHAT_FILE_UNAVAILABLE';
     const response = await this.authorizedFetch('/api/attachments/capabilities', {
-      method: 'GET', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(8_000),
+      method: 'GET', redirect: 'error', cache: 'no-store', signal: chatRequestSignal(8_000, signal),
     });
     try {
       if (response.status === 404 || response.status === 405) return undefined;
@@ -117,7 +117,7 @@ export class CyberBossBridgeClient {
     }
   }
 
-  async uploadChatFile(file: { name: string; mediaType: string; sizeBytes: number }, bytes: Uint8Array, threadId: string) {
+  async uploadChatFile(file: { name: string; mediaType: string; sizeBytes: number }, bytes: Uint8Array, threadId: string, signal?: AbortSignal) {
     const errorCode = 'CYBERBOSS_CHAT_FILE_UPLOAD_FAILED';
     let response: Response | undefined;
     try {
@@ -130,7 +130,7 @@ export class CyberBossBridgeClient {
         },
         body: new Uint8Array(bytes),
         redirect: 'error',
-        signal: AbortSignal.timeout(60_000),
+        signal: chatRequestSignal(60_000, signal),
       }, false);
       if (response.status !== 201) throw await chatAttachmentResponseError(response, errorCode);
       const reply = await readBoundedJson(response, 16 * 1024, errorCode);
@@ -149,7 +149,7 @@ export class CyberBossBridgeClient {
     }
   }
 
-  async sendChatWithFiles(input: { text: string; clientMessageId: string; mediaIds: string[]; attachmentIds: string[]; threadId: string }) {
+  async sendChatWithFiles(input: { text: string; clientMessageId: string; mediaIds: string[]; attachmentIds: string[]; threadId: string }, signal?: AbortSignal) {
     const body = JSON.stringify(input);
     let uncertain = false;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -157,10 +157,11 @@ export class CyberBossBridgeClient {
       try {
         response = await this.authorizedFetch('/api/messages', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
-          redirect: 'error', signal: AbortSignal.timeout(30_000),
+          redirect: 'error', signal: chatRequestSignal(30_000, signal),
         }, false);
       } catch {
         uncertain = true;
+        if (signal?.aborted) break;
         continue;
       }
       try {
@@ -251,7 +252,7 @@ export class CyberBossBridgeClient {
     } finally { await response.body?.cancel().catch(() => undefined); }
   }
 
-  async *events(signal: AbortSignal): AsyncIterable<CyberBossSseEvent> {
+  async *events(signal: AbortSignal, onConnected?: () => void): AsyncIterable<CyberBossSseEvent> {
     let reconnectMilliseconds = INITIAL_RECONNECT_MS;
     while (!signal.aborted) {
       let connectedAt: number | undefined;
@@ -269,6 +270,7 @@ export class CyberBossBridgeClient {
         connectedAt = Date.now();
         const parser = new CyberBossSseParser();
         reader = response.body.getReader();
+        onConnected?.();
         signal.addEventListener('abort', cancelReader, { once: true });
         if (signal.aborted) cancelReader();
         const decoder = new TextDecoder();
@@ -366,6 +368,11 @@ const CHAT_ATTACHMENT_ERRORS = new Map([
   ['attachments_too_large', 'CYBERBOSS_CHAT_TOTAL_SIZE'],
   ['unsupported_attachment_type', 'CYBERBOSS_CHAT_FILE_TYPE'],
 ]);
+
+function chatRequestSignal(milliseconds: number, parent?: AbortSignal) {
+  const timeout = AbortSignal.timeout(milliseconds);
+  return parent ? AbortSignal.any([parent, timeout]) : timeout;
+}
 
 async function chatAttachmentResponseError(response: Response, fallback: string) {
   if (response.status === 401) return new Error('CYBERBOSS_AUTH_FAILED');
