@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
 import { PrototypeProvider } from '../../src/renderer/app/PrototypeProvider';
-import { AGENT_PROTOCOL_VERSION, type RendererAgentEvent, type SendMessageCommand } from '../../src/shared/agentProtocol';
+import { AGENT_PROTOCOL_VERSION, COMMON_IMAGE_MIME_TYPES, MAX_MESSAGE_ATTACHMENT_BYTES, type RendererAgentEvent, type SendMessageCommand } from '../../src/shared/agentProtocol';
 
 describe('local Codex renderer flow', () => {
   afterEach(() => { window.asteriumAgents = undefined; window.asteriumAttachments = undefined; });
@@ -528,7 +528,7 @@ describe('local Codex renderer flow', () => {
     fireEvent.change(input, { target: { value: '你好呀' } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     await waitFor(() => expect(sendApiMessage).toHaveBeenCalledTimes(1));
-    expect(sendApiMessage.mock.calls[0][0]).toEqual({ provider: 'deepseek', endpoint: 'https://api.deepseek.com/chat/completions', model: 'deepseek-v4-flash', credentialRef: 'credential-deepseek', thinkingMode: 'auto', reasoningEffort: 'high', primaryWorkspaceGrantId: undefined, workspaceGrantIds: [], attachmentCapabilities: { supportsImageInput: false, acceptedMimeTypes: [], maxImageBytes: 0, attachmentTransport: 'metadata_only' } });
+    expect(sendApiMessage.mock.calls[0][0]).toEqual({ provider: 'deepseek', endpoint: 'https://api.deepseek.com/chat/completions', model: 'deepseek-v4-flash', credentialRef: 'credential-deepseek', thinkingMode: 'auto', reasoningEffort: 'high', primaryWorkspaceGrantId: undefined, workspaceGrantIds: [], attachmentCapabilities: { supportsImageInput: true, acceptedMimeTypes: [...COMMON_IMAGE_MIME_TYPES], maxImageBytes: MAX_MESSAGE_ATTACHMENT_BYTES, attachmentTransport: 'native_multimodal' } });
     expect(sentCommand).toMatchObject({ connectionSource: 'api_partner', apiContext: { history: [], apiSessionHistoryEnabled: true } });
     expect(sentCommand?.attachments).toEqual([attachment]);
     expect(sentCommand!.apiContext).not.toHaveProperty('systemPrompt');
