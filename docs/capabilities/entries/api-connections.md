@@ -22,7 +22,9 @@
     "src/main/api/listApiSiteModels.ts",
     "src/shared/apiConnections.ts",
     "src/main/agentIpc.ts",
-    "src/main/api/ApiRuntimeConfiguration.ts"
+    "src/main/api/ApiRuntimeConfiguration.ts",
+    "src/main/adapters/DeepSeekProviderAdapter.ts",
+    "src/renderer/pages/SettingsPage.tsx"
   ],
   "tests": [
     "tests/unit/apiConnectionStore.test.ts",
@@ -32,7 +34,10 @@
     "tests/unit/apiSiteModels.test.ts",
     "tests/unit/desktopIpc.test.ts",
     "tests/api-providers-acceptance.mjs",
-    "tests/unit/runInteractionIpc.test.ts"
+    "tests/unit/runInteractionIpc.test.ts",
+    "tests/unit/apiAgentRuntime.test.ts",
+    "tests/renderer/SettingsPage.test.tsx",
+    "tests/renderer/AgentChatFlows.test.tsx"
   ],
   "docs": [
     "docs/release-status.md",
@@ -41,7 +46,7 @@
     "docs/agent-ipc-final-service-granularity.md",
     "docs/agent-ipc-final-service-verification-20261124.md"
   ],
-  "lastVerifiedCommit": "4ed57df4cab29444a48ad9f8b128e1dbc0ad5045"
+  "lastVerifiedCommit": "eeb3575ef13bdabcb638ba51563f6f2d3eba65a7"
 }
 ---
 
@@ -63,4 +68,4 @@
 
 ## 内置 DeepSeek 聊天图片
 
-内置 DeepSeek 新模型默认开启「启用聊天图片输入」，已有模型使用保存的开关值。启用后以 Chat Completions 的 `image_url` 内容块发送合规图片，由 API 服务端决定模型能否处理。本次变更基线尚待提交后绑定，验证范围仅含合成请求和本地配置。
+内置 DeepSeek 新模型默认开启「启用聊天图片输入」，已有模型使用保存的开关值。启用后以 Chat Completions 的 `image_url` 内容块发送合规图片，由 API 服务端决定模型能否处理。基线 `eeb3575ef13bdabcb638ba51563f6f2d3eba65a7` 通过类型检查及 112 项专项回归，覆盖默认值、配置保存、流式与非流式的合成请求。真实模型识图仍需单独验收。
