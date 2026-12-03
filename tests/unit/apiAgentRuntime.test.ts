@@ -910,7 +910,7 @@ describe('ApiAgentRuntime loop', () => {
       credentialRef: 'fixture-ref',
       attachmentCapabilities: { supportsImageInput: true, acceptedMimeTypes: ['image/png'], maxImageBytes: 1024, attachmentTransport: 'native_multimodal' as const },
     };
-    const fetcher = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => stream
+    const fetcher = vi.fn<typeof fetch>(async () => stream
       ? response([{ choices: [{ delta: { content: '测试回复' }, finish_reason: 'stop' }] }])
       : Response.json({ choices: [{ message: { content: '测试回复' }, finish_reason: 'stop' }] }));
     const adapter = new ApiPartnerAdapter({
