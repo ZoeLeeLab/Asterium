@@ -36,7 +36,7 @@ export function resolveApiAttachmentCapabilities(connection: ApiPartnerConnectio
   };
   const requested = connection.attachmentCapabilities ?? defaults;
   if (!isAttachmentCapabilities(requested)) throw new Error('INVALID_ATTACHMENT_CAPABILITIES');
-  if (requested.attachmentTransport === 'local_path' || (connection.provider === 'deepseek' && (requested.attachmentTransport !== defaults.attachmentTransport || requested.supportsImageInput))) throw new Error('API_ATTACHMENT_TRANSPORT_NOT_IMPLEMENTED');
+  if (requested.attachmentTransport === 'local_path') throw new Error('API_ATTACHMENT_TRANSPORT_NOT_IMPLEMENTED');
   return { ...requested, acceptedMimeTypes: [...new Set(requested.acceptedMimeTypes)] };
 }
 

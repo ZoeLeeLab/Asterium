@@ -19,6 +19,7 @@ import { normalizeExternalHttpUrl } from './security/externalUrl';
 import { BETA_APP_NAME } from '../shared/appRelease';
 import { activateRuntimeEnvironment } from './settings/runtimeEnvironment';
 import { StartupWindowService } from './settings/StartupWindowService';
+import { createDelegationDocumentHost } from './runtime/DelegationDocumentHost';
 
 app.setName(BETA_APP_NAME);
 const environment = (() => {
@@ -170,7 +171,12 @@ if (!app.requestSingleInstanceLock()) {
 } else {
 startupWindows.register(ipcMain);
 registerTitlebarThemeChannel(ipcMain, () => mainWindow);
-disposeAgentIpc = registerAgentIpc(ipcMain, () => mainWindow, { generalSettings, notifications, updates, environment });
+disposeAgentIpc = registerAgentIpc(ipcMain, () => mainWindow, {
+  generalSettings, notifications, updates, environment,
+  extractDelegationDocument: createDelegationDocumentHost(window => MAIN_WINDOW_VITE_DEV_SERVER_URL
+    ? window.loadURL(new URL('delegation-extraction.html', MAIN_WINDOW_VITE_DEV_SERVER_URL).href)
+    : window.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/delegation-extraction.html`))),
+});
 
 app.on('second-instance', () => { void app.whenReady().then(() => { if (!mainWindow) createWindow(); else lifecycle.restore(); }); });
 app.on('before-quit', event => { if (!lifecycle.canExit) { event.preventDefault(); void lifecycle.quit(); } });

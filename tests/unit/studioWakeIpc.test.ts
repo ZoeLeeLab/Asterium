@@ -66,8 +66,7 @@ async function withWake(run: (fixture: {
 
 it('registers the three Wake channels once in their established position and uses shared cleanup', async () => {
   await withWake(async ({ registered, close }) => {
-    expect(registered).toHaveLength(230);
-    expect(new Set(registered).size).toBe(230);
+    expect([...registered].sort()).toEqual([...DESKTOP_INVOKE_CHANNELS].sort());
     const start = registered.indexOf(channels[0]);
     expect(registered.slice(start - 1, start + 4)).toEqual([
       DESKTOP_IPC.studioCancelRound, ...channels, DESKTOP_IPC.studioMcpStatus,

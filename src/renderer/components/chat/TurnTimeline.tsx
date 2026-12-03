@@ -22,6 +22,7 @@ import type { Conversation, Message, TurnOperationCategory, TurnTimelineItem } f
 import { visibleAssistantText } from '../../app/messageQuote';
 import { friendlyRuntimeErrorMessage } from '../../app/runtimeErrorPresentation';
 import { MarkdownContent } from './MarkdownContent';
+import { SelectableMessageText } from './SelectableMessageText';
 import { toolPresentation, type ToolSemantic } from './toolPresentation';
 import { UserInputRow } from './UserInputCard';
 
@@ -67,13 +68,15 @@ export function TurnTimeline({ message, delegationReceipts, partnerName, pending
   const timeline = message.timeline;
   const receipts = delegationReceipts?.length ? delegationReceipts : emptyReceipts;
   const completed = message.runState === 'completed';
+  const cacheParse = !message.isStreaming && (completed || message.runState === undefined);
   const coalescedTimeline = useMemo(() => timeline ? coalesceActionEvents(timeline) : [], [timeline]);
   const blocks = useMemo(() => timeline?.length ? buildTimelineBlocks(timeline, coalescedTimeline, receipts, completed) : [],
     [timeline, coalescedTimeline, receipts, completed]);
+  const liveText = message.isStreaming && blocks.at(-1);
 
   if (!timeline?.length) return <div className="turn-timeline">
     {receipts.map(receipt => <Fragment key={receipt.id}>{receipt.card}</Fragment>)}
-    {visibleAssistantText(message.content) && <QuoteableText onQuoteSelection={onQuoteSelection}><MarkdownContent onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{visibleAssistantText(message.content)}</MarkdownContent></QuoteableText>}
+    {visibleAssistantText(message.content) && <SelectableMessageText className="assistant-quote-source" onSelection={onQuoteSelection}><MarkdownContent cacheParse={cacheParse} streaming={message.isStreaming} onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{visibleAssistantText(message.content)}</MarkdownContent></SelectableMessageText>}
     {message.toolNote && <details className="timeline-entry state-success"><summary><Check size={15} /><span>{message.toolNote}</span></summary></details>}
     {message.error && <div className="timeline-entry timeline-entry--error state-failure"><CircleAlert size={15} /><span>{friendlyErrorLabel(message.error.message, partnerName)}</span></div>}
   </div>;
@@ -86,7 +89,7 @@ export function TurnTimeline({ message, delegationReceipts, partnerName, pending
     {blocks.map((block) => {
       if (block.kind === 'text') {
         const text = visibleAssistantText(block.text);
-        return text ? <QuoteableText key={block.id} className="turn-text-segment" onQuoteSelection={onQuoteSelection}><MarkdownContent onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{text}</MarkdownContent></QuoteableText> : null;
+        return text ? <SelectableMessageText key={block.id} className="assistant-quote-source turn-text-segment" onSelection={onQuoteSelection}><MarkdownContent cacheParse={cacheParse} streaming={liveText === block} onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{text}</MarkdownContent></SelectableMessageText> : null;
       }
       if (block.kind === 'reasoning') return <ReasoningRow key={block.id} row={block.row} partnerName={partnerName} />;
       if (block.kind === 'delegation') return <Fragment key={block.receipt.id}>{block.receipt.card}</Fragment>;
@@ -96,26 +99,12 @@ export function TurnTimeline({ message, delegationReceipts, partnerName, pending
   </div>;
 }
 
-function QuoteableText({ children, className = '', onQuoteSelection }: { children: ReactNode; className?: string; onQuoteSelection?: (text: string, x: number, y: number) => void }) {
-  const handleContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented || !onQuoteSelection) return;
-    const selection = window.getSelection();
-    const container = event.currentTarget;
-    const selected = Boolean(selection && !selection.isCollapsed && selection.anchorNode && selection.focusNode);
-    if (selected && (!container.contains(selection!.anchorNode) || !container.contains(selection!.focusNode))) return;
-    const text = selected ? selection!.toString().trim() : '';
-    if (!text) return;
-    event.preventDefault();
-    onQuoteSelection(text, event.clientX, event.clientY);
-  };
-  return <div className={`assistant-quote-source ${className}`.trim()} onContextMenu={handleContextMenu}>{children}</div>;
-}
-
 function ActionGroup({ rows, partnerName, onOpenArtifact }: {
   rows: ActionClusterRow[];
   partnerName: string;
   onOpenArtifact: (artifactId: string) => void;
 }) {
+  const [hasOpened, setHasOpened] = useState(false);
   const renderRow = (row: ActionClusterRow) => <TimelineRow key={row.id} row={row} partnerName={partnerName}
     onResolveAuthorization={() => undefined} onResolveUserInput={() => undefined} onOpenArtifact={onOpenArtifact} />;
   const actions = rows.filter((row): row is ActionRow => row.kind !== 'file');
@@ -131,7 +120,9 @@ function ActionGroup({ rows, partnerName, onOpenArtifact }: {
   const state = running ? 'running' : failed ? 'failure' : 'success';
 
   return <>
-    <details className={`timeline-tool-group state-${state}`}>
+    <details className={`timeline-tool-group state-${state}`} onToggle={event => {
+      if (!hasOpened && event.currentTarget.open) setHasOpened(true);
+    }}>
       <summary>
         <span>
           {label}
@@ -140,7 +131,7 @@ function ActionGroup({ rows, partnerName, onOpenArtifact }: {
         </span>
         <OutcomeIcon state={state} /><ChevronDown size={12} />
       </summary>
-      <div className="timeline-tool-group__body">{actions.map(renderRow)}</div>
+      <div className="timeline-tool-group__body">{hasOpened && actions.map(renderRow)}</div>
     </details>
     {rows.filter(row => row.kind === 'file').map(renderRow)}
   </>;

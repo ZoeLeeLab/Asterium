@@ -398,6 +398,14 @@ contextBridge.exposeInMainWorld('asteriumPartnerDiary', {
   exportMarkdown: (input) => ipcRenderer.invoke(AGENT_IPC.diaryExport, input),
 } satisfies import('../shared/partnerDiary').AsteriumPartnerDiaryApi);
 
+contextBridge.exposeInMainWorld('asteriumFeatherBox', {
+  list: () => ipcRenderer.invoke(AGENT_IPC.featherBoxList),
+  add: (input) => ipcRenderer.invoke(AGENT_IPC.featherBoxAdd, input),
+  categorize: (input) => ipcRenderer.invoke(AGENT_IPC.featherBoxCategorize, input),
+  updateNote: (input) => ipcRenderer.invoke(AGENT_IPC.featherBoxUpdateNote, input),
+  removeEntry: (input) => ipcRenderer.invoke(AGENT_IPC.featherBoxRemoveEntry, input),
+} satisfies import('../shared/featherBox').AsteriumFeatherBoxApi);
+
 contextBridge.exposeInMainWorld('asteriumContextHandoff', {
   onDelivered: listener => {
     const handler = (_event: unknown, id: string) => listener(id);

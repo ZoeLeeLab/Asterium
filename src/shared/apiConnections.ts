@@ -1,10 +1,8 @@
 import { z } from 'zod';
 export const API_DEFAULT_TOOLS_ENABLED = true;
 
-/** A creation default, not a migration of saved or legacy image preferences. */
-export function defaultApiModelImages(service: { legacyDeepSeek?: boolean }) {
-  return service.legacyDeepSeek !== true;
-}
+/** Creation default for new model profiles. Saved image preferences are persisted separately. */
+export const API_DEFAULT_IMAGE_INPUT_ENABLED = true;
 
 // Messages requires max_tokens even for the minimal Key + model setup.
 export const API_ANTHROPIC_DEFAULT_MAX_OUTPUT_TOKENS = 4096;
@@ -61,7 +59,6 @@ export const apiConfigurationSchema = z.object({ version: z.literal(1), revision
   if (!unique(data.services.map(s => s.id)) || !unique(data.models.map(m => m.id)) || !unique(data.bindings.map(b => b.partnerId))
     || data.models.some(m => !data.services.some(s => s.id === m.serviceId)) || data.bindings.some(b => !data.models.some(m => m.id === b.modelId))) ctx.addIssue({ code: 'custom', message: 'API_CONFIGURATION_INVALID_REFERENCES' });
   if (data.models.some(model => data.services.find(service => service.id === model.serviceId)?.protocol === 'anthropic_messages' && !model.settings?.maxOutputTokens)) ctx.addIssue({ code: 'custom', message: 'ANTHROPIC_MAX_OUTPUT_REQUIRED' });
-  if (data.models.some(model => data.services.find(service => service.id === model.serviceId)?.legacyDeepSeek && model.images)) ctx.addIssue({ code: 'custom', message: 'API_IMAGE_CAPABILITY_NOT_IMPLEMENTED' });
 });
 export type ApiService = z.infer<typeof apiServiceSchema>;
 export type ApiModel = z.infer<typeof apiModelSchema>;

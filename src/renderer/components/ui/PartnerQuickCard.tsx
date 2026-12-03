@@ -1,7 +1,7 @@
 import { Check, ChevronDown, ChevronRight, FolderPlus, LoaderCircle, Trash2 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import type { WorkspaceGrant } from '../../../shared/agentProtocol';
-import { defaultApiModelImages } from '../../../shared/apiConnections';
+import { API_DEFAULT_IMAGE_INPUT_ENABLED } from '../../../shared/apiConnections';
 import type { Conversation, Partner, Project } from '../../types/domain';
 import { Avatar } from './Avatar';
 import { CodexQuotaDetail } from './CodexQuotaDetail';
@@ -67,7 +67,7 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
         const service = config.services.find(item => item.id === profile.serviceId);
         if (!service) throw new Error('API_CONFIGURATION_INVALID_BINDING');
         const saved = config.models.find(item => item.serviceId === service.id && item.model === model);
-        const nextModel = { ...profile, id: crypto.randomUUID(), model, name: model, tools: profile.tools, images: saved?.images ?? defaultApiModelImages(service) };
+        const nextModel = { ...profile, id: crypto.randomUUID(), model, name: model, tools: profile.tools, images: saved?.images ?? API_DEFAULT_IMAGE_INPUT_ENABLED };
         const next = await bridge.apiConnectionsMutate({ action: 'model', expectedRevision: config.revision, value: nextModel });
         await bridge.apiConnectionsMutate({ action: 'bind', expectedRevision: next.revision, partnerId: partner.id, modelId: nextModel.id });
         modelId = nextModel.id;

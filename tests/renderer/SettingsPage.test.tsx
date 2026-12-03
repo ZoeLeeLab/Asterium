@@ -240,7 +240,7 @@ describe('SettingsPage partner workflows', () => {
     expect(unload.defaultPrevented).toBe(false);
   });
 
-  it('persists DeepSeek thinking controls and the authorized Agent workspace', async () => {
+  it('persists DeepSeek thinking controls, default-on image input and the authorized Agent workspace', async () => {
     const selectWorkspace = vi.fn(async () => ({ grantId: 'api-workspace-grant', displayPath: 'K:\\API Agent 工作区' }));
     window.asteriumAgents = {
       detectClaude: vi.fn(), selectWorkspace, sendClaudeMessage: vi.fn(), cancelRun: vi.fn(), resumeSession: vi.fn(),
@@ -258,6 +258,8 @@ describe('SettingsPage partner workflows', () => {
     fireEvent.change(screen.getByLabelText('称呼或 @ 名称'), { target: { value: '测试伙伴' } });
     fireEvent.change(screen.getByLabelText('思考模式'), { target: { value: 'enabled' } });
     fireEvent.change(screen.getByLabelText('思考强度'), { target: { value: 'max' } });
+    fireEvent.click(screen.getByText('高级模型设置'));
+    expect(screen.getByRole('checkbox', { name: '启用聊天图片输入' })).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: '添加工作目录' }));
     expect(await screen.findByText('K:\\API Agent 工作区')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '添加 API 伙伴' }));
@@ -266,6 +268,7 @@ describe('SettingsPage partner workflows', () => {
     await waitFor(() => expect(localStorage.getItem(STATE_KEY)).toContain('api-workspace-grant'));
     const persisted = localStorage.getItem(STATE_KEY) ?? '';
     expect(persisted).toContain('"thinkingMode":"enabled"');
+    expect(persisted).toContain('"attachmentTransport":"native_multimodal"');
     expect(persisted).toContain('"reasoningEffort":"max"');
     expect(persisted).toContain('"apiSessionHistoryEnabled":true');
     expect(persisted).toContain('"memoryMode":"asterium"');

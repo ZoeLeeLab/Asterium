@@ -67,6 +67,48 @@
       "license": "CC-BY-4.0"
     },
     {
+      "path": "src/renderer/assets/feather-box-flourish.webp",
+      "bytes": 31298,
+      "sha256": "64ba6f601075bd904e87f2f10d7674dd0f69fafae4676ed0f0c66cab4c203078",
+      "provenance": "Original botanical card decoration generated with OpenAI ImageGen on 2026-11-28 from a text prompt. The transparent PNG was resized and encoded as WebP for the application.",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "src/renderer/assets/feather-box-mist.webp",
+      "bytes": 48222,
+      "sha256": "9ad0b9c36bbb22683109d39e213cc076b18f44594e1778bd1a79a596a229962f",
+      "provenance": "Original transparent watercolor garden and bridge vignette generated with OpenAI ImageGen on 2026-11-28 from a text prompt and resized as WebP.",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "src/renderer/assets/feather-box-golden-moon.webp",
+      "bytes": 40092,
+      "sha256": "24e033f083fddc6e111ebc28321e312f6c5d83836b41a2c177177c03c0530566",
+      "provenance": "Golden crescent, stars and watercolor clouds redrawn with OpenAI ImageGen on 2026-11-28 from the original Asterium moon study and a text prompt, then resized as transparent WebP.",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "src/renderer/assets/feather-box-quill.webp",
+      "bytes": 20434,
+      "sha256": "c6a98a5a09051a4fecff91817d4ba964ab7fab03918c737f38f68340b38c1934",
+      "provenance": "Original transparent watercolor quill and ribbon generated with OpenAI ImageGen on 2026-11-28 from a text prompt and resized as WebP.",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "src/renderer/assets/feather-box-paper-edge.png",
+      "bytes": 23395,
+      "sha256": "50b6292e9417a4ebffe0491cb7e3e0e462978630d0ed25d53a9232e649e4ce07",
+      "provenance": "Original gold paper-edge ornament drawn with Bézier curves and rasterized to transparent PNG for Asterium on 2026-11-28.",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "src/renderer/assets/feather-box-window-frame.png",
+      "bytes": 28022,
+      "sha256": "6b943d7b1d16d1e2a80eb8fee30dc10e724a49a8e60ea0c1c190ae22c9a7cd6c",
+      "provenance": "Original gold window frame with four curled leaf corners, drawn with Bézier curves and rasterized to a transparent nine-slice PNG for Asterium on 2026-11-28.",
+      "license": "CC-BY-4.0"
+    },
+    {
       "path": "src/renderer/assets/olympian-garden-light.png",
       "bytes": 2628414,
       "sha256": "663668908e95d577bc865c5371de738d4a9588fe26187709d2e969a58e066a5c",

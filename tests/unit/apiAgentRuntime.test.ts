@@ -7,6 +7,7 @@ import { ApiAgentSessionStore } from '../../src/main/api/ApiAgentSessionStore';
 import { ApiAgentTools } from '../../src/main/api/ApiAgentTools';
 import { ApiWebTools } from '../../src/main/api/ApiWebTools';
 import { ApiAgentRuntime } from '../../src/main/api/ApiAgentRuntime';
+import { resolveApiAttachmentCapabilities } from '../../src/main/api/ApiRuntimeConfiguration';
 import { ApiToolRegistry } from '../../src/main/api/ApiToolRegistry';
 import { ApiPartnerAdapter } from '../../src/main/adapters/ApiPartnerAdapter';
 import type { ApiProviderAdapter, ApiProviderRequest, ApiProviderStreamEvent } from '../../src/main/api/ApiProviderAdapter';
@@ -893,6 +894,40 @@ describe('ApiAgentRuntime loop', () => {
     expect(body).not.toContain(Buffer.from('secret-image-bytes').toString('base64'));
     expect(body).not.toContain(imagePath.replace(/\\/g, '\\\\'));
     expect(attachmentReader.pathFor).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('sends opt-in images over DeepSeek Chat Completions (stream=%s)', async (stream) => {
+    const root = await tempDirectory();
+    const imagePath = path.join(root, 'image.png');
+    const image = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+edC8AAAAASUVORK5CYII=';
+    const bytes = Buffer.from(image, 'base64');
+    await writeFile(imagePath, bytes);
+    const attachment = { id: 'attachment-image', name: 'image.png', mediaType: 'image/png', sizeBytes: bytes.length };
+    const connection = {
+      provider: 'deepseek' as const,
+      endpoint: 'https://api.deepseek.com/chat/completions',
+      model: 'synthetic-model-id',
+      credentialRef: 'fixture-ref',
+      attachmentCapabilities: { supportsImageInput: true, acceptedMimeTypes: ['image/png'], maxImageBytes: 1024, attachmentTransport: 'native_multimodal' as const },
+    };
+    const fetcher = vi.fn<typeof fetch>(async () => stream
+      ? response([{ choices: [{ delta: { content: '测试回复' }, finish_reason: 'stop' }] }])
+      : Response.json({ choices: [{ message: { content: '测试回复' }, finish_reason: 'stop' }] }));
+    const adapter = new ApiPartnerAdapter({
+      ...connection,
+      apiKey: 'fixture',
+      requestSettings: { stream },
+      attachmentCapabilities: resolveApiAttachmentCapabilities(connection),
+      attachmentReader: { conversationId: 'conversation-1', pathFor: vi.fn(async () => imagePath), inspect: vi.fn(async () => attachment) },
+      fetcher,
+    });
+
+    expect(await collect(adapter.sendMessage({ ...command(), attachments: [attachment] }))).toContainEqual(expect.objectContaining({ type: 'run.completed' }));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
+    expect(body).toMatchObject({ model: connection.model, stream, messages: expect.arrayContaining([
+      expect.objectContaining({ role: 'user', content: expect.arrayContaining([{ type: 'image_url', image_url: { url: `data:image/png;base64,${image}` } }]) }),
+    ]) });
   });
 
   it('gives a visual provider a native image content part through the provider adapter boundary', async () => {

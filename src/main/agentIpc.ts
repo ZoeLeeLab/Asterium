@@ -50,6 +50,8 @@ import { registerMemoryFallbackModelListIpc, registerMemoryFallbackSettingsIpc }
 import { registerMemoryImportIpc } from './ipc/memoryImportIpc';
 import { registerNativeSessionHistoryIpc, registerNativeSessionImportIpc, registerNativeSessionLifecycleIpc, registerNativeSingleBindingIpc } from './ipc/nativeSessionIpc';
 import { registerPartnerDiaryIpc } from './ipc/partnerDiaryIpc';
+import { registerFeatherBoxIpc } from './ipc/featherBoxIpc';
+import { FeatherBoxStore } from './featherBox/FeatherBoxStore';
 import { registerPartnerWorkspaceIpc } from './ipc/partnerWorkspaceIpc';
 import { registerPartnerProfileIpc, registerPartnerProfileRefreshIpc, registerProfileDirectoryIpc, registerUserProfileIpc } from './ipc/profileIpc';
 import { registerProjectFileDeletionIpc, registerProjectFileOpenIpc, registerProjectFileQueryIpc } from './ipc/projectFilesIpc';
@@ -120,6 +122,7 @@ import { ProjectWorkspaceStore } from './project/ProjectWorkspaceStore';
 import { ContextHandoffService } from './runtime/ContextHandoffService';
 import { createDelegationRuntimeBridge, type DelegationConversationRuntime } from './runtime/DelegationConversationRuntime';
 import { createDelegationExecutor } from './runtime/DelegationExecutor';
+import type { ExtractDelegationDocument } from './runtime/DelegationDocuments';
 import type { DelegationResultDelivery } from './runtime/DelegationResultDelivery';
 import { createDelegationToolHandler } from './runtime/DelegationToolHandler';
 import { createExistingThreadEvents, createExistingThreadService } from './runtime/ExistingThreadService';
@@ -167,7 +170,7 @@ export { AGENT_IPC };
 
 const BRAVE_SEARCH_CREDENTIAL_REF = 'asterium-web-search-brave';
 
-export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindow | null, options: { generalSettings?: GeneralSettingsStore; notifications?: DesktopNotifications; updates?: AppUpdateService; environment?: import('../shared/runtimeEnvironment').RuntimeEnvironment } = {}) {
+export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindow | null, options: { generalSettings?: GeneralSettingsStore; notifications?: DesktopNotifications; updates?: AppUpdateService; environment?: import('../shared/runtimeEnvironment').RuntimeEnvironment; extractDelegationDocument?: ExtractDelegationDocument } = {}) {
   const useLegacyRunPath = process.env.ASTERIUM_USE_LEGACY_RUN_PATH === '1';
   const restoreBackgroundServices = options.environment?.restoreBackgroundServices ?? true;
   const notifications = options.notifications;
@@ -349,9 +352,11 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   const delegationHandles: { delivery?: DelegationResultDelivery; conversation?: DelegationConversationRuntime } = {};
   const delegation = new PartnerDelegation(
     () => path.join(app.getPath('userData'), 'partner-delegation.v1.json'),
-    (batch, task, signal, lookupOnly) => task.review
-      ? executeExistingReview(batch, task, task.review, signal, lookupOnly)
-      : executeDelegation(batch, task, signal),
+    (batch, task, signal, lookupOnly) => {
+      if (task.review) return executeExistingReview(batch, task, task.review, signal, lookupOnly);
+      if (task.existingChat) return executeExistingAttachment(batch, task, task.existingChat, signal);
+      return executeDelegation(batch, task, signal);
+    },
     () => delegationHandles.delivery?.kick(),
   );
   const unsubscribeDelegationLease = writerLeases.subscribeAvailable(scope => {
@@ -413,7 +418,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   });
   const sessionCommands = new SessionCommandService({ bindings: nativeBindings, catalog: studioRuntimeCatalog, messages: singleChatMessages, leases: writerLeases, compactions: sessionCompactions, reload: (request) => profileReloads.execute(request), isDeleted: (id) => conversationDeletions.isDeleted(id) });
   const diaryCatalog = new PartnerDiaryCatalog(studioRuntimeCatalog);
-  const { executeDelegation, existingReviewConnection, reviewConnectionFingerprint, reviewClient, assertReviewThread, executeExistingReview } = createDelegationExecutor({
+  const { executeDelegation, existingReviewConnection, reviewConnectionFingerprint, reviewClient, assertReviewThread, executeExistingReview, executeExistingAttachment } = createDelegationExecutor({
     apiConnections,
     apiProviders,
     configuredApiOptions,
@@ -422,6 +427,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     diaryCatalog,
     ensureClaudeInstallation,
     ensureCodexInstallation,
+    extractDocument: options.extractDelegationDocument,
     messageAttachments,
     singleChatMessages,
     studioRuntimeCatalog,
@@ -818,6 +824,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   registerProfileDirectoryIpc(ipcMain, profileDataRoot, requireSender);
 
   registerPartnerDiaryIpc(ipcMain, { diaries, diarySettings, diaryCatalog, diaryScheduler, singleChatMessages }, requireSender);
+  registerFeatherBoxIpc(ipcMain, new FeatherBoxStore(path.join(profileDataRoot, 'feather-box.v1.json')), requireSender);
   registerMemoryFallbackModelListIpc(ipcMain, memoryFallbackSettings, apiProviders, requireSender);
   registerMemoryFallbackSettingsIpc(ipcMain, {
     prepareMemoryStorage, memoryFallbackSettings, memoryFallbackScheduler, memoryFallbackInventory,

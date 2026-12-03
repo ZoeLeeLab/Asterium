@@ -379,6 +379,7 @@ export interface DesktopBridge {
   asteriumStudioWake?: import('./studioWakeControl').AsteriumStudioWakeApi;
   asteriumExtensions?: import('./apiExtensions').AsteriumExtensionsApi;
   asteriumPartnerDiary?: import('./partnerDiary').AsteriumPartnerDiaryApi;
+  asteriumFeatherBox?: import('./featherBox').AsteriumFeatherBoxApi;
   asteriumMemoryFallback?: import('./memoryFallback').AsteriumMemoryFallbackApi;
   asteriumAppearance?: AsteriumAppearanceApi;
   asteriumAgents?: AsteriumAgentsApi;

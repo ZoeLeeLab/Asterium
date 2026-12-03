@@ -53,7 +53,6 @@ describe('desktop IPC contract', () => {
   it('classifies every main-process handler for shared disposer cleanup', async () => {
     const sources = await handlerSources();
     const channels = sources.flatMap(({ source }) => handledKeys(source).map(key => DESKTOP_IPC[key]));
-    expect(channels).toHaveLength(230);
     expect(new Set(channels).size).toBe(channels.length);
     expect([...channels].sort()).toEqual([...DESKTOP_INVOKE_CHANNELS].sort());
     expect(sources[0].source).toContain('for (const channel of DESKTOP_INVOKE_CHANNELS) ipcMain.removeHandler(channel);');

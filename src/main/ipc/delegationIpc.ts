@@ -11,7 +11,7 @@ export function registerDelegationIpc(
     requireSender(event);
     if (typeof conversationId !== 'string' || !conversationId || conversationId.length > 200) throw new Error('DELEGATION_SOURCE_INVALID');
     const batches = await delegation.list(conversationId);
-    if (batches.some(batch => batch.tasks.some(task => task.status === 'uncertain'))) {
+    if (batches.some(batch => batch.tasks.some(task => task.status === 'uncertain' && task.externalReview))) {
       void delegation.resumeReviews(conversationId).catch(() => console.error('Delegation review lookup could not be scheduled.'));
     }
     return batches;

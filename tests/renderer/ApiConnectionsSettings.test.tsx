@@ -28,7 +28,7 @@ function Form({ value = initial, onChange = () => undefined, submit = () => unde
 }
 
 describe('API partner site configuration', () => {
-  it('loads the already saved default DeepSeek site in StrictMode and saves a second model under it', async () => {
+  it('loads the saved DeepSeek site in StrictMode and saves default-on image input with its existing credential', async () => {
     const saved = { ...apiSitePreset('preset-deepseek')!, credentialRef: 'existing-deepseek-key' };
     const previous = { ...newApiModel(saved, 'deepseek-existing'), id: 'first-model' };
     const { mutate, save } = setup({
@@ -38,9 +38,11 @@ describe('API partner site configuration', () => {
     render(<StrictMode><Form onChange={next => { draft = { ...draft, ...next }; }} /></StrictMode>);
     await screen.findByPlaceholderText('已安全保存，留空保持不变');
     fireEvent.change(screen.getByRole('combobox', { name: '模型' }), { target: { value: 'deepseek-flash' } });
+    fireEvent.click(screen.getByText('高级模型设置'));
+    expect(screen.getByRole('checkbox', { name: '启用聊天图片输入' })).toBeChecked();
     await expect(saveApiPartnerConnection(draft, saved.credentialRef)).resolves.toEqual(expect.any(String));
     expect(mutate).toHaveBeenCalledTimes(1);
-    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ action: 'model', value: expect.objectContaining({ serviceId: saved.id, model: 'deepseek-flash' }) }));
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ action: 'model', value: expect.objectContaining({ serviceId: saved.id, model: 'deepseek-flash', images: true }) }));
     expect(save).not.toHaveBeenCalled();
   });
   it('shows five ready presets and only key/model fields, with advanced settings closed', () => {
@@ -145,11 +147,10 @@ describe('API partner site configuration', () => {
     expect(newApiModel(apiSitePreset('preset-anthropic')!, 'claude-model')).toMatchObject({ tools: true, settings: { maxOutputTokens: 4096 } });
   });
 
-  it('enables image input for new supported model profiles while retaining the legacy DeepSeek exception', () => {
-    for (const id of ['preset-kimi', 'preset-openai', 'preset-anthropic', 'preset-siliconflow']) {
+  it('defaults image input on for new model profiles from any preset', () => {
+    for (const id of ['preset-deepseek', 'preset-kimi', 'preset-openai', 'preset-anthropic', 'preset-siliconflow']) {
       expect(newApiModel(apiSitePreset(id)!, 'synthetic-model').images).toBe(true);
     }
-    expect(newApiModel(apiSitePreset('preset-deepseek')!, 'synthetic-model').images).toBe(false);
   });
 
   it('starts the advanced image checkbox enabled for a new model, but preserves a saved explicit off', async () => {

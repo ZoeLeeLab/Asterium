@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ExistingThreadConnection } from '../../shared/agentProtocol';
+import { delegationDocumentFormat } from '../../shared/delegationDocuments';
 import { resolveCodexRuntime } from '../../shared/codexRuntimeSelection';
 import { loadClaudeCliRuntime } from '../adapters/ClaudeCodeAdapter';
 import { CyberBossBridgeClient, normalizeCyberBossServiceUrl } from '../adapters/CyberBossBridgeClient';
@@ -17,7 +18,9 @@ import type { ConversationAttachmentStore } from '../security/ConversationAttach
 import type { CredentialStore } from '../security/CredentialStore';
 import type { StudioRuntimeCatalog } from '../studio/StudioRuntimeCatalog';
 import { assertReadOnlyDelegation, delegationSystemPrompt, resolveDelegationAccess } from './DelegationAccess';
+import { DELEGATION_TEXT_BUDGET, readDelegationDocument, type ExtractDelegationDocument } from './DelegationDocuments';
 import { describeReviewFile, runExistingPartnerReview } from './ExistingPartnerReview';
+import { delegationChatError, runExistingPartnerAttachmentDelegation } from './ExistingPartnerAttachmentDelegation';
 import type { createLocalRuntimeResolver } from './LocalRuntimeResolver';
 import type { DelegationBatch, DelegationTask } from './PartnerDelegation';
 
@@ -30,6 +33,7 @@ interface Dependencies {
   diaryCatalog: PartnerDiaryCatalog;
   ensureClaudeInstallation: ReturnType<typeof createLocalRuntimeResolver>['ensureClaudeInstallation'];
   ensureCodexInstallation: ReturnType<typeof createLocalRuntimeResolver>['ensureCodexInstallation'];
+  extractDocument?: ExtractDelegationDocument;
   messageAttachments: ConversationAttachmentStore;
   singleChatMessages: SingleChatMessageStore;
   studioRuntimeCatalog: StudioRuntimeCatalog;
@@ -37,7 +41,7 @@ interface Dependencies {
 }
 
 export function createDelegationExecutor(dependencies: Dependencies) {
-  const { apiConnections, apiProviders, configuredApiOptions, conversationDeletions, credentials, diaryCatalog, ensureClaudeInstallation, ensureCodexInstallation, messageAttachments, singleChatMessages, studioRuntimeCatalog, temporaryDirectory } = dependencies;
+  const { apiConnections, apiProviders, configuredApiOptions, conversationDeletions, credentials, diaryCatalog, ensureClaudeInstallation, ensureCodexInstallation, extractDocument, messageAttachments, singleChatMessages, studioRuntimeCatalog, temporaryDirectory } = dependencies;
   async function executeDelegation(batch: DelegationBatch, task: DelegationTask, signal: AbortSignal) {
     assertReadOnlyDelegation(task.access);
     const partner = studioRuntimeCatalog.partner(task.targetPartnerId);
@@ -60,14 +64,14 @@ export function createDelegationExecutor(dependencies: Dependencies) {
         if (bytes.length > imageLimit) throw new Error('DELEGATION_IMAGE_UNSUPPORTED');
         parts.push({ type: 'image', mediaType: file.mediaType, data: bytes.toString('base64') });
       } else {
-        if (!/\.(txt|md)$/iu.test(file.name) || file.sizeBytes > 160_000) throw new Error('DELEGATION_ATTACHMENT_UNSUPPORTED');
+        const format = delegationDocumentFormat(file.name);
+        if (!format) throw new Error('DELEGATION_ATTACHMENT_UNSUPPORTED');
         const bytes = await messageAttachments.read(id, batch.conversationId);
         verifyDelegationMaterial(task, id, bytes);
-        if (bytes.length > 160_000) throw new Error('DELEGATION_ATTACHMENT_UNSUPPORTED');
-        const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        const { text, partial } = await readDelegationDocument(format, bytes, DELEGATION_TEXT_BUDGET - textLength, extractDocument, signal);
         textLength += text.length;
-        if (textLength > 40_000) throw new Error('DELEGATION_TEXT_LIMIT');
-        parts.push({ type: 'text', text: JSON.stringify({ attachment: file.name, text }) });
+        if (textLength > DELEGATION_TEXT_BUDGET) throw new Error('DELEGATION_TEXT_LIMIT');
+        parts.push({ type: 'text', text: JSON.stringify({ attachment: file.name, text, ...(partial ? { partial: true } : {}) }) });
       }
     }
     const system = delegationSystemPrompt(partner.publicIdentity.displayName);
@@ -179,7 +183,44 @@ export function createDelegationExecutor(dependencies: Dependencies) {
     if (current.threadId !== review.threadId) throw new Error('DELEGATION_REVIEW_THREAD_CHANGED');
     return runExistingPartnerReview(client, key, { message: review.message, file, bytes }, signal);
   }
-  return { executeDelegation, existingReviewConnection, reviewConnectionFingerprint, reviewClient, assertReviewThread, executeExistingReview };
+
+  async function executeExistingAttachment(batch: DelegationBatch, task: DelegationTask, route: NonNullable<DelegationTask['existingChat']>, signal: AbortSignal) {
+    const checkBinding = async () => {
+      signal.throwIfAborted();
+      if (await conversationDeletions.isDeleted(batch.conversationId)) throw new Error('DELEGATION_SOURCE_DELETED');
+      if (task.access === 'write') {
+        const source = await singleChatMessages.getConversation(batch.conversationId);
+        if (!source || source.partnerId !== batch.partnerId || source.isArchived || source.isDisabled) throw new Error('DELEGATION_SOURCE_UNAVAILABLE');
+        resolveDelegationAccess('write', source);
+      }
+      const connection = existingReviewConnection(task.targetPartnerId);
+      if (!connection || reviewConnectionFingerprint(connection) !== task.connectionFingerprint) throw new Error('DELEGATION_CONNECTION_CHANGED');
+      if (connection.threadId !== route.threadId) throw new Error('DELEGATION_CHAT_THREAD_CHANGED');
+      return connection;
+    };
+    const connection = await checkBinding();
+    const materials = task.materials;
+    if (!materials?.length) throw new Error('DELEGATION_ATTACHMENT_UNAVAILABLE');
+    const attachments = await Promise.all(materials.map(async material => {
+      const file = await messageAttachments.inspect(material.id, batch.conversationId);
+      if (file.localReference || file.availability !== 'available' || file.name !== material.name
+        || !file.sends.some(send => send.messageId === batch.messageId)) throw new Error('DELEGATION_ATTACHMENT_UNAVAILABLE');
+      return file;
+    }));
+    try {
+      return await runExistingPartnerAttachmentDelegation(await reviewClient(connection), {
+        ...route, clientMessageId: `asterium-delegate-${task.id}-${task.attempt}`, attachments,
+        read: async index => {
+          const id = materials[index].id;
+          const bytes = await messageAttachments.read(id, batch.conversationId);
+          verifyDelegationMaterial(task, id, bytes);
+          return bytes;
+        },
+        beforeSend: async () => { await checkBinding(); },
+      }, signal);
+    } catch (error) { throw delegationChatError(error); }
+  }
+  return { executeDelegation, existingReviewConnection, reviewConnectionFingerprint, reviewClient, assertReviewThread, executeExistingReview, executeExistingAttachment };
 }
 
 export const codexDelegationImageLimit = 10 * 1024 * 1024;

@@ -590,7 +590,6 @@ export function SettingsPage() {
     if (mode === 'api_partner' && api.advancedError) return setFormError(api.advancedError);
     if (mode === 'api_partner') { try { apiEndpoint(api.endpoint, api.provider === 'responses' ? 'responses' : api.provider === 'anthropic' ? 'anthropic_messages' : api.provider === 'gemini' ? 'gemini' : 'chat_completions'); } catch { return setFormError('API 地址格式或协议路径不匹配。'); } }
     if (mode === 'api_partner' && (!api.endpoint.trim() || !api.model.trim())) return setFormError('请填写完整 API 端点和模型名称。');
-    if (mode === 'api_partner' && api.provider === 'deepseek' && (api.modelConfig?.images ?? api.supportsImageInput)) return setFormError('当前 DeepSeek 适配器尚未实现原生图片输入，请保持“仅元数据”。');
     const sensitiveChanged = Boolean(editingPartner && (
       (mode === 'existing_thread' && existing.auth)
       || (mode === 'api_partner' && api.apiKey)

@@ -22,7 +22,9 @@
     "src/main/api/listApiSiteModels.ts",
     "src/shared/apiConnections.ts",
     "src/main/agentIpc.ts",
-    "src/main/api/ApiRuntimeConfiguration.ts"
+    "src/main/api/ApiRuntimeConfiguration.ts",
+    "src/main/adapters/DeepSeekProviderAdapter.ts",
+    "src/renderer/pages/SettingsPage.tsx"
   ],
   "tests": [
     "tests/unit/apiConnectionStore.test.ts",
@@ -32,7 +34,10 @@
     "tests/unit/apiSiteModels.test.ts",
     "tests/unit/desktopIpc.test.ts",
     "tests/api-providers-acceptance.mjs",
-    "tests/unit/runInteractionIpc.test.ts"
+    "tests/unit/runInteractionIpc.test.ts",
+    "tests/unit/apiAgentRuntime.test.ts",
+    "tests/renderer/SettingsPage.test.tsx",
+    "tests/renderer/AgentChatFlows.test.tsx"
   ],
   "docs": [
     "docs/release-status.md",
@@ -41,7 +46,7 @@
     "docs/agent-ipc-final-service-granularity.md",
     "docs/agent-ipc-final-service-verification-20261124.md"
   ],
-  "lastVerifiedCommit": "4ed57df4cab29444a48ad9f8b128e1dbc0ad5045"
+  "lastVerifiedCommit": "eeb3575ef13bdabcb638ba51563f6f2d3eba65a7"
 }
 ---
 
@@ -60,3 +65,7 @@
 本纯文档核验绑定已存在代码提交 `a2c23abe4e2462e5a32660c56c875026f2164e45`。代码/测试字节与此前通过 209 文件、1636 项全套测试和 95 项专项的工作区一致，实际打包结果另记新 r4 收据；未读取维护者 Key 或把用户开发版反馈写成安装包通过。其他协议、工具权限及凭据处理未改。
 
 最终业务辅助逻辑收尾的源码与合成回归核验绑定 `4ed57df4cab29444a48ad9f8b128e1dbc0ad5045`。模块归属与颗粒度审查见新增文档；既有工具、权限、协议和界面行为保持不变。该核验不扩展真实服务验收范围。
+
+## 内置 DeepSeek 聊天图片
+
+内置 DeepSeek 新模型默认开启「启用聊天图片输入」，已有模型使用保存的开关值。启用后以 Chat Completions 的 `image_url` 内容块发送合规图片，由 API 服务端决定模型能否处理。基线 `eeb3575ef13bdabcb638ba51563f6f2d3eba65a7` 通过类型检查及 112 项专项回归，覆盖默认值、配置保存、流式与非流式的合成请求。真实模型识图仍需单独验收。

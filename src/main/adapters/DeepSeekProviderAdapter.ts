@@ -5,7 +5,7 @@ import type { ApiProviderAdapterOptions } from '../api/ApiProviderRegistry';
 import { apiGeneration, apiHeaders } from '../api/ApiRequestConfiguration';
 import { apiFetch, ApiHttpError } from '../api/ApiHttpTransport';
 import { apiEndpoint } from '../../shared/apiEndpoints';
-import { ChatCompletionsAdapter } from './ChatCompletionsAdapter';
+import { chatMessage, ChatCompletionsAdapter } from './ChatCompletionsAdapter';
 
 export type DeepSeekProviderAdapterOptions = ApiProviderAdapterOptions;
 
@@ -15,6 +15,7 @@ export class DeepSeekProviderAdapter implements ApiProviderAdapter {
     streamingText: true,
     reasoning: true,
     toolCalls: true,
+    // Connections opt in to sending image bytes through their saved attachment settings.
     attachments: {
       supportsImageInput: false,
       acceptedMimeTypes: [] as string[],
@@ -100,7 +101,7 @@ function toDeepSeekMessage(message: ApiProviderMessage) {
     })) } : {}),
   };
   if (message.role === 'tool') return { role: 'tool', tool_call_id: message.toolCallId, content: message.content };
-  if (Array.isArray(message.content)) throw new Error('DEEPSEEK_NATIVE_MULTIMODAL_NOT_IMPLEMENTED');
+  if (Array.isArray(message.content)) return chatMessage(message);
   return message;
 }
 
