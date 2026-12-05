@@ -6,6 +6,7 @@ import { CapabilityConfigurationCards } from './CapabilityConfigurationCards';
 import { CapabilityConfigurationDetail } from './CapabilityConfigurationDetail';
 import { networkProviders, type CapabilityConfiguration } from './capabilityConfiguration';
 import { partnerBuiltInCapabilities, type CapabilitySource } from './partnerBuiltInCapabilities';
+import { SegmentedControl } from '../ui/SegmentedControl';
 
 const capabilitySources = [
   { id: 'local_cli', label: '本地伙伴' },
@@ -77,9 +78,7 @@ export function PartnerCapabilitiesView({ partners, shortcut, onBackToOverview, 
         <section aria-labelledby="partner-built-in-heading">
           <div className="capability-section-header">
             <h2 id="partner-built-in-heading">内置能力</h2>
-            <select aria-label="伙伴接入方式" value={source} onChange={event => setSource(event.target.value as CapabilitySource)}>
-              {capabilitySources.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </select>
+            <SegmentedControl label="伙伴接入方式" value={source} options={capabilitySources.map(item => ({ value: item.id, label: item.label }))} onChange={setSource} />
           </div>
           <div className="built-in-capability-grid">
             {capabilities.map(card => <BuiltInCapabilityCard key={card.id} card={card} />)}

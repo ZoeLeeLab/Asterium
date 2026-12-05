@@ -34,8 +34,6 @@
   --shadow: 0 18px 52px rgba(36, 75, 95, .14), inset 0 1px 0 rgba(255, 255, 249, .75);
   --shadow-soft: 0 6px 22px rgba(40, 83, 105, .11);
   --scrim: rgba(28, 55, 73, .38);
-  --radius-lg: 12px;
-  --radius-md: 10px;
   --scene-panel: rgba(242, 249, 247, .84);
   --scene-center: rgba(241, 248, 248, .50);
   --scene-canvas: rgba(248, 252, 249, .24);

@@ -1,6 +1,6 @@
 .partner-capability-heading > div,
 .partner-capability-center > section {
-  width: min(100%, 1440px);
+  width: min(100%, 1280px);
   margin-inline: auto;
 }
 .partner-capability-center {
@@ -8,22 +8,14 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  scrollbar-gutter: stable;
+  scrollbar-width: none;
   padding: 18px 8px 28px;
 }
 .capability-section-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .capability-section-header h2,
 .capability-config-panel > h2 { margin: 0; color: var(--text-strong); font-size: calc(17px * var(--ui-font-scale,1)); font-weight: 650; }
-.capability-section-header select {
-  min-width: 132px;
-  min-height: var(--form-control-height);
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  background: var(--surface-strong);
-  font: inherit;
-}
+.partner-capability-center::-webkit-scrollbar { display: none; }
+.built-in-capability strong { font-size: var(--card-title-size); }
 .built-in-capability-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 10px; min-height: 26px; }
 .built-in-capability, .security-settings-card {
   min-width: 0;

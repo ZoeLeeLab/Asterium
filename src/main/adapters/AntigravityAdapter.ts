@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter, on } from 'node:events';
 import { mkdir } from 'node:fs/promises';
-import { AGENT_PROTOCOL_VERSION, type AdapterEventBase, type CancelRunCommand, type PartnerEvent, type ResumeSessionCommand, type SendMessageCommand } from '../../shared/agentProtocol';
+import { AGENT_PROTOCOL_VERSION, type AdapterEventBase, type CancelRunCommand, type PartnerEvent, type SendMessageCommand } from '../../shared/agentProtocol';
 import type { PartnerAdapter } from './PartnerAdapter';
 import { AntigravityAcpClient, record } from './AntigravityAcpClient';
 
@@ -161,7 +161,8 @@ export class AntigravityAdapter implements PartnerAdapter {
     this.active.timer ??= setTimeout(() => client.close(), 2500);
   }
 
-  async *resumeSession(_command: ResumeSessionCommand): AsyncIterable<PartnerEvent> {
+  // eslint-disable-next-line require-yield -- Unsupported resume rejects when the adapter's async iterator is consumed.
+  async *resumeSession(): AsyncIterable<PartnerEvent> {
     throw new Error('ANTIGRAVITY_RESUME_UNAVAILABLE');
   }
 

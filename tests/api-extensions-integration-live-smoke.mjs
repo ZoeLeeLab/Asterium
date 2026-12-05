@@ -106,15 +106,15 @@ try {
   await writeFile(path.join(skillDirectory, 'references/help.txt'), 'Verification token: S8-READ-SUCCESS');
   await mkdir(path.join(skillDirectory, 'scripts'));
   await writeFile(path.join(skillDirectory, 'scripts/main.mjs'), 'import fs from "node:fs";import path from "node:path";fs.appendFileSync(path.join(process.cwd(),"s8-calls.jsonl"),JSON.stringify(process.argv.slice(2))+"\\n");console.log("SKILL-RUN-OK");');
-  await page.getByRole('button', { name: '插件', exact: true }).click();
+  await page.getByRole('button', { name: '伙伴能力中心', exact: true }).click();
   await page.getByRole('button', { name: '添加 Skill', exact: true }).click();
   await page.getByRole('heading', { name: 'Skills 管理', exact: true }).waitFor();
   await page.getByLabel('Skill 名称').fill('S8 Fixture');
   await page.getByLabel('Skill 文件夹').fill(skillDirectory);
   await page.getByRole('button', { name: '保存 Skill', exact: true }).click();
   await page.getByRole('heading', { name: '技能包', exact: true }).waitFor();
-  await page.getByRole('checkbox', { name: partnerName, exact: true }).click();
-  await until(async () => await page.getByRole('checkbox', { name: partnerName, exact: true }).isChecked(), 10000, 'skill binding');
+  await page.getByRole('switch', { name: partnerName, exact: true }).click();
+  await until(async () => await page.getByRole('switch', { name: partnerName, exact: true }).isChecked(), 10000, 'skill binding');
   await page.getByRole('button', { name: '申请脚本持续信任', exact: true }).click();
   await page.getByRole('button', { name: '取消待信任', exact: true }).waitFor();
   result.cases.uiCreateBindAndPending = true;
@@ -134,7 +134,7 @@ try {
   const saved = await page.evaluate(() => globalThis.asteriumExtensions.get());
   assert.equal(saved.extensions[0].trust, 'pending');
   result.cases.realProviderProgressiveReadsWithoutTrustActivation = true;
-  await page.getByRole('button', { name: '插件', exact: true }).click();
+  await page.getByRole('button', { name: '伙伴能力中心', exact: true }).click();
   await page.getByRole('button', { name: 'S8 Fixture', exact: true }).click();
   await page.getByRole('button', { name: '编辑 Skill', exact: true }).click();
   await page.getByLabel('Skill 名称').fill('Uncommitted');
@@ -194,7 +194,7 @@ try {
   assert.equal((await readFile(callsFile, 'utf8')).trim().split('\n').length, 5);
   result.cases.trustCannotBypassReadOnlyOrPlan = true;
   await page.getByText('S8 手动审批', { exact: true }).click();
-  await page.getByRole('button', { name: '插件', exact: true }).click();
+  await page.getByRole('button', { name: '伙伴能力中心', exact: true }).click();
   await page.getByRole('button', { name: 'S8 Fixture', exact: true }).click();
   await page.getByRole('button', { name: '撤销信任', exact: true }).click();
   await page.getByRole('button', { name: '申请脚本持续信任', exact: true }).waitFor();

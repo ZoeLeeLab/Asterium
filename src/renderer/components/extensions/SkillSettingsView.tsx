@@ -4,6 +4,7 @@ import { extensionUpsertSchema, type ApiExtensionSummary, type ApiExtensionsSnap
 import type { Partner } from '../../types/domain';
 import { Modal } from '../ui/Modal';
 import { mcpSettingsError } from './mcpSettingsForm';
+import { SwitchInput } from '../ui/SwitchInput';
 
 interface Draft { expectedVersion: number; id?: string; name: string; directory: string; enabled: boolean }
 const labels = { untrusted: '未信任', pending: '待首次确认', trusted: '已信任' };
@@ -83,7 +84,7 @@ export function SkillSettingsView({ partners, onDirtyChange, initialSelection }:
         <section className="mcp-card"><h3>技能包</h3><p>{selected.configuration.type === 'skill' ? selected.configuration.directory : ''}</p><p>伙伴仅发现已启用且绑定的技能。说明和文本参考文件可在只读及 Plan 模式读取；脚本不可在这些模式执行。链接和二进制不会自动打开。</p><button className="secondary-button" disabled={busy} onClick={() => void run(async () => { accept(await api.upsert({ expectedVersion: snapshot.version, id: selected.id, name: selected.name, enabled: !selected.enabled, configuration: selected.configuration })); })}>{selected.enabled ? '停用 Skill' : '启用 Skill'}</button></section>
         <section className="mcp-card"><h3>脚本共享信任 · {labels[selected.trust]}</h3><p>信任仅适用于此技能包的 scripts/ 脚本，不授权通用命令或 MCP。加入名单后仍需在真实脚本审批选择持续信任；允许一次不激活。内容变更后重新审批。</p>
           <button className="secondary-button" disabled={busy || (!selected.enabled && selected.trust === 'untrusted')} onClick={() => void run(async () => { accept(await api.setTrust({ expectedVersion: snapshot.version, id: selected.id, action: selected.trust === 'untrusted' ? 'request' : 'revoke' })); setNotice(selected.trust === 'untrusted' ? '已申请持续信任，等待真实脚本审批。' : '信任已撤销，后续脚本恢复审批。'); })}>{selected.trust === 'untrusted' ? '申请脚本持续信任' : selected.trust === 'trusted' ? '撤销信任' : '取消待信任'}</button>
-        </section><section className="mcp-card"><h3>可用 API 伙伴</h3>{!eligible.length && <p>暂无可绑定的 API 伙伴。</p>}{eligible.map((partner) => <label className="mcp-partner" key={partner.id}><input type="checkbox" disabled={busy} checked={snapshot.bindings.some((binding) => binding.partnerId === partner.id && binding.extensionIds.includes(selected.id))} onChange={(event) => {
+        </section><section className="mcp-card"><h3>可用 API 伙伴</h3>{!eligible.length && <p>暂无可绑定的 API 伙伴。</p>}{eligible.map((partner) => <label className="mcp-partner" key={partner.id}><SwitchInput disabled={busy} checked={snapshot.bindings.some((binding) => binding.partnerId === partner.id && binding.extensionIds.includes(selected.id))} onChange={(event) => {
           const enabled = event.target.checked;
           void run(async () => { const ids = snapshot.bindings.find((binding) => binding.partnerId === partner.id)?.extensionIds ?? []; accept(await api.setBinding({ expectedVersion: snapshot.version, partnerId: partner.id, extensionIds: enabled ? [...new Set([...ids, selected.id])] : ids.filter((id) => id !== selected.id) })); });
         }} /><span>{partner.publicIdentity.displayName}</span></label>)}</section>

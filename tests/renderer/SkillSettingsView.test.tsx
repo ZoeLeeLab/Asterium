@@ -36,7 +36,7 @@ describe('Skill management', () => {
   });
   it('loads without launching services, and preserves existing MCP bindings', async () => {
     const s = setup(); await ready(); expect(s.api.connectMcp).not.toHaveBeenCalled(); expect(s.api.setTrust).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'API 一' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'API 一' }));
     await waitFor(() => expect(s.api.setBinding).toHaveBeenCalledWith({ expectedVersion: 1, partnerId: 'api', extensionIds: [other, id] }));
   });
   it('requests pending script trust and supports cancellation and revocation', async () => {

@@ -88,7 +88,12 @@ export function AutomationsView() {
           <label>时区<input aria-label="自动化时区" value={form.timezone} onChange={e => setForm({ ...form, timezone: e.target.value })} /></label>
           <label>错过时间时<select aria-label="补执行策略" value={form.catchUp} onChange={e => setForm({ ...form, catchUp: e.target.value })}><option value="same_day">当天打开后补一次</option><option value="skip">跳过错过的时间</option></select></label>
         </div>
-        {form.type === 'weekly' && <fieldset className="automation-weekdays"><legend>每周哪几天</legend>{[1, 2, 3, 4, 5, 6, 0].map(n => <label key={n}><input type="checkbox" checked={form.weekdays.includes(n)} onChange={e => setForm({ ...form, weekdays: e.target.checked ? [...form.weekdays, n] : form.weekdays.filter(x => x !== n) })} />周{'日一二三四五六'[n]}</label>)}</fieldset>}
+        {form.type === 'weekly' && <fieldset className="automation-weekdays"><legend>每周哪几天</legend>
+          {[1, 2, 3, 4, 5, 6, 0].map(day => <button className="multi-select-button" key={day} type="button" aria-pressed={form.weekdays.includes(day)}
+            onClick={() => setForm({ ...form, weekdays: form.weekdays.includes(day) ? form.weekdays.filter(value => value !== day) : [...form.weekdays, day] })}>
+            周{'日一二三四五六'[day]}
+          </button>)}
+        </fieldset>}
         <label>通知<select aria-label="自动化通知" value={form.notifications} onChange={e => setForm({ ...form, notifications: e.target.value })}><option value="always">每次完成通知</option><option value="changes_or_failure">仅变化、未知或失败时通知</option></select></label>
         <p className="appearance-hint">沿用原线程、工作区与现有审批；星丛关闭时不会执行。新任务从下一计划时间生效，暂停期间不补跑。一次性任务错过后下次打开执行一次，固定间隔错过多轮只合并最近一轮。</p>
         <div className="automation-form-actions"><button className="primary-button" disabled={busy} type="button" onClick={() => void save()}>保存自动化</button><button className="secondary-button" disabled={busy} type="button" onClick={() => setEditing(null)}>取消编辑</button></div>

@@ -173,7 +173,7 @@ const pinnedChatVisible = await page.locator('.pinned-conversations').getByText(
 await page.getByLabel('搜索聊天记录').fill('QA 已改名');
 const searchResultVisible = await page.locator('.partner-groups').getByText('QA 已改名对话').isVisible();
 await page.getByLabel('搜索聊天记录').fill('');
-await page.getByRole('button', { name: '插件' }).click();
+await page.getByRole('button', { name: '伙伴能力中心' }).click();
 const capabilityCenterHeading = page.getByRole('heading', { name: '伙伴能力中心', exact: true });
 await capabilityCenterHeading.waitFor();
 const pluginsCapabilityCenterVisible = await capabilityCenterHeading.isVisible();

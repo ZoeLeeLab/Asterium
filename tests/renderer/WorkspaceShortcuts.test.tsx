@@ -8,7 +8,7 @@ function Harness({ studio }: { studio: boolean }) { const location = useLocation
 it.each([false, true])('opens the capability center directly and keeps the original route for studio=%s', studio => {
   const original = studio ? '/studio/discussion' : '/chat';
   render(<MemoryRouter initialEntries={[original]}><PrototypeProvider><Harness studio={studio} /></PrototypeProvider></MemoryRouter>);
-  fireEvent.click(screen.getByRole('button', { name: '插件' }));
+  fireEvent.click(screen.getByRole('button', { name: '伙伴能力中心' }));
   expect(screen.getByTestId('route')).toHaveTextContent('/settings/partners?section=capabilities');
   expect(screen.getByTestId('from')).toHaveTextContent(original);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

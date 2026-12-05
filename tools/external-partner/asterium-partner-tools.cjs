@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* eslint-disable @typescript-eslint/no-require-imports -- Standalone CommonJS MCP bridge launched by Node. */
 'use strict';
 
 const fs = require('node:fs/promises');

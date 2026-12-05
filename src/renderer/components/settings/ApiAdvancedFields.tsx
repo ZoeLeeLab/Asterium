@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { ApiModel, ApiService } from '../../../shared/apiConnections';
 import { SwitchInput } from '../ui/SwitchInput';
+import { SegmentedControl } from '../ui/SegmentedControl';
 
 export function ApiServiceAdvanced({ value, onChange, headers, onHeaders, showHeaders = true }: { value: ApiService; onChange: (value: ApiService) => void; headers: string; onHeaders: (text: string) => void; showHeaders?: boolean }) {
   const settings = value.settings ?? {};
@@ -44,7 +45,7 @@ export function ApiModelAdvanced({ value, onChange, onError, children }: { value
   };
   return <details><summary>高级模型设置</summary>
     <div className="api-config-grid">
-      <label>思考模式<select value={value.thinkingMode ?? 'auto'} onChange={e => onChange({ ...value, thinkingMode: e.target.value as ApiModel['thinkingMode'] })}><option value="auto">自动（跟随模型默认）</option><option value="enabled">启用</option><option value="disabled">关闭</option></select></label>
+      <div className="api-setting-field"><span>思考模式</span><SegmentedControl label="思考模式" value={value.thinkingMode ?? 'auto'} options={[{ value: 'auto', label: '自动' }, { value: 'enabled', label: '启用' }, { value: 'disabled', label: '关闭' }]} onChange={thinkingMode => onChange({ ...value, thinkingMode })} /></div>
       {value.thinkingMode === 'enabled' && <label>思考强度<select value={value.reasoningEffort ?? 'high'} onChange={e => onChange({ ...value, reasoningEffort: e.target.value as ApiModel['reasoningEffort'] })}><option value="low">低</option><option value="high">高</option><option value="max">最大</option></select></label>}
       <div className="api-config-grid api-config-wide">
         <ModelSwitch label="启用工具调用" checked={value.tools} onChange={tools => onChange({ ...value, tools })} />

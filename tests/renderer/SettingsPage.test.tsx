@@ -150,11 +150,11 @@ describe('SettingsPage partner workflows', () => {
     fireEvent.click(menu.getByRole('button', { name: '伙伴能力中心' }));
     expect(menu.getByRole('button', { name: '伙伴能力中心' })).toHaveAttribute('aria-current', 'page');
     const builtIn = within(screen.getByRole('region', { name: '内置能力' }));
-    const source = builtIn.getByRole('combobox', { name: '伙伴接入方式' });
+    expect(builtIn.getByRole('radiogroup', { name: '伙伴接入方式' })).toBeInTheDocument();
     expect(builtIn.getAllByText('本地通用').length).toBeGreaterThan(0);
     expect(builtIn.getAllByText('来自 Codex').length).toBeGreaterThan(0);
     expect(builtIn.getByText('来自 Antigravity')).toBeInTheDocument();
-    fireEvent.change(source, { target: { value: 'api_partner' } });
+    fireEvent.click(builtIn.getByRole('radio', { name: 'API 伙伴' }));
     const delivery = builtIn.getByText('文件交付').closest('details')!;
     expect(within(delivery).getByText('deliver_file')).toBeInTheDocument();
     expect(builtIn.getByText('delegate_tasks', { selector: 'summary code' })).toBeInTheDocument();
@@ -166,7 +166,7 @@ describe('SettingsPage partner workflows', () => {
     expect(searchCard.getByTitle('未完成')).toHaveTextContent('没有找到需要的资料');
     expect(within(delivery).queryByTitle('进行中')).not.toBeInTheDocument();
     expect(builtIn.queryByText('来自 Codex')).not.toBeInTheDocument();
-    fireEvent.change(source, { target: { value: 'existing_thread' } });
+    fireEvent.click(builtIn.getByRole('radio', { name: '接回伙伴' }));
     expect(builtIn.getByText('文字流式回复')).toBeInTheDocument();
     expect(builtIn.getByText('来自 接回测试伙伴')).toBeInTheDocument();
     expect(builtIn.queryByText('重新连接')).not.toBeInTheDocument();
@@ -455,7 +455,7 @@ describe('SettingsPage partner workflows', () => {
     fireEvent.change(screen.getByLabelText('API Key'), { target: { value: 'temporary-secret' } });
     fireEvent.change(screen.getByLabelText(/显示名称/), { target: { value: 'Agent 测试伙伴' } });
     fireEvent.change(screen.getByLabelText('称呼或 @ 名称'), { target: { value: '测试伙伴' } });
-    fireEvent.change(screen.getByLabelText('思考模式'), { target: { value: 'enabled' } });
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: '思考模式' })).getByRole('radio', { name: '启用' }));
     fireEvent.change(screen.getByLabelText('思考强度'), { target: { value: 'max' } });
     fireEvent.click(screen.getByText('高级模型设置'));
     expect(screen.getByRole('switch', { name: '启用聊天图片输入' })).toBeChecked();

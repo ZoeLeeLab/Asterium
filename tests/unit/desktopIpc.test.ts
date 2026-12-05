@@ -12,7 +12,7 @@ async function handlerSources() {
   })));
 }
 
-const handledKeys = (source: string) => [...source.matchAll(/ipcMain\.handle\(AGENT_IPC\.(\w+)/g)]
+const handledKeys = (source: string) => [...source.matchAll(/ipcMain\.handle\((?:AGENT_IPC|DESKTOP_IPC)\.(\w+)/g)]
   .map(match => match[1] as keyof typeof DESKTOP_IPC);
 
 describe('desktop IPC contract', () => {
@@ -64,6 +64,6 @@ describe('desktop IPC contract', () => {
     expect(handledKeys(sources.find(item => item.file === 'studioWakeIpc.ts')!.source))
       .toEqual(['studioWakeStatus', 'studioWakeConfigure', 'studioWakeControl']);
     expect(main).toMatch(/registerStudioRoundCancellationIpc\([^;]+;\s+registerStudioWakeIpc\(ipcMain, studioWakeControl, requireSender\);\s+registerStudioMcpHostIpc\(/);
-    expect(main).toMatch(/await studioWakeControl\.dispose\(\);\s+await studioMcpStartup;\s+await studioMcpHost\.dispose\(\);\s+await studioWakeEvents\.dispose\(\);/);
+    expect(main).toMatch(/await studioWakeControl\.dispose\(\);\s+await studioMcpStartup;\s+await studioMcpHost\.dispose\(\);\s+externalPartnerTools\.dispose\(\);\s+await studioWakeEvents\.dispose\(\);/);
   });
 });
