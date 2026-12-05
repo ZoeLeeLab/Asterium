@@ -21,6 +21,7 @@ export function GeneralSettingsView() {
   return <>
     <header className="settings-heading general-settings-heading"><div><span><Settings2 size={24} /></span><div><h1>通用</h1><p>设置星丛的启动、消息发送与通知方式。修改会自动保存。</p></div></div><small role="status">{loading ? '正在读取…' : saving ? '正在保存…' : available && !error ? '已保存' : ''}</small></header>
     <div className="general-settings">
+      <div className="general-settings-grid">
       <StorageSettingsView />
       {error && <div role="alert">{error}<button type="button" className="secondary-button" onClick={() => void reload()}>重新读取</button></div>}
       {!loading && !available && !error && <p role="status">桌面设置暂不可用，请在星丛桌面应用中打开。</p>}
@@ -50,6 +51,7 @@ export function GeneralSettingsView() {
       </section>
       <section className="general-settings-card"><h2>语言</h2><label className="general-settings-row"><span><strong>界面语言</strong><small>目前支持简体中文。</small></span><select aria-label="界面语言" value="zh-CN" disabled><option value="zh-CN">简体中文</option></select></label></section>
       <section className="general-settings-card"><h2>更新</h2><p>当前版本：{APP_VERSION} · Beta</p><a className="text-button" href="#/settings?section=about">前往关于页查看更新与设置</a></section>
+      </div>
     </div>
   </>;
 }
