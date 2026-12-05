@@ -1,4 +1,36 @@
 /* Shared form typography and control sizes. Chat/code reading preferences remain independent. */
+input.switch-control[role='switch'] {
+  appearance: none;
+  display: grid;
+  align-items: center;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  cursor: pointer;
+  transition: background var(--motion-fast),border-color var(--motion-fast);
+}
+input.switch-control[role='switch']::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform var(--motion-fast),background var(--motion-fast);
+}
+input.switch-control[role='switch']:checked { border-color: var(--accent-strong); background: var(--accent-strong); }
+input.switch-control[role='switch']:checked::before { transform: translateX(16px); background: white; }
+input.switch-control[role='switch']:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+input.switch-control[role='switch']:disabled { opacity: .5; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  input.switch-control[role='switch'], input.switch-control[role='switch']::before { transition: none; }
+}
+
 :is(.form-section, .mcp-editor, .memory-editor, .api-site-fields, .automation-form,
   .studio-mcp-settings, .studio-wake-settings, .security-settings-card, .general-settings-card) label,
 .modal-card .modal-field {

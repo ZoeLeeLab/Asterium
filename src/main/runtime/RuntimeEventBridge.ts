@@ -1,6 +1,6 @@
 import type { BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
-import { AGENT_PROTOCOL_VERSION, type ExistingThreadChangedEvent, type MessageDeliveryEvent, type PartnerEvent, type SendMessageCommand } from '../../shared/agentProtocol';
+import { AGENT_PROTOCOL_VERSION, type MessageDeliveryEvent, type PartnerEvent, type RendererAgentEvent, type SendMessageCommand } from '../../shared/agentProtocol';
 import { DESKTOP_IPC as AGENT_IPC } from '../../shared/desktopIpc';
 import type { AutomationConfirmations } from '../automation/AutomationConfirmations';
 import type { AutomationRuntime } from '../automation/AutomationRuntime';
@@ -27,9 +27,9 @@ interface Dependencies {
 
 export function createRuntimeEventBridge(dependencies: Dependencies) {
   const { automationConfirmations, automationHandles, getWindow, notifications, partnerProfiles, projectFileDelivery, projectTaskRuntimeRef, sessionCommands, singleChatHistory, studioRuntimeCatalog } = dependencies;
-  const sendEvent = (event: PartnerEvent | MessageDeliveryEvent | ExistingThreadChangedEvent) => {
+  const sendEvent = (event: RendererAgentEvent) => {
     if (event.type === 'run.completed' || event.type === 'run.failed' || event.type === 'run.cancelled') automationConfirmations.cancelOwner(event.clientMessageId);
-    sessionCommands.observe(event as PartnerEvent);
+    if (event.type !== 'existing_thread.reply') sessionCommands.observe(event as PartnerEvent);
     if (event.type === 'run.completed' || event.type === 'authorization.requested') notifications?.agent(event, automationHandles.runtime?.eventRunFor(event), studioRuntimeCatalog.partner(event.partnerId)?.publicIdentity.displayName);
     const observed = event.type === 'session.bound' && event.model
       ? { partnerId: event.partnerId, conversationId: event.conversationId, threadId: event.sessionId, observedAt: event.occurredAt, model: event.model, source: event.modelSource ?? 'runtime' }
@@ -57,7 +57,7 @@ export function createRuntimeEventBridge(dependencies: Dependencies) {
     const window = getWindow();
     if (window && !window.isDestroyed()) {
       const run = 'clientMessageId' in event ? automationHandles.runtime?.eventRunFor(event) : undefined;
-      if (run && event.type !== 'message.delivery' && event.type !== 'existing_thread.changed') {
+      if (run && 'clientMessageId' in event && event.type !== 'message.delivery') {
         automationHandles.runtime?.replaceEvent(event); window.webContents.send(AGENT_IPC.automationsEvent, { run, event });
         if (run.definition.target.roomId) window.webContents.send(AGENT_IPC.event, event); // Studio retains its approval/question interaction path.
       }

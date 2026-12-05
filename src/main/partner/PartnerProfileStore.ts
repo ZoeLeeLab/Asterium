@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type {
   PartnerProfileSeed,
@@ -107,36 +107,73 @@ export class PartnerProfileStore {
       if (seed.expectedRevision !== undefined && seed.expectedRevision !== await this.revision(directory)) throw new Error('PROFILE_VERSION_CONFLICT');
       directory = await this.renamePartnerDirectory(directory, seed.partnerId, seed.publicIdentity.displayName);
       const existing = await this.readMetadata(directory);
-      const now = new Date().toISOString();
-      const metadata: PartnerMetadata = {
-        version: 2,
-        partnerId: seed.partnerId,
-        sourceMode: seed.sourceMode,
-        management: effectiveManagement(seed.sourceMode, seed.management),
-        createdAt: existing?.createdAt ?? now,
-        updatedAt: now,
-      };
-      await atomicWrite(path.join(directory, 'partner.json'), json(metadata));
-      await atomicWrite(path.join(directory, 'profile.md'), renderPartnerProfile(seed.publicIdentity));
-      await atomicWrite(path.join(directory, 'connection.json'), json({ version: 2, partnerId: seed.partnerId, sourceMode: seed.sourceMode, ...seed.connectionSettings, updatedAt: now }));
-      await this.saveAvatar(directory, seed.publicIdentity.avatarDataUrl);
-      if (metadata.management.personality) {
-        const personaPath = path.join(directory, 'persona.md');
-        const submittedPersonaIsEmpty = !(seed.personality ?? '').trim() && !(seed.systemPrompt ?? '').trim();
-        const reenabledExistingPersona = existing?.management.personality === false && submittedPersonaIsEmpty && await exists(personaPath);
-        if (!reenabledExistingPersona) {
-          await atomicWrite(personaPath, renderManagedSettings({ personality: seed.personality ?? '', systemPrompt: seed.systemPrompt ?? '' }));
-        }
-      }
-      await mkdir(path.join(directory, 'work-memory'), { recursive: true });
-      await this.ensureRuntime(seed.partnerId, directory);
+      const metadata = await this.writePartner(directory, seed, existing);
       return this.snapshot(directory, metadata);
     });
-    if (this.lastSyncInput) {
-      const seeds = this.lastSyncInput.seeds.filter((item) => item.partnerId !== seed.partnerId);
-      this.lastSyncInput = { ...this.lastSyncInput, seeds: [...seeds, cloneSeed(seed)] };
-    }
+    this.rememberPartnerSeed(seed);
     return result;
+  }
+
+  /** Stage the new persona and memory together before it enters the visible partners directory. */
+  importBundleProfile(seed: PartnerProfileSeed, populate: (directory: string) => Promise<void>) {
+    validateSeed(seed);
+    return this.mutate(async () => {
+      await this.ensureRoots();
+      const previous = await this.resolvePartnerDirectory(seed.partnerId, '', false);
+      if (previous) {
+        const metadata = await this.readMetadata(previous);
+        if (!metadata) throw new Error('PARTNER_BUNDLE_IMPORT_CONFLICT');
+        return this.snapshot(previous, metadata);
+      }
+      const directoryName = safeDirectoryName(seed.publicIdentity.displayName) + '__' + shortId(seed.partnerId);
+      const destination = path.join(this.rootDirectory, 'partners', directoryName);
+      if (await exists(destination)) throw new Error('PARTNER_BUNDLE_IMPORT_CONFLICT');
+      const staged = await mkdtemp(path.join(this.rootDirectory, '.partner-bundle-'));
+      try {
+        const metadata = await this.writePartner(staged, seed);
+        const snapshot = await this.snapshot(staged, metadata);
+        await populate(staged);
+        await rename(staged, destination);
+        this.directoryCache.set(seed.partnerId, destination);
+        this.rememberPartnerSeed(seed);
+        return { ...snapshot, directoryName };
+      } finally {
+        await rm(staged, { recursive: true, force: true }).catch(() => undefined);
+      }
+    });
+  }
+
+  private rememberPartnerSeed(seed: PartnerProfileSeed) {
+    if (!this.lastSyncInput) return;
+    const seeds = this.lastSyncInput.seeds.filter(item => item.partnerId !== seed.partnerId);
+    this.lastSyncInput = { ...this.lastSyncInput, seeds: [...seeds, cloneSeed(seed)] };
+  }
+
+  private async writePartner(directory: string, seed: PartnerProfileSeed, existing?: PartnerMetadata) {
+    const now = new Date().toISOString();
+    const metadata: PartnerMetadata = {
+      version: 2,
+      partnerId: seed.partnerId,
+      sourceMode: seed.sourceMode,
+      management: effectiveManagement(seed.sourceMode, seed.management),
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+    await atomicWrite(path.join(directory, 'partner.json'), json(metadata));
+    await atomicWrite(path.join(directory, 'profile.md'), renderPartnerProfile(seed.publicIdentity));
+    await atomicWrite(path.join(directory, 'connection.json'), json({ version: 2, partnerId: seed.partnerId, sourceMode: seed.sourceMode, ...seed.connectionSettings, updatedAt: now }));
+    await this.saveAvatar(directory, seed.publicIdentity.avatarDataUrl);
+    if (metadata.management.personality) {
+      const personaPath = path.join(directory, 'persona.md');
+      const submittedPersonaIsEmpty = !(seed.personality ?? '').trim() && !(seed.systemPrompt ?? '').trim();
+      const reenabledExistingPersona = existing?.management.personality === false && submittedPersonaIsEmpty && await exists(personaPath);
+      if (!reenabledExistingPersona) {
+        await atomicWrite(personaPath, renderManagedSettings({ personality: seed.personality ?? '', systemPrompt: seed.systemPrompt ?? '' }));
+      }
+    }
+    await mkdir(path.join(directory, 'work-memory'), { recursive: true });
+    await this.ensureRuntime(seed.partnerId, directory);
+    return metadata;
   }
 
   async trashPartnerDirectory(partnerId: string, trashItem: (directory: string) => Promise<void>) {

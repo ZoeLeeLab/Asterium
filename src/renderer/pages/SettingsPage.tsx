@@ -1,3 +1,5 @@
+import { PartnerCapabilitiesView, isCapabilitySettingsTab, type CapabilitySettingsTab } from '../components/settings/PartnerCapabilitiesView';
+import { externalThreadNames, isExternalThreadProvider, type ExternalThreadProvider } from '../../shared/externalThreads';
 import { GeneralSettingsView } from '../components/settings/GeneralSettingsView';
 import { SnapshotCleanupSettings } from '../components/settings/SnapshotCleanupSettings';
 import { AboutSettingsView } from '../components/settings/AboutSettingsView';
@@ -8,10 +10,11 @@ import { saveApiPartnerConnection, type ApiConnectionValue } from '../components
 import { apiSitePreset } from '../../shared/apiPresets';
 import { apiEndpoint } from '../../shared/apiEndpoints';
 import { AppearanceSettingsView } from '../components/settings/AppearanceSettingsView';
+import { usePartnerBundleDialogs } from '../components/settings/usePartnerBundleDialogs';
 import {
-  Clock3, Archive, ArrowLeft, Bot, Brain, Check, ChevronDown, Cloud, Copy, Cpu, Download, FolderOpen, Globe2, KeyRound, Laptop, Link2,
-  HardDrive, LockKeyhole, MoonStar, Pencil, Plus, RotateCcw, Save, Server, Settings2,
-  ShieldCheck, Sparkles, PlugZap, Trash2, TriangleAlert, Upload, UserRound, UsersRound,
+  Clock3, Archive, ArrowLeft, Bot, Boxes, Brain, Check, ChevronDown, Cloud, Copy, Cpu, Download, FolderOpen, KeyRound, Laptop, Link2,
+  HardDrive, MoonStar, Pencil, Plus, RotateCcw, Save, Server, Settings2,
+  ShieldCheck, Sparkles, Trash2, TriangleAlert, Upload, UserRound, UsersRound,
 } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -20,33 +23,32 @@ import { sanitizePngDataUrl } from '../app/pngDataUrl';
 import { formatStudioArchiveMarkdown } from '../app/studioArchiveMarkdown';
 import { Avatar } from '../components/ui/Avatar';
 import { Modal } from '../components/ui/Modal';
+import { SwitchInput } from '../components/ui/SwitchInput';
 import { AsteriumLogo } from '../components/ui/AsteriumLogo';
-import { SkillSettingsView } from '../components/extensions/SkillSettingsView';
-import { McpSettingsView } from '../components/extensions/McpSettingsView';
 import { MemorySettingsView } from '../components/memory/MemorySettingsView';
 import { PARTNER_SETTINGS_NAVIGATION, type PartnerSettingsNavigation } from '../app/partnerSettingsNavigation';
-import { COMMON_IMAGE_MIME_TYPES, type CliDetectionResult, type CodexDetectionResult, type CodexRuntimeInfo, type PartnerProfileManagement, type PartnerWorkspaceState, type PermissionMode, type WorkspaceGrant } from '../../shared/agentProtocol';
+import { COMMON_IMAGE_MIME_TYPES, type AntigravityDetectionResult, type CliDetectionResult, type CodexDetectionResult, type CodexRuntimeInfo, type PartnerProfileManagement, type PartnerWorkspaceState, type PermissionMode, type WorkspaceGrant } from '../../shared/agentProtocol';
 import { resolveCodexRuntime } from '../../shared/codexRuntimeSelection';
 import type { ApiPartner, Conversation, ExistingThreadPartner, GroupChat, LocalCliPartner, Partner, Project, PublicIdentity } from '../types/domain';
 import type { ProjectNotebook } from '../../shared/projectNotebook';
 
-type SettingsSection = 'general' | 'automations' | 'appearance' | 'partners' | 'memory' | 'mcp' | 'skills' | 'archives' | 'storage' | 'security' | 'about';
+type SettingsSection = 'general' | 'automations' | 'appearance' | 'partners' | 'memory' | 'capabilities' | CapabilitySettingsTab | 'archives' | 'storage' | 'about';
 function settingsDestination(pathname: string, search: string): SettingsSection {
   const query = new URLSearchParams(search), section = query.get('section');
-  if (section && ['general', 'automations', 'appearance', 'partners', 'memory', 'mcp', 'skills', 'archives', 'storage', 'security', 'about'].includes(section)) return section as SettingsSection;
+  if (section && ['general', 'automations', 'appearance', 'partners', 'memory', 'capabilities', 'mcp', 'skills', 'archives', 'storage', 'security', 'about'].includes(section)) return section as SettingsSection;
   return query.has('partner') || pathname.endsWith('/partners') ? 'partners' : 'general';
 }
 
 type FormMode = 'existing_thread' | 'local_cli' | 'api_partner';
 type IdentityValue = Omit<PublicIdentity, 'avatarDataUrl'>;
-type ExistingValue = { serviceType: 'cyberboss_server' | 'cyberboss_local' | 'custom'; serviceUrl: string; auth: string; threadId: string; workspaceRoot: string; tested: boolean };
-type LocalValue = { adapterType: 'codex_cli' | 'claude_code'; sessionMode: 'new' | 'resume' };
+type ExistingValue = { serviceType: ExistingThreadPartner['serviceType']; serviceUrl: string; auth: string; threadId: string; workspaceRoot: string; tested: boolean; threads?: import('../../shared/externalThreads').ExternalThreadSummary[]; siteCredentialRef?: string };
+type LocalValue = { adapterType: LocalCliPartner['adapterType']; sessionMode: 'new' | 'resume' };
 type ApiValue = ApiConnectionValue & { personality: string; systemPrompt: string; apiSessionHistoryEnabled: boolean; thinkingMode: ApiPartner['thinkingMode']; reasoningEffort: ApiPartner['reasoningEffort']; supportsImageInput: boolean; acceptedMimeTypes: string; maxImageBytes: number; attachmentTransport: 'local_path' | 'native_multimodal' | 'metadata_only' };
 type ManagedProfileValue = PartnerProfileManagement & { personalityText: string; systemPrompt: string };
 
 const sourceCopy = {
-  existing_thread: { title: '接回现有伙伴', hint: '现有线程 · CyberBoss / 自建服务' },
-  local_cli: { title: '邀请本地伙伴', hint: '本地 CLI · Codex / Claude Code' },
+  existing_thread: { title: '接回现有伙伴', hint: '现有线程 · CyberBoss / RikkaHub / Operit' },
+  local_cli: { title: '邀请本地伙伴', hint: '本地 CLI · Codex / Claude Code / Antigravity' },
   api_partner: { title: '添加新伙伴', hint: 'API · DeepSeek / OpenAI / Anthropic' },
 } as const;
 const emptyIdentity: IdentityValue = { displayName: '', introduction: '', expertise: '', mentionName: '' };
@@ -115,9 +117,11 @@ export function SettingsPage() {
   const [local, setLocal] = useState<LocalValue>(emptyLocal);
   const [defaultPermissionMode, setDefaultPermissionMode] = useState<PermissionMode>('manual');
   const [api, setApi] = useState<ApiValue>(emptyApi);
+  const [apiSiteEditing, setApiSiteEditing] = useState(false);
   const [managedProfile, setManagedProfile] = useState<ManagedProfileValue>(emptyManagedProfile);
   const [, setApiCredentialConfigured] = useState(false);
   const [cli, setCli] = useState<CliDetectionResult | CodexDetectionResult>();
+  const [antigravity, setAntigravity] = useState<AntigravityDetectionResult>();
   const [selectedCodexRuntimeId, setSelectedCodexRuntimeId] = useState('');
   const [codexThreadDirectory, setCodexThreadDirectory] = useState<CodexThreadDirectoryPreview>();
   const [codexThreadSelectionId, setCodexThreadSelectionId] = useState<string>();
@@ -189,6 +193,7 @@ export function SettingsPage() {
     setExistingCredentialRef('');
     setExistingCredentialConfigured(false);
     setLocal(emptyLocal);
+    setAntigravity(undefined);
     setDefaultPermissionMode('manual');
     setApi(emptyApi);
     setManagedProfile(nextMode === 'api_partner'
@@ -240,8 +245,10 @@ export function SettingsPage() {
       systemPrompt: partner.sourceMode === 'api_partner' ? partner.systemPrompt ?? '' : partner.managedSystemPrompt ?? '',
     });
     if (partner.sourceMode === 'existing_thread') {
-      setExisting({ serviceType: partner.serviceType, serviceUrl: partner.serviceUrl, auth: '', threadId: partner.threadId, workspaceRoot: partner.workspaceRoot ?? '', tested: true });
-      setExistingCredentialRef(partner.credentialRef ?? '');
+      const external = isExternalThreadProvider(partner.serviceType);
+      setExisting({ serviceType: partner.serviceType, serviceUrl: partner.serviceUrl, auth: '', threadId: partner.threadId, workspaceRoot: partner.workspaceRoot ?? '', tested: true,
+        ...(external ? { siteCredentialRef: partner.credentialRef } : {}) });
+      setExistingCredentialRef(external ? '' : partner.credentialRef ?? '');
       setExistingCredentialConfigured(partner.configured);
       if (partner.credentialRef && window.asteriumAgents?.bridgeCredentialStatus) {
         void window.asteriumAgents.bridgeCredentialStatus(partner.credentialRef)
@@ -250,6 +257,8 @@ export function SettingsPage() {
       }
     } else if (partner.sourceMode === 'local_cli') {
       setLocal({ adapterType: partner.adapterType, sessionMode: partner.sessionMode });
+      setAntigravity(partner.adapterType === 'antigravity_acp' && partner.connectionKind === 'local_antigravity'
+        ? { installed: true, version: partner.cliVersion, executableLabel: partner.executableLabel } : undefined);
       const runtimeIds = partner.workspaceGrantIds ?? [];
       const directories = partner.workingDirectories ?? (partner.workingDirectory ? [partner.workingDirectory] : []);
       const restoredGrants = runtimeIds.map((grantId, index) => ({ grantId, displayPath: directories[index] })).filter((grant): grant is WorkspaceGrant => Boolean(grant.displayPath));
@@ -417,6 +426,21 @@ export function SettingsPage() {
     reader.readAsDataURL(file);
   };
 
+  const detectAntigravity = async (choose = false) => {
+    setBusy(true);
+    setFormError('');
+    try {
+      const operation = choose ? window.asteriumAgents?.chooseAntigravity : window.asteriumAgents?.detectAntigravity;
+      if (!operation) throw new Error('当前桌面桥接尚未提供 Antigravity 检测。');
+      const result = await operation();
+      if (result) setAntigravity(result);
+    } catch {
+      setFormError('无法读取所选 CLI，请选择支持 ACP 的官方 agy。');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const detectLocalCli = async () => {
     setBusy(true);
     setFormError('');
@@ -526,7 +550,34 @@ export function SettingsPage() {
       setBusy(false);
     }
   };
+  const loadExternalThreads = async (provider: ExternalThreadProvider) => {
+    setFormError('');
+    setBusy(true);
+    const agents = window.asteriumAgents;
+    const name = externalThreadNames[provider];
+    const accessLabel = provider === 'operit' ? 'Web 服务令牌' : 'Web 访问密码';
+    let saved = '';
+    try {
+      if (!agents?.externalThreadList || !agents.saveBridgeCredential) throw new Error(`当前版本无法连接 ${name}。`);
+      if (existing.auth) saved = (await agents.saveBridgeCredential(existing.auth)).credentialRef;
+      const credentialRef = saved || existing.siteCredentialRef;
+      if (!credentialRef) throw new Error(`请填写 ${name} 的${accessLabel}。`);
+      const threads = await agents.externalThreadList({ provider, serviceUrl: existing.serviceUrl.trim(), credentialRef });
+      if (!threads.length) throw new Error(`没有找到 ${name} 可接回的旧对话。`);
+      const threadId = threads.some(item => item.id === existing.threadId) ? existing.threadId : '';
+      setExistingCredentialConfigured(true);
+      setExisting(current => ({ ...current, auth: '', threadId, tested: Boolean(threadId), threads, siteCredentialRef: credentialRef }));
+    } catch (error) {
+      if (saved) await agents?.deleteBridgeCredential?.(saved).catch(() => undefined);
+      const code = error instanceof Error ? error.message : '';
+      setFormError(code.includes('ADDRESS') ? `请填写 ${name} Web 服务的完整地址。`
+        : code.includes('AUTH') ? `${name} 认证失败，请检查${accessLabel}。`
+          : code.startsWith('请') || code.startsWith('当前') || code.startsWith('没有找到') ? code
+            : `读取失败，请检查 ${name} 的 Web 服务和设备连接。`);
+    } finally { setBusy(false); }
+  };
   const testExisting = async () => {
+    if (isExternalThreadProvider(existing.serviceType)) return loadExternalThreads(existing.serviceType);
     setFormError('');
     setBusy(true);
     let newlySavedRef = '';
@@ -568,11 +619,24 @@ export function SettingsPage() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (mode === 'api_partner' && apiSiteEditing) return;
     setFormError('');
     setSavedNotice('');
     const displayName = identity.displayName.trim();
     if (!displayName || !identity.mentionName.trim()) return setFormError('请填写显示名称和 @ 名称。');
-    if (mode === 'existing_thread' && (!existing.tested || !existingCredentialRef || !existingCredentialConfigured)) return setFormError('请先完成 CyberBoss 真实连接测试。');
+    const external = isExternalThreadProvider(existing.serviceType) ? existing.serviceType : undefined;
+    const threadCredential = external ? existing.siteCredentialRef : existingCredentialRef;
+    if (mode === 'existing_thread' && (!existing.tested || !threadCredential || !existingCredentialConfigured)) return setFormError(external ? `请先读取并选择一条 ${externalThreadNames[external]} 原对话。` : '请先完成 CyberBoss 真实连接测试。');
+    if (mode === 'existing_thread' && editingPartner?.sourceMode === 'existing_thread'
+      && (isExternalThreadProvider(editingPartner.serviceType) || external)
+      && (editingPartner.serviceType !== existing.serviceType || editingPartner.threadId !== existing.threadId)) {
+      return setFormError('请新建伙伴来接回另一条对话。');
+    }
+    if (mode === 'existing_thread' && external && state.partners.some(item =>
+      item.sourceMode === 'existing_thread' && item.serviceType === external && !item.isRemoved && item.id !== editingPartner?.id
+      && item.serviceUrl.replace(/\/$/, '') === existing.serviceUrl.trim().replace(/\/$/, '') && item.threadId === existing.threadId)) {
+      return setFormError('这条原对话已接回星丛。');
+    }
     const editingLocal = editingPartner?.sourceMode === 'local_cli' ? editingPartner : undefined;
     const localConnectionChanged = !editingLocal || editingLocal.adapterType !== local.adapterType;
     const localSessionChanged = Boolean(editingLocal && editingLocal.sessionMode !== local.sessionMode);
@@ -585,6 +649,7 @@ export function SettingsPage() {
     if (mode === 'local_cli' && !editingPartner?.isPrototype && local.adapterType === 'codex_cli' && local.sessionMode === 'resume' && (localConnectionChanged || localSessionChanged || codexRuntimeChanged) && !pendingCodexImport && !editingLocal?.resumeSessionId) return setFormError('请选择要导入的 Codex 线程。');
     if (mode === 'local_cli' && !editingPartner?.isPrototype && local.adapterType === 'claude_code' && (localConnectionChanged || localSessionChanged) && (!cli?.installed || !cli.loggedIn)) return setFormError('请先检测已登录的 Claude Code。');
     if (mode === 'local_cli' && !editingPartner?.isPrototype && local.adapterType === 'claude_code' && local.sessionMode === 'resume' && (localConnectionChanged || localSessionChanged) && !selectedClaudeSession) return setFormError('请选择要导入的 Claude Code session JSONL 文件。');
+    if (mode === 'local_cli' && local.adapterType === 'antigravity_acp' && localConnectionChanged && !antigravity?.installed) return setFormError('请先检测或选择支持 ACP 的官方 agy。');
     if (mode === 'local_cli' && !editingPartner?.isPrototype && !partnerRootGrant) return setFormError('请选择伙伴的主工作区；星丛不会再自动生成默认目录。');
     if (mode === 'local_cli' && local.adapterType === 'claude_code' && defaultPermissionMode === 'automatic') return setFormError('当前尚未确认 Claude 账号与模型支持 auto，请选择其他默认权限。');
     if (mode === 'api_partner' && api.advancedError) return setFormError(api.advancedError);
@@ -640,7 +705,7 @@ export function SettingsPage() {
       createdAt: editingPartner?.createdAt ?? new Date().toISOString(),
       isPrototype: editingPartner?.isPrototype ?? false,
       accent: editingPartner?.accent ?? (mode === 'existing_thread' ? '#67b5a4' : mode === 'local_cli' ? '#6aa5ff' : '#7f8cff'),
-      defaultPermissionMode,
+      defaultPermissionMode: mode === 'local_cli' && local.adapterType === 'antigravity_acp' ? 'read_only' : defaultPermissionMode,
       workspaceVersion: editingPartner?.workspaceVersion,
       profileRevision: editingPartner ? editingRevisionRef.current : undefined,
       profileManagement,
@@ -651,7 +716,7 @@ export function SettingsPage() {
     };
     let partner: Partner;
     if (mode === 'existing_thread') {
-      partner = { ...base, attachmentCapabilities: { supportsImageInput: false, acceptedMimeTypes: [], maxImageBytes: 0, attachmentTransport: 'metadata_only' }, sourceMode: 'existing_thread', serviceType: existing.serviceType, serviceUrl: existing.serviceUrl.trim(), threadId: existing.threadId.trim(), ...(existing.workspaceRoot ? { workspaceRoot: existing.workspaceRoot } : {}), credentialRef: existingCredentialRef, configured: true, connectionLabel: '现有线程 · CyberBoss 服务器安全桥接', connectionStatus: 'connected', capabilities: { streamingText: true, cancellation: false, toolEvents: false, fileEvents: false, reconnect: true } } satisfies ExistingThreadPartner;
+      partner = { ...base, attachmentCapabilities: { supportsImageInput: false, acceptedMimeTypes: [], maxImageBytes: 0, attachmentTransport: 'metadata_only' }, sourceMode: 'existing_thread', serviceType: existing.serviceType, serviceUrl: existing.serviceUrl.trim(), threadId: existing.threadId.trim(), ...(existing.workspaceRoot ? { workspaceRoot: existing.workspaceRoot } : {}), credentialRef: threadCredential, configured: true, connectionLabel: external ? `现有线程 · ${externalThreadNames[external]}` : '现有线程 · CyberBoss 服务器安全桥接', connectionStatus: 'connected', capabilities: { streamingText: !external, cancellation: false, toolEvents: false, fileEvents: false, reconnect: true } } satisfies ExistingThreadPartner;
     } else if (mode === 'local_cli') {
       const previous = editingPartner?.sourceMode === 'local_cli' ? editingPartner : undefined;
       const codexRuntime = selectedRuntime ? {
@@ -664,13 +729,17 @@ export function SettingsPage() {
         version: selectedRuntime.version,
         authMethod: selectedRuntime.authMethod,
       } : undefined;
+      const isAntigravity = local.adapterType === 'antigravity_acp';
       partner = {
-        ...base, attachmentCapabilities: { supportsImageInput: true, acceptedMimeTypes: [...COMMON_IMAGE_MIME_TYPES], maxImageBytes: 20 * 1024 * 1024, attachmentTransport: 'local_path' }, sourceMode: 'local_cli', adapterType: local.adapterType, location: 'local', sessionMode: local.sessionMode,
-        connectionLabel: `本机 ${local.adapterType === 'codex_cli' ? 'Codex' : 'Claude Code'} ${cli?.version ?? previous?.cliVersion ?? previous?.claudeVersion ?? ''}`.trim(),
-        connectionKind: local.adapterType === 'codex_cli' ? 'local_codex' : 'local_claude',
-        cliVersion: cli?.version ?? previous?.cliVersion ?? previous?.claudeVersion,
+        ...base, attachmentCapabilities: isAntigravity
+          ? { supportsImageInput: false, acceptedMimeTypes: [], maxImageBytes: 0, attachmentTransport: 'metadata_only' }
+          : { supportsImageInput: true, acceptedMimeTypes: [...COMMON_IMAGE_MIME_TYPES], maxImageBytes: 20 * 1024 * 1024, attachmentTransport: 'local_path' }, sourceMode: 'local_cli', adapterType: local.adapterType, location: 'local', sessionMode: local.sessionMode,
+        connectionLabel: isAntigravity ? `本机 Antigravity ${antigravity?.version ?? ''}`.trim()
+          : `本机 ${local.adapterType === 'codex_cli' ? 'Codex' : 'Claude Code'} ${cli?.version ?? previous?.cliVersion ?? previous?.claudeVersion ?? ''}`.trim(),
+        connectionKind: isAntigravity ? 'local_antigravity' : local.adapterType === 'codex_cli' ? 'local_codex' : 'local_claude',
+        cliVersion: isAntigravity ? antigravity?.version : cli?.version ?? previous?.cliVersion ?? previous?.claudeVersion,
         ...(local.adapterType === 'claude_code' ? { claudeVersion: cli?.version ?? previous?.claudeVersion } : {}),
-        executableLabel: cli?.executableLabel ?? previous?.executableLabel,
+        executableLabel: isAntigravity ? antigravity?.executableLabel : cli?.executableLabel ?? previous?.executableLabel,
         ...(local.adapterType === 'codex_cli' ? {
           codexRuntimeId: selectedCodexRuntimeId || previous?.codexRuntimeId,
           codexRuntime: codexRuntime ?? previous?.codexRuntime,
@@ -927,6 +996,37 @@ export function SettingsPage() {
     }
   };
 
+  const bundle = usePartnerBundleDialogs(activePartners.map(partner => partner.publicIdentity.displayName), snapshot => {
+    const existing = state.partners.find(partner => partner.id === snapshot.partnerId);
+    if (existing?.isRemoved) throw new Error('PARTNER_BUNDLE_PARTNER_REMOVED');
+    const partner: Partner = existing ?? {
+      id: snapshot.partnerId,
+      publicIdentity: snapshot.publicIdentity,
+      profileManagement: snapshot.management,
+      profileRevision: snapshot.revision,
+      status: 'offline',
+      isPrototype: false,
+      createdAt: new Date().toISOString(),
+      accent: '#7094c7',
+      sourceMode: 'api_partner',
+      provider: emptyApi.provider,
+      endpoint: emptyApi.endpoint,
+      model: '',
+      personality: snapshot.personality ?? '',
+      systemPrompt: snapshot.systemPrompt,
+      apiSessionHistoryEnabled: true,
+      thinkingMode: 'auto',
+      reasoningEffort: 'high',
+      configured: false,
+    };
+    if (!existing) addPartner(partner, true);
+    setSelectedPartnerId(partner.id);
+    beginEdit(partner);
+    setPartnerEditEnabled(partner.sourceMode === 'api_partner' && !partner.configured);
+  });
+
+  const navigationSection = isCapabilitySettingsTab(settingsSection) ? 'capabilities' : settingsSection;
+
   return (
     <main className="settings-shell">
       <aside className="glass-panel settings-nav">
@@ -935,21 +1035,23 @@ export function SettingsPage() {
         <nav aria-label="设置菜单">{[
           [{ id: 'general', label: '通用', Icon: Settings2 }, { id: 'appearance', label: '外观', Icon: MoonStar }],
           [{ id: 'partners', label: '伙伴管理', Icon: UsersRound }, { id: 'memory', label: '记忆', Icon: Brain }, { id: 'automations', label: '自动化', Icon: Clock3 }],
-          [{ id: 'mcp', label: 'MCP', Icon: PlugZap }, { id: 'skills', label: 'SKILLS', Icon: PlugZap }, { id: 'security', label: '权限和安全', Icon: LockKeyhole }],
+          [{ id: 'capabilities', label: '伙伴能力中心', Icon: Boxes }],
           [{ id: 'archives', label: '归档', Icon: Archive }, { id: 'storage', label: '文件缓存', Icon: HardDrive }],
           [{ id: 'about', label: '关于', Icon: UserRound }],
-        ].map((group, index) => <div className="settings-nav-group" key={index}>{group.map(({ id, label, Icon }) => <button key={id} type="button" className={settingsSection === id ? 'active' : ''} onClick={() => { if (settingsSection !== id) requestDiscard(() => setSettingsSection(id as SettingsSection)); }}><Icon size={20} />{label}{id === 'appearance' && <small>{theme === 'light' ? '浅色' : '深色'}</small>}{id === 'archives' && <small>{state.conversations.filter(c => c.isArchived).length + state.groupChats.filter(c => c.archivedAt).length}</small>}</button>)}</div>)}</nav>
+        ].map((group, index) => <div className="settings-nav-group" key={index}>{group.map(({ id, label, Icon }) => <button key={id} type="button" className={navigationSection === id ? 'active' : ''} aria-current={navigationSection === id ? 'page' : undefined} onClick={() => { if (navigationSection !== id) requestDiscard(() => setSettingsSection(id as SettingsSection)); }}><Icon size={20} />{label}{id === 'appearance' && <small>{theme === 'light' ? '浅色' : '深色'}</small>}{id === 'archives' && <small>{state.conversations.filter(c => c.isArchived).length + state.groupChats.filter(c => c.archivedAt).length}</small>}</button>)}</div>)}</nav>
       </aside>
 
       <section className="settings-main glass-panel">
-        {settingsSection === 'about' ? <AboutSettingsView /> : settingsSection === 'general' ? <GeneralSettingsView /> : settingsSection === 'automations' ? <AutomationsView /> : settingsSection === 'appearance' ? <AppearanceSettingsView /> : settingsSection === 'skills' ? <SkillSettingsView partners={state.partners} onDirtyChange={setMcpDirty} /> : settingsSection === 'mcp' ? <McpSettingsView partners={state.partners} onDirtyChange={setMcpDirty} /> : settingsSection === 'memory' ? <MemorySettingsView key={location.key} initialPartnerId={shortcutPartnerId} partners={state.partners} conversations={state.conversations} groupChats={state.groupChats} projects={state.projects} onTrashRemovedPartner={trashRemovedPartnerData} /> : settingsSection === 'archives' ? <ArchiveSettingsView conversations={state.conversations.filter((conversation) => conversation.isArchived)} groupChats={state.groupChats.filter((chat) => chat.archivedAt)} notebooks={archivedNotebooks} projects={state.projects} partners={state.partners} busyId={archiveLifecycleBusyId} error={archiveLifecycleError} onRestore={restoreArchivedConversation} onDelete={(conversation) => { setArchiveLifecycleError(''); setPurgeTarget(conversation); }} onRestoreGroup={restoreGroupChat} onOpenGroup={(chat) => void openArchivedGroup(chat)} onDeleteGroup={setPurgeGroupTarget} onOpenNotebook={setViewNotebookTarget} onDeleteNotebook={setPurgeNotebookTarget} onDeleteAll={(kind) => { setArchiveLifecycleError(''); setPurgeAllTarget(kind); }} /> : settingsSection === 'storage' ? <><header className="settings-heading"><div><span><HardDrive size={24} /></span><div><h1>文件缓存</h1><p>远程文件和网络内容只在预览、下载或交付时暂存；项目文件以用户项目目录为准。</p></div></div></header><section className="archive-settings-view"><div className="cache-settings-card"><div><strong>{formatStorage(cacheStats?.sizeBytes ?? 0)}</strong><small>{cacheStats?.itemCount ?? 0} 个共享缓存内容 · 上限 {formatStorage(cacheStats?.limitBytes ?? 1024 * 1024 * 1024)}</small></div><button className="secondary-button" type="button" disabled={!cacheStats?.sizeBytes} onClick={() => void window.asteriumArtifacts?.clearCache().then(setCacheStats)}><Trash2 size={14} />清理缓存</button><p>相同内容只占用一份缓存；清理后不影响已写入项目目录的正式文件，交付记录、文件名和来源仍会保留。</p></div><SnapshotCleanupSettings formatSize={formatStorage} /></section></> : settingsSection === 'security' ? <WebSearchSecurityView /> : <>
-        <header className="settings-heading"><div><span><UsersRound size={24} /></span><div><h1>伙伴管理</h1><p>接回现有线程、连接本地 CLI，或从零添加 API 伙伴。</p></div></div><div className="settings-heading-actions"><button className="secondary-button" type="button" onClick={() => { void refreshProfiles().then(() => { if (formDirty) setFormError('资料已读取，未保存的草稿已保留；如有冲突，请取消编辑后重新打开。'); }).catch(() => setFormError('资料读取失败，请重试。')); }}>刷新资料</button><button className="secondary-button" type="button" onClick={() => void openProfileDirectory()}><FolderOpen size={16} />打开资料目录</button></div></header>
+        {settingsSection === 'about' ? <AboutSettingsView /> : settingsSection === 'general' ? <GeneralSettingsView /> : settingsSection === 'automations' ? <AutomationsView /> : settingsSection === 'appearance' ? <AppearanceSettingsView /> : navigationSection === 'capabilities' ? <PartnerCapabilitiesView key={location.key} partners={state.partners} shortcut={isCapabilitySettingsTab(settingsSection) ? settingsSection : undefined} onBackToOverview={() => setSettingsSection('capabilities')} requestNavigation={requestDiscard} onDirtyChange={setMcpDirty} /> : settingsSection === 'memory' ? <MemorySettingsView key={location.key} initialPartnerId={shortcutPartnerId} partners={state.partners} conversations={state.conversations} groupChats={state.groupChats} projects={state.projects} onTrashRemovedPartner={trashRemovedPartnerData} /> : settingsSection === 'archives' ? <ArchiveSettingsView conversations={state.conversations.filter((conversation) => conversation.isArchived)} groupChats={state.groupChats.filter((chat) => chat.archivedAt)} notebooks={archivedNotebooks} projects={state.projects} partners={state.partners} busyId={archiveLifecycleBusyId} error={archiveLifecycleError} onRestore={restoreArchivedConversation} onDelete={(conversation) => { setArchiveLifecycleError(''); setPurgeTarget(conversation); }} onRestoreGroup={restoreGroupChat} onOpenGroup={(chat) => void openArchivedGroup(chat)} onDeleteGroup={setPurgeGroupTarget} onOpenNotebook={setViewNotebookTarget} onDeleteNotebook={setPurgeNotebookTarget} onDeleteAll={(kind) => { setArchiveLifecycleError(''); setPurgeAllTarget(kind); }} /> : settingsSection === 'storage' ? <><header className="settings-heading"><div><span><HardDrive size={24} /></span><div><h1>文件缓存</h1><p>远程文件和网络内容只在预览、下载或交付时暂存；项目文件以用户项目目录为准。</p></div></div></header><section className="archive-settings-view"><div className="cache-settings-card"><div><strong>{formatStorage(cacheStats?.sizeBytes ?? 0)}</strong><small>{cacheStats?.itemCount ?? 0} 个共享缓存内容 · 上限 {formatStorage(cacheStats?.limitBytes ?? 1024 * 1024 * 1024)}</small></div><button className="secondary-button" type="button" disabled={!cacheStats?.sizeBytes} onClick={() => void window.asteriumArtifacts?.clearCache().then(setCacheStats)}><Trash2 size={14} />清理缓存</button><p>相同内容只占用一份缓存；清理后不影响已写入项目目录的正式文件，交付记录、文件名和来源仍会保留。</p></div><SnapshotCleanupSettings formatSize={formatStorage} /></section></> : <>
+        <header className="settings-heading"><div><span><UsersRound size={24} /></span><div><h1>伙伴管理</h1><p>接回现有线程、连接本地 CLI，或从零添加 API 伙伴。</p></div></div><div className="settings-heading-actions"><button className="secondary-button" type="button" onClick={() => { void refreshProfiles().then(() => { if (formDirty) setFormError('资料已读取，未保存的草稿已保留；如有冲突，请取消编辑后重新打开。'); }).catch(() => setFormError('资料读取失败，请重试。')); }}>刷新资料</button><button className="secondary-button" type="button" onClick={() => void openProfileDirectory()}><FolderOpen size={16} />打开资料目录</button>{bundle.enabled && <button className="secondary-button" type="button" disabled={bundle.busy} onClick={() => requestDiscard(bundle.openImport)}><Upload size={16} />导入资料包</button>}</div></header>
+        {bundle.notice && <p className="appearance-hint" role="status">{bundle.notice}</p>}
+        {bundle.error && <p className="form-error" role="alert">{bundle.error}</p>}
         <div className="settings-columns">
           <aside className="partner-list-panel">
             <header><h2>伙伴列表</h2><span>{activePartners.length}</span></header>
             <button className="secondary-button add-partner-button" type="button" onClick={startAddingPartner}><Plus size={16} />新增伙伴</button>
-            <div className="settings-partner-list">{activePartners.map((partner) => <button className={partner.id === selectedPartnerId && editingPartnerId === partner.id ? 'active' : ''} type="button" key={partner.id} onClick={() => openPartner(partner)}><Avatar partnerId={partner.id} name={partner.publicIdentity.displayName} src={partner.publicIdentity.avatarDataUrl} accent={partner.accent} size="md" status /><span><strong>{partner.publicIdentity.displayName}</strong><small>{sourceCopy[partner.sourceMode].title}{partner.isPrototype ? ' · 演示' : ' · 已连接'}</small></span></button>)}</div>
-            {selectedPartner && editingPartnerId === selectedPartner.id && <div className="partner-mini-detail"><span className="status-line"><i />{selectedPartner.isPrototype ? '演示在线' : '已连接'}</span><p>{selectedPartner.publicIdentity.introduction}</p><small>@{selectedPartner.publicIdentity.mentionName} · {sourceDetail(selectedPartner)}</small><div className="mini-detail-actions"><button className="text-button" type="button" onClick={() => setRemoveTarget(selectedPartner)}><Trash2 size={14} />移除</button></div></div>}
+            <div className="settings-partner-list">{activePartners.map((partner) => <button className={partner.id === selectedPartnerId && editingPartnerId === partner.id ? 'active' : ''} type="button" key={partner.id} onClick={() => openPartner(partner)}><Avatar partnerId={partner.id} name={partner.publicIdentity.displayName} src={partner.publicIdentity.avatarDataUrl} accent={partner.accent} size="md" status /><span><strong>{partner.publicIdentity.displayName}</strong><small>{sourceCopy[partner.sourceMode].title}{partner.isPrototype ? ' · 演示' : partner.sourceMode === 'api_partner' && !partner.configured ? ' · 待连接' : ' · 已连接'}</small></span></button>)}</div>
+            {selectedPartner && editingPartnerId === selectedPartner.id && <div className="partner-mini-detail"><span className="status-line"><i />{selectedPartner.isPrototype ? '演示在线' : selectedPartner.sourceMode === 'api_partner' && !selectedPartner.configured ? '待连接' : '已连接'}</span><p>{selectedPartner.publicIdentity.introduction}</p><small>@{selectedPartner.publicIdentity.mentionName} · {sourceDetail(selectedPartner)}</small><div className="mini-detail-actions">{bundle.enabled && !selectedPartner.isPrototype && <button className="text-button" type="button" disabled={bundle.busy} onClick={() => bundle.openExport(selectedPartner.id)}><Download size={14} />导出资料包</button>}<button className="text-button" type="button" onClick={() => setRemoveTarget(selectedPartner)}><Trash2 size={14} />移除</button></div></div>}
           </aside>
 
           <section className="partner-workflow">
@@ -962,16 +1064,16 @@ export function SettingsPage() {
                   <div inert={Boolean(editingPartner) && !partnerEditEnabled ? true : undefined}>
                   {editingPartner && <div className="editing-banner"><Pencil size={16} />{partnerEditEnabled ? `正在编辑 ${editingPartner.publicIdentity.displayName}；保存不会创建重复伙伴。` : `正在查看 ${editingPartner.publicIdentity.displayName}；点击下方“编辑”后可修改。`}</div>}
                   {mode === 'existing_thread' && <ExistingFields value={existing} setValue={setExisting} configured={existingCredentialConfigured} busy={busy} onTest={testExisting} />}
-                  {mode === 'local_cli' && <LocalFields value={local} onAdapter={(adapterType) => { setLocal({ adapterType, sessionMode: 'new' }); setCli(undefined); setSelectedCodexRuntimeId(''); setPendingCodexImport(undefined); setSelectedClaudeSession(undefined); setGrants([]); setPartnerRootGrant(undefined); setActiveWorkspaceGrantId(''); setFormDirty(true); }} cli={cli} selectedCodexRuntimeId={selectedCodexRuntimeId} onCodexRuntime={(runtimeId) => { setSelectedCodexRuntimeId(runtimeId); setPendingCodexImport(undefined); setFormDirty(true); }} grants={grants} partnerRootGrant={partnerRootGrant} activeWorkspaceGrantId={activeWorkspaceGrantId} currentDirectories={editingPartner?.sourceMode === 'local_cli' ? editingPartner.workingDirectories ?? (editingPartner.workingDirectory ? [editingPartner.workingDirectory] : []) : []} currentCodexRuntime={editingPartner?.sourceMode === 'local_cli' ? editingPartner.codexRuntime : undefined} busy={busy} threadsBusy={threadsBusy} pendingCodexImport={pendingCodexImport} selectedClaudeSession={selectedClaudeSession} onLoadThread={loadCodexThread} onImportClaudeSession={importClaudeSession} onSessionMode={(sessionMode) => { setLocal((current) => ({ ...current, sessionMode })); setFormDirty(true); if (sessionMode === 'new') { setPendingCodexImport(undefined); setSelectedClaudeSession(undefined); } }} onDetect={detectLocalCli} onPartnerRoot={selectPartnerRoot} onClearPartnerRoot={() => { setPartnerRootGrant(undefined); setFormDirty(true); }} onWorkspace={selectWorkspace} onActiveWorkspace={(grantId) => { setActiveWorkspaceGrantId(grantId); setFormDirty(true); }} onRemove={(grantId) => { if (!editingPartner) void window.asteriumAgents?.revokeWorkspaceGrants?.([grantId]); setGrants((current) => current.filter((grant) => grant.grantId !== grantId)); setActiveWorkspaceGrantId((current) => current === grantId ? grants.find((grant) => grant.grantId !== grantId)?.grantId ?? '' : current); setFormDirty(true); }} />}
-                  {mode === 'api_partner' && <ApiFields key={editingPartner?.id ?? 'new-api'} value={api} setValue={setApi} onDirty={() => { apiFormLoadSequence.current++; setFormDirty(true); }} grants={grants} primaryGrantId={activeWorkspaceGrantId} onWorkspace={selectWorkspace} onPrimary={(grantId) => { setActiveWorkspaceGrantId(grantId); setFormDirty(true); }} onRemove={(grantId) => { if (!editingPartner) void window.asteriumAgents?.revokeWorkspaceGrants?.([grantId]); setGrants((current) => current.filter((grant) => grant.grantId !== grantId)); setActiveWorkspaceGrantId((current) => current === grantId ? grants.find((grant) => grant.grantId !== grantId)?.grantId ?? '' : current); setFormDirty(true); }} />}
-                  {mode === 'local_cli' && <fieldset className="form-section"><legend>默认权限</legend><p>新对话从这个档位开始；每段对话仍可在输入框旁临时切换，不会改写 Codex 或 Claude Code 的全局与项目配置。</p><label>权限档位<select value={defaultPermissionMode} onChange={(event) => setDefaultPermissionMode(event.target.value as PermissionMode)}><option value="read_only">只读</option><option value="manual">手动审批</option><option value="automatic" disabled={local.adapterType === 'claude_code'}>{local.adapterType === 'claude_code' ? '自动审批（需账号与模型确认支持）' : '自动审批'}</option><option value="full">完整权限</option></select></label></fieldset>}
+                  {mode === 'local_cli' && <LocalFields value={local} onAdapter={(adapterType) => { setLocal({ adapterType, sessionMode: 'new' }); setCli(undefined); setAntigravity(undefined); setSelectedCodexRuntimeId(''); setPendingCodexImport(undefined); setSelectedClaudeSession(undefined); setGrants([]); setPartnerRootGrant(undefined); setActiveWorkspaceGrantId(''); setFormDirty(true); }} cli={cli} antigravity={antigravity} onDetectAntigravity={detectAntigravity} selectedCodexRuntimeId={selectedCodexRuntimeId} onCodexRuntime={(runtimeId) => { setSelectedCodexRuntimeId(runtimeId); setPendingCodexImport(undefined); setFormDirty(true); }} grants={grants} partnerRootGrant={partnerRootGrant} activeWorkspaceGrantId={activeWorkspaceGrantId} currentDirectories={editingPartner?.sourceMode === 'local_cli' ? editingPartner.workingDirectories ?? (editingPartner.workingDirectory ? [editingPartner.workingDirectory] : []) : []} currentCodexRuntime={editingPartner?.sourceMode === 'local_cli' ? editingPartner.codexRuntime : undefined} busy={busy} threadsBusy={threadsBusy} pendingCodexImport={pendingCodexImport} selectedClaudeSession={selectedClaudeSession} onLoadThread={loadCodexThread} onImportClaudeSession={importClaudeSession} onSessionMode={(sessionMode) => { setLocal((current) => ({ ...current, sessionMode })); setFormDirty(true); if (sessionMode === 'new') { setPendingCodexImport(undefined); setSelectedClaudeSession(undefined); } }} onDetect={detectLocalCli} onPartnerRoot={selectPartnerRoot} onClearPartnerRoot={() => { setPartnerRootGrant(undefined); setFormDirty(true); }} onWorkspace={selectWorkspace} onActiveWorkspace={(grantId) => { setActiveWorkspaceGrantId(grantId); setFormDirty(true); }} onRemove={(grantId) => { if (!editingPartner) void window.asteriumAgents?.revokeWorkspaceGrants?.([grantId]); setGrants((current) => current.filter((grant) => grant.grantId !== grantId)); setActiveWorkspaceGrantId((current) => current === grantId ? grants.find((grant) => grant.grantId !== grantId)?.grantId ?? '' : current); setFormDirty(true); }} />}
+                  {mode === 'api_partner' && <ApiFields key={editingPartner?.id ?? 'new-api'} value={api} setValue={setApi} onSiteEditorChange={setApiSiteEditing} onDirty={() => { apiFormLoadSequence.current++; setFormDirty(true); }} grants={grants} primaryGrantId={activeWorkspaceGrantId} onWorkspace={selectWorkspace} onPrimary={(grantId) => { setActiveWorkspaceGrantId(grantId); setFormDirty(true); }} onRemove={(grantId) => { if (!editingPartner) void window.asteriumAgents?.revokeWorkspaceGrants?.([grantId]); setGrants((current) => current.filter((grant) => grant.grantId !== grantId)); setActiveWorkspaceGrantId((current) => current === grantId ? grants.find((grant) => grant.grantId !== grantId)?.grantId ?? '' : current); setFormDirty(true); }} />}
+                  {mode === 'local_cli' && local.adapterType !== 'antigravity_acp' && <fieldset className="form-section"><legend>默认权限</legend><p>新对话从这个档位开始；每段对话仍可在输入框旁临时切换，不会改写 Codex 或 Claude Code 的全局与项目配置。</p><label>权限档位<select value={defaultPermissionMode} onChange={(event) => setDefaultPermissionMode(event.target.value as PermissionMode)}><option value="read_only">只读</option><option value="manual">手动审批</option><option value="automatic" disabled={local.adapterType === 'claude_code'}>{local.adapterType === 'claude_code' ? '自动审批（需账号与模型确认支持）' : '自动审批'}</option><option value="full">完整权限</option></select></label></fieldset>}
                   <IdentityFields value={identity} setValue={setIdentity} currentAvatar={currentAvatar} pendingAvatar={pendingAvatar} avatarRemoved={avatarRemoved} fileRef={fileRef} onAvatar={handleAvatar} onCancelPending={() => { setPendingAvatar(undefined); clearFileInput(); }} onRemoveCurrent={() => { setPendingAvatar(undefined); setAvatarRemoved(true); clearFileInput(); }} />
                   {mode !== 'api_partner' && <ManagedProfileFields value={managedProfile} setValue={setManagedProfile} mode={mode} />}
                   {mode === 'api_partner' && <ApiPersonality value={api} setValue={setApi} />}
                   {savedNotice && <p className="form-success">{savedNotice}</p>}
                   </div>
                 </div>
-                <footer className="form-footer"><p><ShieldCheck size={16} />{boundaryCopy(mode)}</p><div>{editingPartner && <button className="secondary-button" type="button" onClick={() => { if (partnerEditEnabled) beginEdit(editingPartner); else setPartnerEditEnabled(true); }}>{partnerEditEnabled ? '取消编辑' : '编辑'}</button>}{(avatarError || formError) && <span className="form-error">{avatarError || formError}</span>}{(!editingPartner || partnerEditEnabled) && <button className="primary-button" type="submit" disabled={busy}>{busy ? '安全保存中…' : editingPartner ? '保存修改' : mode === 'existing_thread' ? '接回伙伴' : mode === 'local_cli' ? '确认邀请本地伙伴' : '添加 API 伙伴'}</button>}</div></footer>
+                <footer className="form-footer"><p><ShieldCheck size={16} />{boundaryCopy(mode, existing.serviceType)}</p><div>{editingPartner && <button className="secondary-button" type="button" onClick={() => { if (partnerEditEnabled) beginEdit(editingPartner); else setPartnerEditEnabled(true); }}>{partnerEditEnabled ? '取消编辑' : '编辑'}</button>}{(avatarError || formError) && <span className="form-error">{avatarError || formError}</span>}{(!editingPartner || partnerEditEnabled) && <button className="primary-button" type="submit" disabled={busy || (mode === 'api_partner' && apiSiteEditing)}>{busy ? '安全保存中…' : editingPartner ? '保存修改' : mode === 'existing_thread' ? '接回伙伴' : mode === 'local_cli' ? '确认邀请本地伙伴' : '添加 API 伙伴'}</button>}</div></footer>
               </form>
               : <div className="friendly-empty"><UsersRound size={36} /><h2>选择一位伙伴进行管理</h2><p>点击左侧伙伴可直接编辑；只有“新增伙伴”会进入接入方式选择。</p></div>
             )}
@@ -1015,8 +1117,9 @@ export function SettingsPage() {
           }}>{threadsBusy ? '正在导入…' : editingPartner ? '导入并打开' : '确认选择'}</button>
         </footer>
       </Modal>}
+      {bundle.panel}
       {removeTarget && <Modal title="确认移除伙伴？" description={`将断开并移除 ${removeTarget.publicIdentity.displayName} 的伙伴连接。历史对话仍会保留，可随后一键归档。`} onClose={() => setRemoveTarget(undefined)}><div className="modal-warning modal-warning--danger"><TriangleAlert size={20} /><span><strong>此操作会立即断开伙伴连接</strong><small>不会删除任何外部工作区文件；API 伙伴个人目录也会保留。请确认当前没有仍在进行的任务。</small></span></div>{formError && <p className="form-error">{formError}</p>}<footer className="modal-footer"><button className="secondary-button" type="button" onClick={() => setRemoveTarget(undefined)}>取消</button><button className="danger-button" type="button" onClick={() => void confirmRemove()}>确认移除伙伴</button></footer></Modal>}
-      {discardPromptOpen && <Modal title="放弃未保存的修改？" description={mcpDirty ? settingsSection === 'skills' ? 'Skill 配置尚未保存。' : 'MCP 配置或凭据输入尚未保存。' : '当前伙伴的修改还没有保存。'} onClose={closeDiscardPrompt}><div className="modal-warning modal-warning--danger"><TriangleAlert size={20} /><span><strong>这些修改会丢失</strong><small>离开当前页面后无法恢复刚才填写或调整的内容。</small></span></div><footer className="modal-footer"><button className="secondary-button" type="button" onClick={closeDiscardPrompt}>继续编辑</button><button className="danger-button" type="button" onClick={discardAndContinue}>放弃修改</button></footer></Modal>}
+      {discardPromptOpen && <Modal title="放弃未保存的修改？" description={mcpDirty ? settingsSection === 'skills' ? 'Skill 配置尚未保存。' : settingsSection === 'mcp' ? 'MCP 配置或凭据输入尚未保存。' : '能力配置尚未保存。' : '当前伙伴的修改还没有保存。'} onClose={closeDiscardPrompt}><div className="modal-warning modal-warning--danger"><TriangleAlert size={20} /><span><strong>这些修改会丢失</strong><small>离开当前页面后无法恢复刚才填写或调整的内容。</small></span></div><footer className="modal-footer"><button className="secondary-button" type="button" onClick={closeDiscardPrompt}>继续编辑</button><button className="danger-button" type="button" onClick={discardAndContinue}>放弃修改</button></footer></Modal>}
       {sensitiveSavePrompt && <Modal title={sensitiveSavePrompt === 'partner_root' ? '确认修改伙伴配置来源？' : '确认更新敏感配置？'} description={sensitiveSavePrompt === 'partner_root' ? '配置来源改变后，后续消息会在新目录中使用独立会话。' : '新的认证信息会安全写入系统凭据库。'} onClose={() => setSensitiveSavePrompt(undefined)}><div className="modal-warning"><TriangleAlert size={20} /><span><strong>{sensitiveSavePrompt === 'partner_root' ? '旧会话与原生 session 会完整保留' : '现有认证信息将被替换'}</strong><small>{sensitiveSavePrompt === 'partner_root' ? '星丛会为新目录创建一条新对话；切回原目录后，原会话仍可继续。' : '敏感内容不会写入伙伴资料、对话记录或浏览器存储。'}</small></span></div><footer className="modal-footer"><button className="secondary-button" type="button" onClick={() => setSensitiveSavePrompt(undefined)}>取消</button><button className="primary-button" type="button" onClick={() => { setSensitiveSavePrompt(undefined); sensitiveSaveApprovedRef.current = true; partnerFormRef.current?.requestSubmit(); }}>{sensitiveSavePrompt === 'partner_root' ? '确认修改' : '确认更新'}</button></footer></Modal>}
       {purgeTarget && <Modal title="永久删除归档对话？" description="永久删除后无法恢复；这只删除星丛本地记录和相关附件，不会删除 Codex、Claude Code 或其他上游线程。" onClose={() => !purgeBusy && setPurgeTarget(undefined)}><div className="modal-body"><p>将永久删除「{purgeTarget.title}」。</p></div>{archiveLifecycleError && <p className="form-error">{archiveLifecycleError}</p>}<footer className="modal-footer"><button className="secondary-button" type="button" disabled={purgeBusy} onClick={() => setPurgeTarget(undefined)}>取消</button><button className="danger-button" type="button" disabled={purgeBusy} onClick={() => void purgeArchivedConversation()}>{purgeBusy ? '正在删除…' : '永久删除'}</button></footer></Modal>}
       {purgeGroupTarget && <Modal title="永久删除归档群聊？" description="永久删除后无法恢复；只会移除星丛中的群聊入口与群聊记录，不会删除项目、项目文件或伙伴线程。" onClose={() => setPurgeGroupTarget(undefined)}><div className="modal-body"><p>将永久删除「{purgeGroupTarget.name}」。</p></div><footer className="modal-footer"><button className="secondary-button" type="button" onClick={() => setPurgeGroupTarget(undefined)}>取消</button><button className="danger-button" type="button" onClick={() => { void removeGroupChat(purgeGroupTarget.id).then(() => setPurgeGroupTarget(undefined)).catch(() => undefined); }}>永久删除</button></footer></Modal>}
@@ -1026,75 +1129,6 @@ export function SettingsPage() {
       {purgeAllTarget && <Modal title={`一键删除全部归档${purgeAllTarget === 'single' ? '对话' : '群聊'}？`} description={purgeAllTarget === 'single' ? '将逐条永久删除全部归档单聊及其本地附件；不会删除上游线程。' : '将永久删除全部归档群聊记录；不会删除项目、项目文件或伙伴线程。'} onClose={() => !purgeAllBusy && setPurgeAllTarget(undefined)}><div className="modal-body"><p>删除后无法恢复，请确认不再需要这些归档记录。</p></div>{archiveLifecycleError && <p className="form-error">{archiveLifecycleError}</p>}<footer className="modal-footer"><button className="secondary-button" type="button" disabled={purgeAllBusy} onClick={() => setPurgeAllTarget(undefined)}>取消</button><button className="danger-button" type="button" disabled={purgeAllBusy} onClick={() => void purgeAllArchived()}>{purgeAllBusy ? '正在删除…' : '全部永久删除'}</button></footer></Modal>}
     </main>
   );
-}
-
-function WebSearchSecurityView() {
-  const [apiKey, setApiKey] = useState('');
-  const [configured, setConfigured] = useState(false);
-  const [busy, setBusy] = useState(true);
-  const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    void window.asteriumAgents?.webSearchCredentialStatus?.()
-      .then((status) => { if (active) setConfigured(status.configured); })
-      .catch(() => { if (active) setError('暂时无法读取 Brave Key 状态。'); })
-      .finally(() => { if (active) setBusy(false); });
-    return () => { active = false; };
-  }, []);
-
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    setError('');
-    setNotice('');
-    if (!apiKey.trim()) return setError('请填写 Brave Search API Key。');
-    if (!window.asteriumAgents?.saveWebSearchCredential) return setError('当前桌面桥接尚未提供系统安全凭据库。');
-    setBusy(true);
-    try {
-      const status = await window.asteriumAgents.saveWebSearchCredential(apiKey);
-      setConfigured(status.configured);
-      setApiKey('');
-      setNotice('Brave Key 已安全保存，API 伙伴会优先使用 Brave 搜索。');
-    } catch (reason) {
-      setError(reason instanceof Error && reason.message.includes('SECURE_STORAGE_UNAVAILABLE') ? '系统安全存储当前不可用，已拒绝保存 Key。' : 'Brave Key 保存失败。');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = async () => {
-    if (!window.asteriumAgents?.deleteWebSearchCredential) return setError('当前桌面桥接无法移除 Brave Key。');
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      await window.asteriumAgents.deleteWebSearchCredential();
-      setConfigured(false);
-      setApiKey('');
-      setNotice('Brave Key 已移除，API 伙伴仍可使用免 Key 搜索。');
-    } catch {
-      setError('Brave Key 移除失败。');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return <>
-    <header className="settings-heading"><div><span><LockKeyhole size={24} /></span><div><h1>权限与安全</h1><p>管理 API 伙伴共享的联网凭据；本地伙伴继续使用自己的原生能力。</p></div></div></header>
-    <section className="security-settings-view">
-      <form className="security-settings-card" onSubmit={save}>
-        <div className="security-settings-card__heading"><span><Globe2 size={21} /></span><div><strong>API 伙伴联网搜索</strong><small>免 Key 搜索默认可用</small></div><em>始终开启</em></div>
-        <p>有 Brave Key 时优先使用 Brave；未配置或临时失败时，会依次尝试 DuckDuckGo Lite 与 Bing RSS。搜索语言和地区会跟随 query，减少代理出口位置的干扰。这里只影响 API 伙伴。</p>
-        <div className="search-provider-flow" aria-label="搜索来源回退顺序"><span className={configured ? 'preferred' : ''}>Brave{configured ? ' · 已配置' : ' · 可选'}</span><i>→</i><span>DuckDuckGo Lite</span><i>→</i><span>Bing RSS</span></div>
-        <label>Brave Search API Key（{configured ? '已安全保存；填写后可替换' : '可选'}）<span className="input-with-icon"><KeyRound size={16} /><input type="password" autoComplete="off" value={apiKey} placeholder={configured ? '••••••••' : 'BSA…'} onChange={(event) => setApiKey(event.target.value)} /></span></label>
-        <small>Key 只交给 Electron 主进程并写入系统安全凭据库，不进入伙伴资料、对话记录或 localStorage。搜索词会发送给实际使用的搜索服务，打开网页时目标站点会收到请求。</small>
-        {notice && <p className="form-success">{notice}</p>}
-        {error && <p className="form-error">{error}</p>}
-        <footer><button className="primary-button" type="submit" disabled={busy || !apiKey.trim()}>{busy ? '处理中…' : configured ? '更新 Brave Key' : '保存 Brave Key'}</button>{configured && <button className="secondary-button" type="button" disabled={busy} onClick={() => void remove()}><Trash2 size={14} />移除 Key</button>}</footer>
-      </form>
-    </section>
-  </>;
 }
 
 function ArchiveSettingsView({ conversations, groupChats, notebooks, projects, partners, busyId, error, onRestore, onDelete, onRestoreGroup, onOpenGroup, onDeleteGroup, onOpenNotebook, onDeleteNotebook, onDeleteAll }: { conversations: Conversation[]; groupChats: GroupChat[]; notebooks: ProjectNotebook[]; projects: Project[]; partners: Partner[]; busyId: string; error: string; onRestore: (conversationId: string) => void; onDelete: (conversation: Conversation) => void; onRestoreGroup: (groupChatId: string) => void; onOpenGroup: (groupChat: GroupChat) => void; onDeleteGroup: (groupChat: GroupChat) => void; onOpenNotebook: (notebook: ProjectNotebook) => void; onDeleteNotebook: (notebook: ProjectNotebook) => void; onDeleteAll: (kind: 'single' | 'group') => void }) {
@@ -1127,15 +1161,44 @@ function ExistingFields({ value, setValue, configured, busy, onTest }: { value: 
     workspaceRoot: '',
     auth: '',
     tested: false,
+    threads: undefined,
+    siteCredentialRef: undefined,
   }));
   const server = value.serviceType === 'cyberboss_server';
-  return <fieldset className="form-section"><legend>已有服务或线程</legend><p>接回原服务里的既有线程，不新建替代伙伴，也不复制或修改其人格、记忆、Skills、MCP 和配置。</p><div className="model-grid"><label>服务类型<select value={value.serviceType} onChange={(event) => selectService(event.target.value as ExistingValue['serviceType'])}><option value="cyberboss_server">CyberBoss（服务器版）</option><option value="cyberboss_local">CyberBoss（本地版）</option><option value="gemini" disabled>Gemini（请在 API 伙伴中配置）</option><option value="custom" disabled>自建服务（尚未接入）</option></select></label>{server && <label>服务地址<input type="url" value={value.serviceUrl} placeholder="https://your-cyberboss.example.com" onChange={(event) => setValue((current) => ({ ...current, serviceUrl: event.target.value, threadId: '', workspaceRoot: '', tested: false }))} /></label>}{server && <label>认证信息（{configured ? '已安全保存；留空保持不变' : '保存到系统安全凭据库'}）<span className="input-with-icon"><KeyRound size={16} /><input type="password" autoComplete="off" value={value.auth} placeholder={configured ? '••••••••' : ''} onChange={(event) => setValue((current) => ({ ...current, auth: event.target.value, tested: false }))} /></span></label>}{server && <label>当前线程 ID<input value={value.threadId} readOnly /><button className="secondary-button" type="button" disabled={!value.threadId} onClick={() => void navigator.clipboard.writeText(value.threadId)}><Copy size={14} />复制线程 ID</button></label>}{server && value.workspaceRoot && <label>服务器工作区<input value={value.workspaceRoot} readOnly /></label>}</div>{server ? <><div className="existing-thread-actions"><button className="secondary-button" type="button" disabled={busy} onClick={onTest}>{busy ? '正在连接…' : value.tested ? '刷新当前线程' : '测试真实连接'}</button></div>{value.tested && <small>星丛会动态跟随 CyberBoss 当前活跃线程；/new 后将自动刷新 thread ID。当前桥接暂不支持远程取消、工具和文件明细。</small>}</> : <div className="connection-variant-note"><strong>本地版暂不能直接套用服务器版连接</strong><small>服务器版使用 Tailscale HTTPS、Cookie 认证和 SSE；本地版必须先确认本机 CyberBoss 是否提供兼容 Web sidecar、监听地址与认证方式。若只是连接本机 Claude Code 或 Codex，请使用“邀请本地伙伴”。</small></div>}</fieldset>;
+  const servicePicker = <label>服务类型<select value={value.serviceType} onChange={event => selectService(event.target.value as ExistingValue['serviceType'])}>
+    <option value="cyberboss_server">CyberBoss（服务器版）</option>
+    <option value="cyberboss_local">CyberBoss（本地版）</option>
+    <option value="rikkahub">RikkaHub</option>
+    <option value="operit">Operit</option>
+    <option value="gemini" disabled>Gemini（请在 API 伙伴中配置）</option>
+    <option value="custom" disabled>自建服务（尚未接入）</option>
+  </select></label>;
+  if (isExternalThreadProvider(value.serviceType)) {
+    const operit = value.serviceType === 'operit';
+    return <fieldset className="form-section" disabled={busy}>
+      <legend>{externalThreadNames[value.serviceType]} 原对话</legend>
+      <p>{operit ? '在手机端开启 Operit 的外部 HTTP 服务，填入 Web Chat 地址和访问令牌。' : '在手机端开启 RikkaHub 的 Web 访问和密码认证。'}星丛会在选中的原对话里续聊文字。</p>
+      <div className="model-grid">
+        {servicePicker}
+        <label>Web 服务地址<input type="url" value={value.serviceUrl} placeholder="http://192.168.1.20:8080" onChange={event => setValue(current => ({ ...current, serviceUrl: event.target.value, threadId: '', threads: undefined, siteCredentialRef: undefined, tested: false }))} /></label>
+        <label>{operit ? 'Web 服务令牌' : 'Web 访问密码'}<input type="password" value={value.auth} autoComplete="off" onChange={event => setValue(current => ({ ...current, auth: event.target.value, threads: undefined, tested: false }))} /></label>
+        {value.threads && <label>原对话<select value={value.threadId} onChange={event => setValue(current => ({ ...current, threadId: event.target.value, tested: Boolean(event.target.value) }))}>
+          <option value="">请选择一条旧对话</option>
+          {value.threads.map(item => <option key={item.id} value={item.id}>{item.title || '无标题对话'}</option>)}
+        </select></label>}
+      </div>
+      <button className="secondary-button" type="button" onClick={onTest} disabled={!value.serviceUrl.trim() || busy}>{busy ? '正在读取…' : '读取旧对话'}</button>
+    </fieldset>;
+  }
+  return <fieldset className="form-section"><legend>已有服务或线程</legend><p>接回原服务里的既有线程，不新建替代伙伴，也不复制或修改其人格、记忆、Skills、MCP 和配置。</p><div className="model-grid">{servicePicker}{server && <label>服务地址<input type="url" value={value.serviceUrl} placeholder="https://your-cyberboss.example.com" onChange={(event) => setValue((current) => ({ ...current, serviceUrl: event.target.value, threadId: '', workspaceRoot: '', tested: false }))} /></label>}{server && <label>认证信息（{configured ? '已安全保存；留空保持不变' : '保存到系统安全凭据库'}）<span className="input-with-icon"><KeyRound size={16} /><input type="password" autoComplete="off" value={value.auth} placeholder={configured ? '••••••••' : ''} onChange={(event) => setValue((current) => ({ ...current, auth: event.target.value, tested: false }))} /></span></label>}{server && <label>当前线程 ID<input value={value.threadId} readOnly /><button className="secondary-button" type="button" disabled={!value.threadId} onClick={() => void navigator.clipboard.writeText(value.threadId)}><Copy size={14} />复制线程 ID</button></label>}{server && value.workspaceRoot && <label>服务器工作区<input value={value.workspaceRoot} readOnly /></label>}</div>{server ? <><div className="existing-thread-actions"><button className="secondary-button" type="button" disabled={busy} onClick={onTest}>{busy ? '正在连接…' : value.tested ? '刷新当前线程' : '测试真实连接'}</button></div>{value.tested && <small>星丛会动态跟随 CyberBoss 当前活跃线程；/new 后将自动刷新 thread ID。当前桥接暂不支持远程取消、工具和文件明细。</small>}</> : <div className="connection-variant-note"><strong>本地版暂不能直接套用服务器版连接</strong><small>服务器版使用 Tailscale HTTPS、Cookie 认证和 SSE；本地版必须先确认本机 CyberBoss 是否提供兼容 Web sidecar、监听地址与认证方式。若只是连接本机 Claude Code 或 Codex，请使用“邀请本地伙伴”。</small></div>}</fieldset>;
 }
 
-function LocalFields({ value, onAdapter, cli, selectedCodexRuntimeId, onCodexRuntime, grants, partnerRootGrant, activeWorkspaceGrantId, currentDirectories, currentCodexRuntime, busy, threadsBusy, pendingCodexImport, selectedClaudeSession, onLoadThread, onImportClaudeSession, onSessionMode, onDetect, onPartnerRoot, onClearPartnerRoot, onWorkspace, onActiveWorkspace, onRemove }: {
+function LocalFields({ value, onAdapter, cli, antigravity, onDetectAntigravity, selectedCodexRuntimeId, onCodexRuntime, grants, partnerRootGrant, activeWorkspaceGrantId, currentDirectories, currentCodexRuntime, busy, threadsBusy, pendingCodexImport, selectedClaudeSession, onLoadThread, onImportClaudeSession, onSessionMode, onDetect, onPartnerRoot, onClearPartnerRoot, onWorkspace, onActiveWorkspace, onRemove }: {
   value: LocalValue;
   onAdapter: (adapterType: LocalValue['adapterType']) => void;
   cli?: CliDetectionResult | CodexDetectionResult;
+  antigravity?: AntigravityDetectionResult;
+  onDetectAntigravity: (choose?: boolean) => void;
   selectedCodexRuntimeId: string;
   onCodexRuntime: (runtimeId: string) => void;
   grants: WorkspaceGrant[];
@@ -1157,8 +1220,10 @@ function LocalFields({ value, onAdapter, cli, selectedCodexRuntimeId, onCodexRun
   onActiveWorkspace: (grantId: string) => void;
   onRemove: (grantId: string) => void;
 }) {
+  const [loginCommandStatus, setLoginCommandStatus] = useState('');
   const codexDetection = cli && isCodexDetectionResult(cli) ? cli : undefined;
   const selectedCodexRuntime = codexDetection?.runtimes.find((runtime) => runtime.runtimeId === selectedCodexRuntimeId);
+  const isAntigravity = value.adapterType === 'antigravity_acp';
   const cliName = value.adapterType === 'codex_cli' ? 'Codex' : 'Claude Code';
   const displayedVersion = selectedCodexRuntime?.version ?? cli?.version ?? '';
   const displayedLoggedIn = selectedCodexRuntime?.loggedIn ?? cli?.loggedIn;
@@ -1168,18 +1233,34 @@ function LocalFields({ value, onAdapter, cli, selectedCodexRuntimeId, onCodexRun
     <fieldset className="form-section">
       <legend>本地 CLI</legend>
       <p>沿用 CLI 已有账号、人格、记忆、Skills、MCP 和配置，星丛不会重复设置。</p>
-      <div className="choice-row">
+      <div className="choice-row local-cli-choices">
         <Choice active={value.adapterType === 'claude_code'} icon={<Bot />} title="Claude Code" onClick={() => onAdapter('claude_code')} />
         <Choice active={value.adapterType === 'codex_cli'} icon={<Sparkles />} title="Codex" onClick={() => onAdapter('codex_cli')} />
+        <Choice active={isAntigravity} icon={<Laptop />} title="Google Antigravity（ACP）" onClick={() => onAdapter('antigravity_acp')} />
       </div>
-      <div className="capability-summary">
+      {isAntigravity ? <div className="capability-summary"><Laptop size={20} /><div>
+        <strong>{antigravity?.installed ? `Antigravity ${antigravity.version ?? ''}` : '官方 Antigravity CLI'}</strong>
+        <p>{antigravity?.error ?? (antigravity?.installed ? '在官方 CLI 登录个人 Google 账号后，可以开始单聊。' : '检测官方安装位置，或选择已安装的 agy。')}</p>
+        {antigravity?.executableLabel && <small>{antigravity.executableLabel}</small>}
+        <div className="existing-thread-actions">
+          <button className="secondary-button" type="button" disabled={busy} onClick={() => onDetectAntigravity()}>检测 Antigravity</button>
+          <button className="secondary-button" type="button" disabled={busy} onClick={() => onDetectAntigravity(true)}>选择 agy</button>
+          {antigravity?.loginCommand && <button className="secondary-button" type="button" onClick={() => {
+            void navigator.clipboard.writeText(antigravity.loginCommand!).then(
+              () => setLoginCommandStatus('已复制，请在系统终端运行，再到官方页面登录。'),
+              () => setLoginCommandStatus('复制失败，请重试。'),
+            );
+          }}>复制登录命令</button>}
+        </div>
+        {loginCommandStatus && <small role="status">{loginCommandStatus}</small>}
+      </div></div> : <div className="capability-summary">
         {value.adapterType === 'codex_cli' ? <Server size={20} /> : <Laptop size={20} />}
         <div>
           <strong>{cli ? (cli.installed ? `${cliName} ${displayedVersion}` : `未找到 ${cliName}`) : `检测本机 ${cliName}`}</strong>
           <p>{displayedLoggedIn ? `已登录 · ${displayedAuthMethod ?? '现有认证'}` : displayedError?.message ?? '请检测 CLI 与登录状态'}</p>
           <button className="secondary-button" type="button" disabled={busy} onClick={onDetect}>{busy ? '检测中…' : cli ? '重新检测 CLI 与登录状态' : '检测 CLI 与登录状态'}</button>
         </div>
-      </div>
+      </div>}
       {value.adapterType === 'codex_cli' && codexDetection?.runtimes.length ? <div className="codex-runtime-list" aria-label="Codex 运行时列表">
         <div className="runtime-list-heading"><strong>选择 Codex 运行时</strong><small>默认推荐全局 CLI，但最终由你选择。</small></div>
         {codexDetection.runtimes.map((runtime) => <button className={runtime.runtimeId === selectedCodexRuntimeId ? 'active' : ''} type="button" key={runtime.runtimeId} onClick={() => onCodexRuntime(runtime.runtimeId)} aria-label={`选择 Codex 运行时 ${runtime.environmentLabel} ${runtime.version ?? ''}`}>
@@ -1192,14 +1273,14 @@ function LocalFields({ value, onAdapter, cli, selectedCodexRuntimeId, onCodexRun
     </fieldset>
     <fieldset className="form-section">
       <legend>伙伴配置来源与会话</legend>
-      <p>请选择本地伙伴唯一的主工作区（cwd）。伙伴会从这里启动，并继续使用目录中原有的 Claude / Codex 配置、Skills 与 MCP；星丛不会自动创建替代目录。</p>
+      <p>{isAntigravity ? '选择 Antigravity 的工作目录。当前接入支持新建文字对话。' : '请选择本地伙伴唯一的主工作区（cwd）。伙伴会从这里启动，并继续使用目录中原有的 Claude / Codex 配置、Skills 与 MCP；星丛不会自动创建替代目录。'}</p>
       <div className="partner-root-field">
         <span><strong>{partnerRootGrant ? partnerRootGrant.displayPath : '尚未选择主工作区'}</strong><small>{partnerRootGrant ? '固定作为 cwd；创建与恢复会话都从这里启动。' : '保存伙伴前必须选择。'}</small></span>
         <div><button className="secondary-button" type="button" onClick={onPartnerRoot}>{partnerRootGrant ? '更改来源' : '导入配置来源'}</button>{partnerRootGrant && <button className="text-button" type="button" onClick={onClearPartnerRoot}>清除选择</button>}</div>
       </div>
       <div className="choice-row">
         <Choice active={value.sessionMode === 'new'} icon={<Plus />} title={value.adapterType === 'codex_cli' ? '开启新线程' : '开启新会话'} onClick={() => onSessionMode('new')} />
-        <Choice active={value.sessionMode === 'resume'} icon={<Save />} title={value.adapterType === 'codex_cli' ? '导入已有线程' : '导入已有会话'} onClick={() => { if (value.adapterType === 'codex_cli') { if (!threadsBusy) onLoadThread(); } else onSessionMode('resume'); }} />
+        {!isAntigravity && <Choice active={value.sessionMode === 'resume'} icon={<Save />} title={value.adapterType === 'codex_cli' ? '导入已有线程' : '导入已有会话'} onClick={() => { if (value.adapterType === 'codex_cli') { if (!threadsBusy) onLoadThread(); } else onSessionMode('resume'); }} />}
       </div>
       {value.adapterType === 'codex_cli' && value.sessionMode === 'new' && <div className="thread-mode-note"><strong>将打开新的对话窗口</strong><small>第一次发送消息时创建新的 Codex thread；后续消息自动续接。</small></div>}
       {pendingCodexImport && value.adapterType === 'codex_cli' && <small>已选择 {pendingCodexImport.title}</small>}
@@ -1210,37 +1291,59 @@ function LocalFields({ value, onAdapter, cli, selectedCodexRuntimeId, onCodexRun
           : <small>将打开 Claude Code 的 projects 文件夹；请选择希望续接的 `.jsonl` 会话文件。</small>}
       </div>}
     </fieldset>
-    <fieldset className="form-section">
+    {!isAntigravity && <fieldset className="form-section">
       <legend>额外工作区</legend>
       <p>这些目录只扩大伙伴可访问范围。添加、移除或切换都不会改变 partnerRoot、人格、MCP 或已经绑定的对话。</p>
       <button className="secondary-button" type="button" onClick={onWorkspace}><Plus size={16} />添加工作区</button>
       {grants.length ? <div className="workspace-grant-list">{grants.map((grant) => <div key={grant.grantId}><button className={grant.grantId === activeWorkspaceGrantId ? 'active' : ''} type="button" onClick={() => onActiveWorkspace(grant.grantId)} aria-label={`切换到工作区 ${grant.displayPath}`}><span><strong>{grant.displayPath}</strong><small>{grant.grantId === activeWorkspaceGrantId ? '当前工作区 · 不改变伙伴启动目录' : '已授权工作区'}</small></span>{grant.grantId === activeWorkspaceGrantId && <Check size={15} />}</button><button className="icon-button" type="button" onClick={() => onRemove(grant.grantId)} aria-label={`移除授权工作区 ${grant.displayPath}`}><Trash2 size={15} /></button></div>)}</div> : currentDirectories.length ? <div className="workspace-regrant"><strong>旧版本保存的额外目录（需重新授权一次）</strong>{currentDirectories.map((directory) => <small key={directory}>{directory}</small>)}</div> : <small>暂未添加额外工作区；伙伴仍可在自己的 partnerRoot 中工作。</small>}
-    </fieldset>
+    </fieldset>}
   </>;
 }
 
-function ApiFields({ value, setValue, onDirty, grants, primaryGrantId, onWorkspace, onPrimary, onRemove }: { value: ApiValue; setValue: React.Dispatch<React.SetStateAction<ApiValue>>; onDirty: () => void; grants: WorkspaceGrant[]; primaryGrantId: string; onWorkspace: () => void; onPrimary: (grantId: string) => void; onRemove: (grantId: string) => void }) {
+function ApiFields({ value, setValue, onDirty, onSiteEditorChange, grants, primaryGrantId, onWorkspace, onPrimary, onRemove }: { value: ApiValue; setValue: React.Dispatch<React.SetStateAction<ApiValue>>; onDirty: () => void; onSiteEditorChange: (open: boolean) => void; grants: WorkspaceGrant[]; primaryGrantId: string; onWorkspace: () => void; onPrimary: (grantId: string) => void; onRemove: (grantId: string) => void }) {
   return <>
-    <ApiPartnerConnectionFields value={value} onDirty={onDirty} onChange={next => setValue(current => ({ ...current, ...next }))} />
+    <ApiPartnerConnectionFields value={value} onDirty={onDirty} onSiteEditorChange={onSiteEditorChange} onChange={next => setValue(current => ({ ...current, ...next }))} />
     <fieldset className="form-section"><legend>Agent 工作目录</legend><p>第一个选中的目录作为主目录；相对路径从这里解析。其余目录仅扩大文件工具的授权范围。</p><button className="secondary-button" type="button" onClick={onWorkspace}><Plus size={16} />添加工作目录</button>{grants.length ? <div className="workspace-grant-list">{grants.map((grant) => <div key={grant.grantId}><button className={grant.grantId === primaryGrantId ? 'active' : ''} type="button" onClick={() => onPrimary(grant.grantId)} aria-label={`设为主工作目录 ${grant.displayPath}`}><span><strong>{grant.displayPath}</strong><small>{grant.grantId === primaryGrantId ? '主工作目录' : '附加授权目录'}</small></span>{grant.grantId === primaryGrantId && <Check size={15} />}</button><button className="icon-button" type="button" onClick={() => onRemove(grant.grantId)} aria-label={`移除工作目录 ${grant.displayPath}`}><Trash2 size={15} /></button></div>)}</div> : <div className="connection-variant-note"><strong>尚未配置工作目录</strong><small>普通聊天和思考内容仍然可用；文件、终端和交付工具暂不提供给伙伴。</small></div>}<small>读文件、列目录和搜索可自动执行；写入、编辑、删除与 PowerShell 命令都会逐次请求确认。命令本身不受工作区沙箱限制。</small></fieldset>
   </>;
 }
 
 function IdentityFields({ value, setValue, currentAvatar, pendingAvatar, avatarRemoved, fileRef, onAvatar, onCancelPending, onRemoveCurrent }: { value: IdentityValue; setValue: React.Dispatch<React.SetStateAction<IdentityValue>>; currentAvatar?: string; pendingAvatar?: string; avatarRemoved: boolean; fileRef: React.RefObject<HTMLInputElement | null>; onAvatar: (event: ChangeEvent<HTMLInputElement>) => void; onCancelPending: () => void; onRemoveCurrent: () => void }) {
-  const shownCurrent = currentAvatar && !avatarRemoved;
-  return <fieldset className="form-section identity-section"><legend>公开身份资料</legend><p>名字、介绍与长期擅长写入可见的伙伴资料目录，供单聊和工作室共同识别。</p><div className="identity-grid"><label><span className="field-label">显示名称 <i>*</i></span><input value={value.displayName} onChange={(event) => setValue((current) => ({ ...current, displayName: event.target.value }))} /></label><div className="avatar-uploader"><input ref={fileRef} type="file" aria-label="选择头像文件" accept="image/png,image/jpeg,image/webp" onChange={onAvatar} hidden />{pendingAvatar ? <><span>待保存预览</span><Avatar name={value.displayName || '预览'} src={pendingAvatar} size="sm" /><div><button type="button" onClick={() => fileRef.current?.click()}>重新选择</button><button type="button" onClick={onCancelPending}>取消更换</button></div></> : shownCurrent ? <><span>当前头像</span><Avatar name={value.displayName || '当前头像'} src={currentAvatar} size="sm" /><div><button type="button" onClick={() => fileRef.current?.click()}>更换头像</button><button type="button" onClick={onRemoveCurrent}>移除头像</button></div></> : <><span>{avatarRemoved ? '保存后移除当前头像' : '头像（可选）'}</span><button type="button" onClick={() => fileRef.current?.click()}><Upload size={18} />选择头像</button></>}</div></div><label>简短身份介绍<input value={value.introduction} onChange={(event) => setValue((current) => ({ ...current, introduction: event.target.value }))} /></label><div className="model-grid"><label>擅长能力 / 团队职责<input value={value.expertise} onChange={(event) => setValue((current) => ({ ...current, expertise: event.target.value }))} /></label><label><span className="field-label">称呼或 @ 名称 <i>*</i></span><input aria-label="称呼或 @ 名称" value={value.mentionName} onChange={(event) => setValue((current) => ({ ...current, mentionName: event.target.value }))} /></label></div></fieldset>;
+  const avatar = pendingAvatar || (avatarRemoved ? undefined : currentAvatar);
+  const avatarStatus = pendingAvatar ? '待保存预览' : avatar ? '当前头像' : avatarRemoved ? '保存后移除当前头像' : '头像（可选）';
+  const avatarAction = pendingAvatar ? '重新选择' : avatar ? '更换头像' : '选择头像';
+  return <fieldset className="form-section identity-section">
+    <legend>公开身份资料</legend>
+    <p>名字、介绍与长期擅长写入可见的伙伴资料目录，供单聊和工作室共同识别。</p>
+    <div className="identity-grid">
+      <label><span className="field-label">显示名称 <i>*</i></span><input value={value.displayName} onChange={(event) => setValue((current) => ({ ...current, displayName: event.target.value }))} /></label>
+      <label><span className="field-label">称呼或 @ 名称 <i>*</i></span><input aria-label="称呼或 @ 名称" value={value.mentionName} onChange={(event) => setValue((current) => ({ ...current, mentionName: event.target.value }))} /></label>
+      <label>简短身份介绍<input value={value.introduction} onChange={(event) => setValue((current) => ({ ...current, introduction: event.target.value }))} /></label>
+      <label>擅长能力 / 团队职责<input value={value.expertise} onChange={(event) => setValue((current) => ({ ...current, expertise: event.target.value }))} /></label>
+    </div>
+    <div className="avatar-uploader">
+      <input ref={fileRef} type="file" aria-label="选择头像文件" accept="image/png,image/jpeg,image/webp" onChange={onAvatar} hidden />
+      <span>{avatarStatus}</span>
+      {avatar && <Avatar name={value.displayName || (pendingAvatar ? '预览' : '当前头像')} src={avatar} size="sm" />}
+      <button className="secondary-button" type="button" onClick={() => fileRef.current?.click()}>
+        <Upload size={16} />{avatarAction}
+      </button>
+      {avatar && <button className="secondary-button" type="button" onClick={pendingAvatar ? onCancelPending : onRemoveCurrent}>
+        {pendingAvatar ? '取消更换' : '移除头像'}
+      </button>}
+    </div>
+  </fieldset>;
 }
 
 function ManagedProfileFields({ value, setValue, mode }: { value: ManagedProfileValue; setValue: React.Dispatch<React.SetStateAction<ManagedProfileValue>>; mode: Exclude<FormMode, 'api_partner'> }) {
-  return <fieldset className="form-section memory-section"><legend>星丛资料代管</legend><p>用户资料与伙伴设定由主进程受限服务维护，不会作为普通工作区开放。</p><div className="managed-toggle-row"><ManagedToggle title="向该伙伴提供用户资料" detail="认识当前用户" checked={value.userProfile} onChange={(checked) => setValue((current) => ({ ...current, userProfile: checked }))} /><ManagedToggle title="由星丛管理伙伴设定" detail="托管 persona.md" checked={value.personality} onChange={(checked) => setValue((current) => ({ ...current, personality: checked }))} /></div>{mode === 'local_cli' ? <label>记忆管理方式<select aria-label="记忆管理方式" value={value.memoryMode} onChange={(event) => setValue((current) => ({ ...current, memoryMode: event.target.value as 'self_managed' | 'asterium' }))}><option value="self_managed">伙伴自己管理</option><option value="asterium">由星丛管理</option></select><small>{value.memoryMode === 'asterium' ? '后续由星丛提供内置记忆工具、简报和注入。' : '星丛不提供内置记忆工具、简报或记忆注入。'}</small></label> : <div className="connection-variant-note"><strong>记忆由现有伙伴自行管理</strong><small>接回伙伴不接入星丛内置记忆系统。</small></div>}{value.personality && <><label>性格与相处方式<textarea value={value.personalityText} onChange={(event) => setValue((current) => ({ ...current, personalityText: event.target.value }))} rows={4} /></label><details><summary>稳定指令（高级选项）<ChevronDown size={17} /></summary><label>稳定指令<textarea value={value.systemPrompt} onChange={(event) => setValue((current) => ({ ...current, systemPrompt: event.target.value }))} rows={5} /></label></details></>}</fieldset>;
+  return <fieldset className="form-section memory-section managed-profile"><legend>星丛资料代管</legend><p>用户资料与伙伴设定由主进程受限服务维护，不会作为普通工作区开放。</p><div className="managed-toggle-row"><ManagedToggle title="向该伙伴提供用户资料" detail="认识当前用户" checked={value.userProfile} onChange={(checked) => setValue((current) => ({ ...current, userProfile: checked }))} /><ManagedToggle title="由星丛管理伙伴设定" detail="托管 persona.md" checked={value.personality} onChange={(checked) => setValue((current) => ({ ...current, personality: checked }))} /></div>{mode === 'local_cli' ? <label>记忆管理方式<select aria-label="记忆管理方式" value={value.memoryMode} onChange={(event) => setValue((current) => ({ ...current, memoryMode: event.target.value as 'self_managed' | 'asterium' }))}><option value="self_managed">伙伴自己管理</option><option value="asterium">由星丛管理</option></select><small>{value.memoryMode === 'asterium' ? '后续由星丛提供内置记忆工具、简报和注入。' : '星丛不提供内置记忆工具、简报或记忆注入。'}</small></label> : <div className="connection-variant-note"><strong>记忆由现有伙伴自行管理</strong><small>接回伙伴不接入星丛内置记忆系统。</small></div>}{value.personality && <><label>性格与相处方式<textarea value={value.personalityText} onChange={(event) => setValue((current) => ({ ...current, personalityText: event.target.value }))} rows={4} /></label><details><summary>稳定指令（高级选项）<ChevronDown size={17} /></summary><label>稳定指令<textarea value={value.systemPrompt} onChange={(event) => setValue((current) => ({ ...current, systemPrompt: event.target.value }))} rows={4} /></label></details></>}</fieldset>;
 }
 
 function ManagedToggle({ title, detail, checked, onChange }: { title: string; detail: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return <label className={`managed-toggle${checked ? ' is-active' : ''}`}><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /><span><strong>{title}</strong><small>{detail}</small></span><span className="managed-toggle-mark" aria-hidden="true"><Check size={12} /></span></label>;
+  return <label className="managed-toggle"><span><strong>{title}</strong><small>{detail}</small></span><SwitchInput checked={checked} onChange={event => onChange(event.target.checked)} /></label>;
 }
 
 function ApiPersonality({ value, setValue }: { value: ApiValue; setValue: React.Dispatch<React.SetStateAction<ApiValue>> }) {
-  return <><fieldset className="form-section api-personality"><legend>性格与相处方式</legend><label>性格与相处方式<textarea value={value.personality} onChange={(event) => setValue((current) => ({ ...current, personality: event.target.value }))} rows={4} /></label><details><summary>系统 Prompt（高级选项）<ChevronDown size={17} /></summary><label>稳定指令<textarea value={value.systemPrompt} onChange={(event) => setValue((current) => ({ ...current, systemPrompt: event.target.value }))} rows={5} /></label></details></fieldset><fieldset className="form-section memory-section"><legend>记忆与会话连续性</legend><div className="connection-variant-note"><strong>长期记忆由星丛管理</strong><small>API 伙伴固定接入星丛内置记忆系统，并默认保留同一会话的运行记录。</small></div></fieldset></>;
+  return <><fieldset className="form-section api-personality"><legend>性格与相处方式</legend><label>性格与相处方式<textarea value={value.personality} onChange={(event) => setValue((current) => ({ ...current, personality: event.target.value }))} rows={4} /></label><details><summary>系统 Prompt（高级选项）<ChevronDown size={17} /></summary><label>稳定指令<textarea value={value.systemPrompt} onChange={(event) => setValue((current) => ({ ...current, systemPrompt: event.target.value }))} rows={4} /></label></details></fieldset><fieldset className="form-section memory-section"><legend>记忆与会话连续性</legend><div className="connection-variant-note"><strong>长期记忆由星丛管理</strong><small>API 伙伴固定接入星丛内置记忆系统，并默认保留同一会话的运行记录。</small></div></fieldset></>;
 }
 
 function Choice({ active, icon, title, onClick }: { active: boolean; icon: ReactNode; title: string; onClick: () => void }) { return <button className={`choice-card ${active ? 'active' : ''}`} type="button" onClick={onClick}>{icon}<span>{title}</span>{active && <Check size={16} />}</button>; }
@@ -1248,7 +1351,8 @@ function sourceDetail(partner: Partner) { return partner.sourceMode === 'api_par
 function successDescription(partner: Partner) {
   if (partner.isPrototype) return '模拟接入已建立，未访问任何外部服务。';
   if (partner.sourceMode === 'api_partner') return 'API 已通过系统安全凭据库配置，聊天将使用选定服务。';
+  if (partner.sourceMode === 'local_cli' && partner.adapterType === 'antigravity_acp') return 'Antigravity 已加入，可以打开新对话发送文字。';
   if (partner.sourceMode === 'local_cli') return `本机 ${partner.adapterType === 'codex_cli' ? 'Codex' : 'Claude Code'} 已就绪；原配置、Skills、MCP 与记忆仍由 CLI 管理。`;
-  return '该伙伴已通过 CyberBoss 服务器安全桥接接回既有线程。';
+  return isExternalThreadProvider(partner.serviceType) ? `此伙伴使用选定的 ${externalThreadNames[partner.serviceType]} 原对话。` : '该伙伴已通过 CyberBoss 服务器安全桥接接回既有线程。';
 }
-function boundaryCopy(mode: FormMode) { return mode === 'existing_thread' ? '认证明文只交给 Electron 主进程，并使用系统安全凭据库加密保存；Cookie 仅保留在内存。' : mode === 'local_cli' ? '不会修改 CLI 配置，只管理星丛启动的子进程。' : 'API Key 只交给 Electron 主进程，并使用系统安全凭据库加密保存。'; }
+function boundaryCopy(mode: FormMode, serviceType: ExistingValue['serviceType']) { if (mode === 'existing_thread' && isExternalThreadProvider(serviceType)) return 'Web 访问凭据只交给 Electron 主进程，并使用系统安全凭据库加密保存。'; return mode === 'existing_thread' ? '认证明文只交给 Electron 主进程，并使用系统安全凭据库加密保存；Cookie 仅保留在内存。' : mode === 'local_cli' ? '不会修改 CLI 配置，只管理星丛启动的子进程。' : 'API Key 只交给 Electron 主进程，并使用系统安全凭据库加密保存。'; }

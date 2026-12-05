@@ -14,6 +14,8 @@ import {
   type SendMessageCommand,
 } from '../../shared/agentProtocol';
 
+export type ExistingThreadUserTurnObserver = (command: SendMessageCommand, threadId: string, state: 'accepted' | 'ended') => void;
+
 export class ExistingThreadAdapter implements PartnerAdapter {
   readonly connectionSource = 'existing_thread' as const;
   readonly capabilities = {
@@ -34,10 +36,10 @@ export class ExistingThreadAdapter implements PartnerAdapter {
     private threadId: string,
     private readonly onReply?: (command: SendMessageCommand, threadId: string, reply: CyberBossChatEvent) => void,
     private readonly readAttachment?: (id: string, conversationId: string, messageId: string) => Promise<Uint8Array>,
+    private readonly onUserTurn?: ExistingThreadUserTurnObserver,
   ) {}
 
   async dispose() {
-    this.replyRoute = undefined;
     await this.stopFollowup();
   }
 
@@ -51,20 +53,30 @@ export class ExistingThreadAdapter implements PartnerAdapter {
   private observeFollowup(incoming: CyberBossSseEvent) {
     if (incoming.event === 'thread_changed') {
       this.threadId = incoming.threadId;
-      this.replyRoute = undefined;
+      this.clearReplyRoute();
       return;
     }
     const route = this.replyRoute;
     if (!route) return;
     if (incoming.role === 'user') {
       // A replayed echo of the original question does not start a new turn.
-      if (!incoming.clientMessageId || incoming.clientMessageId !== route.command.clientMessageId) this.replyRoute = undefined;
+      if (incoming.clientMessageId !== route.command.clientMessageId) this.clearReplyRoute();
       return;
+    }
+    if (incoming.clientMessageId === route.command.clientMessageId
+      && (incoming.role === 'error' || (incoming.role === 'status' && incoming.status === 'idle'))) {
+      this.onUserTurn?.(route.command, route.threadId, 'ended');
     }
     if (incoming.role === 'assistant' && incoming.text && incoming.id
       && (!incoming.clientMessageId || incoming.clientMessageId === route.command.clientMessageId)) {
       this.onReply?.(route.command, route.threadId, incoming);
     }
+  }
+
+  private clearReplyRoute() {
+    const route = this.replyRoute;
+    this.replyRoute = undefined;
+    if (route) this.onUserTurn?.(route.command, route.threadId, 'ended');
   }
 
   private async readFollowups(stream: AsyncIterator<CyberBossSseEvent>, signal: AbortSignal) {
@@ -77,6 +89,7 @@ export class ExistingThreadAdapter implements PartnerAdapter {
     } catch {
       // The next send re-authenticates after a fatal stream error.
     } finally {
+      this.clearReplyRoute();
       await stream.return?.().catch(() => undefined);
     }
   }
@@ -106,6 +119,7 @@ export class ExistingThreadAdapter implements PartnerAdapter {
     let stream: AsyncIterator<CyberBossSseEvent> | undefined;
     let pending: Promise<IteratorResult<CyberBossSseEvent>> | undefined;
     let firstReplyDelivered = false;
+    let ownUserEventSeen = false;
     try {
       await this.stopFollowup();
       yield event({ type: 'session.bound', isNew: false });
@@ -140,7 +154,6 @@ export class ExistingThreadAdapter implements PartnerAdapter {
       stream = this.client.events(controller.signal)[Symbol.asyncIterator]();
       pending = stream.next();
       void pending.catch(() => undefined);
-      let ownUserEventSeen = false;
       if (hasFiles) {
         await this.client.sendChatWithFiles({ text: command.content.text, clientMessageId: command.clientMessageId, mediaIds, attachmentIds, threadId });
       } else {
@@ -153,13 +166,17 @@ export class ExistingThreadAdapter implements PartnerAdapter {
         if (next.done) throw new Error('CYBERBOSS_STREAM_INTERRUPTED');
         const incoming = next.value;
         if (incoming.event === 'thread_changed') {
+          this.onUserTurn?.(command, threadId, 'ended');
           this.observeFollowup(incoming);
           ownUserEventSeen = false;
           continue;
         }
         if (incoming.role === 'user') {
           this.observeFollowup(incoming);
-          ownUserEventSeen = incoming.clientMessageId === command.clientMessageId;
+          const matches = incoming.clientMessageId === command.clientMessageId;
+          if (matches && !ownUserEventSeen && this.threadId === threadId) this.onUserTurn?.(command, threadId, 'accepted');
+          if (!matches && ownUserEventSeen) this.onUserTurn?.(command, threadId, 'ended');
+          ownUserEventSeen = matches;
           continue;
         }
         if (!ownUserEventSeen) {
@@ -186,10 +203,11 @@ export class ExistingThreadAdapter implements PartnerAdapter {
       yield event({ type: 'run.failed', error: bridgeError(error) });
     } finally {
       // The local send is released after the first reply. Keep consuming the same SSE cursor.
-      if (firstReplyDelivered && stream && this.onReply) {
+      if (firstReplyDelivered && stream && (this.onReply || this.onUserTurn)) {
         this.replyRoute = { command, threadId: hasFiles ? threadId : this.threadId };
         this.followup = { controller, done: this.readFollowups(stream, controller.signal) };
       } else {
+        this.onUserTurn?.(command, threadId, 'ended');
         controller.abort();
         await pending?.catch(() => undefined);
         await stream?.return?.().catch(() => undefined);

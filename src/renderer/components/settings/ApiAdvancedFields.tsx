@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { ApiModel, ApiService } from '../../../shared/apiConnections';
+import { SwitchInput } from '../ui/SwitchInput';
 
 export function ApiServiceAdvanced({ value, onChange, headers, onHeaders, showHeaders = true }: { value: ApiService; onChange: (value: ApiService) => void; headers: string; onHeaders: (text: string) => void; showHeaders?: boolean }) {
   const settings = value.settings ?? {};
@@ -16,6 +17,17 @@ export function ApiServiceAdvanced({ value, onChange, headers, onHeaders, showHe
     <small>当前附加头：{settings.headers?.map(h => h.name).join('、') || '无'}；留空保留，输入 {'{}'} 清除。不能覆盖协议鉴权或 HTTP 管理字段。</small>
   </details>;
 }
+const numericModelFields = [
+  ['contextWindow', '上下文窗口（未知留空）'],
+  ['inputBudget', '输入预算（token 上限）'],
+] as const;
+
+function ModelSwitch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return <label className="api-model-switch">{label}
+    <SwitchInput checked={checked} onChange={event => onChange(event.target.checked)} />
+  </label>;
+}
+
 export function ApiModelAdvanced({ value, onChange, onError, children }: { value: ApiModel; onChange: (value: ApiModel) => void; onError: (message: string) => void; children?: ReactNode }) {
   const settings = value.settings ?? { autoCompact: false };
   const [thinking, setThinking] = useState(JSON.stringify(settings.thinking ?? {}, null, 2));
@@ -31,17 +43,38 @@ export function ApiModelAdvanced({ value, onChange, onError, children }: { value
     } catch { setInvalid({ ...invalid, [field]: true }); onError('高级 JSON 格式错误，尚未保存。'); }
   };
   return <details><summary>高级模型设置</summary>
-    <label>思考模式<select value={value.thinkingMode ?? 'auto'} onChange={e => onChange({ ...value, thinkingMode: e.target.value as ApiModel['thinkingMode'] })}><option value="auto">自动（跟随模型默认）</option><option value="enabled">启用</option><option value="disabled">关闭</option></select></label>
-    {value.thinkingMode === 'enabled' && <label>思考强度<select value={value.reasoningEffort ?? 'high'} onChange={e => onChange({ ...value, reasoningEffort: e.target.value as ApiModel['reasoningEffort'] })}><option value="low">低</option><option value="high">高</option><option value="max">最大</option></select></label>}
-    <label><input type="checkbox" checked={value.tools} onChange={e => onChange({ ...value, tools: e.target.checked })} />启用工具调用</label>
-    <label><input type="checkbox" checked={value.images} onChange={e => onChange({ ...value, images: e.target.checked })} />启用聊天图片输入</label>
-    <p>这些开关不扩大工作区、审批或群成员权限。请按模型文档启用，或先运行专项测试。</p>
-    <label>Chat Completions 输出上限字段<select value={settings.chatOutputLimitField ?? 'max_completion_tokens'} onChange={e => set({ chatOutputLimitField: e.target.value as 'max_tokens' | 'max_completion_tokens' })}><option value="max_completion_tokens">max_completion_tokens</option><option value="max_tokens">max_tokens（部分兼容服务）</option></select></label>
-    {(['temperature', 'topP', 'maxOutputTokens', 'contextWindow', 'inputBudget'] as const).map(field => <label key={field}>{{ temperature: '温度', topP: 'Top P', maxOutputTokens: '最大输出 token', contextWindow: '上下文窗口（未知留空）', inputBudget: '输入预算（token 上限）' }[field]}<input type="number" step={field === 'temperature' || field === 'topP' ? 'any' : 1} value={settings[field] ?? ''} onChange={e => set({ [field]: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>)}
-    <label>思考参数（协议原生 JSON）<textarea value={thinking} onChange={e => json('thinking', e.target.value)} /></label>
-    <label>扩展参数（JSON）<textarea value={extra} onChange={e => json('extra', e.target.value)} /></label>
-    <label><input type="checkbox" checked={settings.autoCompact} onChange={e => set({ autoCompact: e.target.checked })} />启用自动压缩</label>
-    <small>默认关闭。预检采用保守字节估算，并非模型分词器；压缩保留最近六轮，失败或仍超预算时停止。</small>
+    <div className="api-config-grid">
+      <label>思考模式<select value={value.thinkingMode ?? 'auto'} onChange={e => onChange({ ...value, thinkingMode: e.target.value as ApiModel['thinkingMode'] })}><option value="auto">自动（跟随模型默认）</option><option value="enabled">启用</option><option value="disabled">关闭</option></select></label>
+      {value.thinkingMode === 'enabled' && <label>思考强度<select value={value.reasoningEffort ?? 'high'} onChange={e => onChange({ ...value, reasoningEffort: e.target.value as ApiModel['reasoningEffort'] })}><option value="low">低</option><option value="high">高</option><option value="max">最大</option></select></label>}
+      <div className="api-config-grid api-config-wide">
+        <ModelSwitch label="启用工具调用" checked={value.tools} onChange={tools => onChange({ ...value, tools })} />
+        <ModelSwitch label="启用聊天图片输入" checked={value.images} onChange={images => onChange({ ...value, images })} />
+      </div>
+      <small className="api-config-wide api-model-help">这些开关不扩大工作区、审批或群成员权限。请按模型文档启用，或先运行专项测试。</small>
+      <label>Chat Completions 输出上限字段<select value={settings.chatOutputLimitField ?? 'max_completion_tokens'} onChange={e => set({ chatOutputLimitField: e.target.value as 'max_tokens' | 'max_completion_tokens' })}><option value="max_completion_tokens">max_completion_tokens</option><option value="max_tokens">max_tokens（部分兼容服务）</option></select></label>
+      <label>最大输出 token<input type="number" step={1} value={settings.maxOutputTokens ?? ''} onChange={e => set({ maxOutputTokens: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
+      <div className="api-temperature-setting">
+        <label>温度
+          <input
+            type="range"
+            min={0}
+            max={2}
+            step="any"
+            value={settings.temperature ?? 1}
+            aria-valuetext={settings.temperature === undefined ? '使用模型默认' : undefined}
+            onChange={event => set({ temperature: Math.round(event.target.valueAsNumber * 100) / 100 })}
+          />
+        </label>
+        <output>{settings.temperature ?? '使用模型默认'}</output>
+        <button className="secondary-button" type="button" disabled={settings.temperature === undefined} onClick={() => set({ temperature: undefined })}>恢复默认</button>
+      </div>
+      <label>Top P<input type="number" step="any" value={settings.topP ?? ''} onChange={e => set({ topP: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
+      {numericModelFields.map(([field, label]) => <label key={field}>{label}<input type="number" step={1} value={settings[field] ?? ''} onChange={e => set({ [field]: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>)}
+      <label className="api-config-wide">思考参数（协议原生 JSON）<textarea value={thinking} onChange={e => json('thinking', e.target.value)} /></label>
+      <label className="api-config-wide">扩展参数（JSON）<textarea value={extra} onChange={e => json('extra', e.target.value)} /></label>
+      <ModelSwitch label="启用自动压缩" checked={settings.autoCompact} onChange={autoCompact => set({ autoCompact })} />
+      <small className="api-config-wide api-model-help">默认关闭。预检采用保守字节估算，并非模型分词器；压缩保留最近六轮，失败或仍超预算时停止。</small>
+    </div>
     {children}
   </details>;
 }

@@ -36,7 +36,7 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
   const source = partner.sourceMode === 'existing_thread'
     ? 'CyberBoss · 现有线程'
     : partner.sourceMode === 'local_cli'
-      ? partner.adapterType === 'codex_cli' ? '本地 Codex CLI' : '本地 Claude Code'
+      ? partner.adapterType === 'antigravity_acp' ? '本地 Antigravity' : partner.adapterType === 'codex_cli' ? '本地 Codex CLI' : '本地 Claude Code'
       : `${partner.provider} · API`;
 
   const loadModels = async () => {

@@ -7,10 +7,14 @@ import { mcpSettingsError } from './mcpSettingsForm';
 
 interface Draft { expectedVersion: number; id?: string; name: string; directory: string; enabled: boolean }
 const labels = { untrusted: '未信任', pending: '待首次确认', trusted: '已信任' };
-export function SkillSettingsView({ partners, onDirtyChange }: { partners: Partner[]; onDirtyChange: (value: boolean) => void }) {
+export function SkillSettingsView({ partners, onDirtyChange, initialSelection }: {
+  partners: Partner[];
+  onDirtyChange: (value: boolean) => void;
+  initialSelection?: { id: string } | 'new';
+}) {
   const api = window.asteriumExtensions;
   const [snapshot, setSnapshot] = useState<ApiExtensionsSnapshot>();
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(typeof initialSelection === 'object' ? initialSelection.id : '');
   const [draft, setDraft] = useState<Draft>();
   const [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false);
   const [error, setError] = useState(''), [notice, setNotice] = useState(''), [readFailed, setReadFailed] = useState(false);
@@ -19,8 +23,9 @@ export function SkillSettingsView({ partners, onDirtyChange }: { partners: Partn
   const latest = useRef<ApiExtensionsSnapshot | undefined>(undefined), mounted = useRef(false), locked = useRef(false), reading = useRef(false);
   const accept = useCallback((value: ApiExtensionsSnapshot) => {
     if (!mounted.current || (latest.current && value.version < latest.current.version)) return;
+    if (!latest.current && initialSelection === 'new') setDraft({ expectedVersion: value.version, name: '', directory: '', enabled: true });
     latest.current = value; setSnapshot(value);
-  }, []);
+  }, [initialSelection]);
   const refresh = useCallback(async () => {
     if (!api || reading.current) return;
     reading.current = true;
@@ -44,7 +49,7 @@ export function SkillSettingsView({ partners, onDirtyChange }: { partners: Partn
   };
   const guard = (action: () => void) => { if (locked.current) return; if (dirty) setDiscard(() => action); else action(); };
   const entries = snapshot?.extensions.filter((entry) => entry.kind === 'skill') ?? [];
-  const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0];
+  const selected = entries.find((entry) => entry.id === selectedId) ?? (initialSelection ? undefined : entries[0]);
   const eligible = partners.filter((partner) => partner.sourceMode === 'api_partner' && partner.configured && !partner.isRemoved && !partner.isPrototype);
   const edit = (entry?: ApiExtensionSummary) => guard(() => { setDraft({ expectedVersion: snapshot!.version, id: entry?.id, name: entry?.name ?? '', directory: entry?.configuration.type === 'skill' ? entry.configuration.directory : '', enabled: entry?.enabled ?? true }); setDirty(false); });
   const save = (event: FormEvent) => {
@@ -58,15 +63,15 @@ export function SkillSettingsView({ partners, onDirtyChange }: { partners: Partn
     });
   };
   return <>
-    <header className="settings-heading"><div><span><BookOpen size={24} /></span><div><h1>Skills 管理</h1><p>为 API 伙伴绑定本地技能包，按需读取说明和参考文件。</p></div></div><button className="secondary-button" disabled={busy || !api} onClick={() => void refresh()}><RefreshCw size={14} />刷新</button></header>
+    <header className="settings-heading"><div><span><BookOpen size={24} /></span><div><h3>Skills 管理</h3><p>为 API 伙伴绑定本地技能包，按需读取说明和参考文件。</p></div></div><button className="secondary-button" disabled={busy || !api} onClick={() => void refresh()}><RefreshCw size={14} />刷新</button></header>
     <section className="mcp-settings-view">
       <p className="mcp-intro">选择含 SKILL.md 的文件夹。文件需有 name、description 的 YAML 头部；本地和接回伙伴继续使用原有 Skills。</p>
       {error && <p className="form-error" role="alert">{error}</p>}{readFailed && <p className="form-error" role="alert">配置暂时无法读取；已有显示可能过期，请刷新后核对。</p>}{notice && <p className="form-success" role="status">{notice}</p>}
-      {!api ? <p>请在桌面应用中管理 Skills。</p> : !snapshot ? <p>正在读取 Skills…</p> : <div className="mcp-columns"><aside className="mcp-service-list" aria-label="Skills 列表">
+      {!api ? <p>请在桌面应用中管理 Skills。</p> : !snapshot ? <p>正在读取 Skills…</p> : <div className={initialSelection ? undefined : 'mcp-columns'}>{!initialSelection && <aside className="mcp-service-list" aria-label="Skills 列表">
         <button className="primary-button" disabled={busy} onClick={() => edit()}>添加 Skill</button>
         {!entries.length && <p className="mcp-empty">暂无 Skill。添加后为 API 伙伴开启绑定。</p>}
         {entries.map((entry) => <button className={`mcp-service${selected?.id === entry.id ? ' active' : ''}`} key={entry.id} disabled={busy} onClick={() => guard(() => { setSelectedId(entry.id); setDraft(undefined); setDirty(false); })}><BookOpen size={17} /><span><strong>{entry.name}</strong><small>{entry.enabled ? '已启用' : '已停用'} · {labels[entry.trust]}</small></span></button>)}
-      </aside><div className="mcp-detail">{draft ? <form className="mcp-editor" onSubmit={save}>
+      </aside>}<div className="mcp-detail">{draft ? <form className="mcp-editor" onSubmit={save}>
         <h2>{draft.id ? '编辑 Skill' : '添加 Skill'}</h2>
         <label>显示名称<input aria-label="Skill 名称" disabled={busy} value={draft.name} maxLength={120} onChange={(event) => { setDraft({ ...draft, name: event.target.value }); setDirty(true); }} /></label>
         <label>文件夹绝对路径<input aria-label="Skill 文件夹" disabled={busy} value={draft.directory} onChange={(event) => { setDraft({ ...draft, directory: event.target.value }); setDirty(true); }} /></label>
@@ -83,7 +88,9 @@ export function SkillSettingsView({ partners, onDirtyChange }: { partners: Partn
           void run(async () => { const ids = snapshot.bindings.find((binding) => binding.partnerId === partner.id)?.extensionIds ?? []; accept(await api.setBinding({ expectedVersion: snapshot.version, partnerId: partner.id, extensionIds: enabled ? [...new Set([...ids, selected.id])] : ids.filter((id) => id !== selected.id) })); });
         }} /><span>{partner.publicIdentity.displayName}</span></label>)}</section>
         <div className="mcp-delete"><button className="secondary-button secondary-button--danger" disabled={busy} onClick={() => setDeleting({ entry: selected, version: snapshot.version })}>删除 Skill</button></div>
-      </> : <p className="mcp-empty">添加技能包，供 API 伙伴按需使用。</p>}</div></div>}
+      </> : initialSelection ? <div className="mcp-card">
+        {initialSelection === 'new' ? <button type="button" className="secondary-button" onClick={() => edit()}>添加 Skill</button> : <p>此 Skill 配置已移除或暂时无法读取。</p>}
+      </div> : <p className="mcp-empty">添加技能包，供 API 伙伴按需使用。</p>}</div></div>}
     </section>
     {discard && <Modal title="放弃未保存的 Skill？" onClose={() => setDiscard(undefined)}><footer className="modal-footer"><button className="secondary-button" type="button" onClick={() => setDiscard(undefined)}>继续编辑</button><button className="primary-button" type="button" onClick={() => { const action = discard; setDiscard(undefined); setDirty(false); action(); }}>放弃修改</button></footer></Modal>}
     {deleting && <Modal title="删除 Skill？" description="移除配置、绑定与信任；保留原技能文件夹。" onClose={() => { if (!busy) setDeleting(undefined); }}><footer className="modal-footer"><button className="secondary-button" type="button" disabled={busy} onClick={() => setDeleting(undefined)}>取消</button><button className="danger-button" type="button" disabled={busy} onClick={() => void run(async () => { try { accept(await api!.remove({ expectedVersion: deleting.version, id: deleting.entry.id })); } finally { setDeleting(undefined); } })}>确认删除</button></footer></Modal>}

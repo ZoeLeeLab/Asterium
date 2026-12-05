@@ -8,6 +8,54 @@ import { AGENT_PROTOCOL_VERSION, COMMON_IMAGE_MIME_TYPES, MAX_MESSAGE_ATTACHMENT
 describe('local Codex renderer flow', () => {
   afterEach(() => { window.asteriumAgents = undefined; window.asteriumAttachments = undefined; });
 
+  it('invites Antigravity as a local text partner and displays ACP reply events', async () => {
+    let listener: ((event: RendererAgentEvent) => void) | undefined;
+    const send = vi.fn(async (...args: Parameters<NonNullable<NonNullable<typeof window.asteriumAgents>['sendLocalCliMessage']>>) => {
+      const command = args[4];
+      const base = {
+        protocolVersion: AGENT_PROTOCOL_VERSION, partnerId: command.partnerId, conversationId: command.conversationId,
+        connectionSource: 'local_cli' as const, clientMessageId: command.clientMessageId,
+        sessionId: 'fixture-acp-session', runId: 'fixture-acp-run', occurredAt: new Date(0).toISOString(),
+      };
+      setTimeout(() => {
+        listener?.({ ...base, eventId: 'fixture-acp-bound', sequence: 1, type: 'session.bound', isNew: true });
+        listener?.({ ...base, eventId: 'fixture-acp-accepted', sequence: 2, type: 'message.accepted' });
+        listener?.({ ...base, eventId: 'fixture-acp-text', sequence: 3, type: 'text.delta', text: 'ACP 测试回复' });
+        listener?.({ ...base, eventId: 'fixture-acp-complete', sequence: 4, type: 'run.completed', finishReason: 'end_turn' });
+      }, 0);
+      return { runId: base.runId, sessionId: base.sessionId };
+    });
+    const sendClaudeMessage = vi.fn();
+    window.asteriumAgents = {
+      detectClaude: vi.fn(),
+      detectAntigravity: vi.fn(async () => ({ installed: true, version: '1.5.24' })),
+      selectWorkspace: vi.fn(async () => ({ grantId: 'fixture-acp-dir', displayPath: 'K:\\qa\\acp-text' })),
+      sendLocalCliMessage: send,
+      sendClaudeMessage,
+      cancelRun: vi.fn(),
+      resumeSession: vi.fn(),
+      resolveAuthorization: vi.fn(),
+      onEvent: next => { listener = next; return () => { listener = undefined; }; },
+    };
+    render(<MemoryRouter initialEntries={['/settings/partners']}><PrototypeProvider><App /></PrototypeProvider></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: '新增伙伴' }));
+    fireEvent.click(screen.getByRole('button', { name: '邀请本地伙伴' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Google Antigravity（ACP）' }));
+    fireEvent.click(screen.getByRole('button', { name: '检测 Antigravity' }));
+    expect(await screen.findByText('Antigravity 1.5.24')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '导入配置来源' }));
+    expect(await screen.findByText('K:\\qa\\acp-text')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/显示名称/), { target: { value: '测试伙伴' } });
+    fireEvent.change(screen.getByLabelText('称呼或 @ 名称'), { target: { value: '测试伙伴' } });
+    fireEvent.click(screen.getByRole('button', { name: '确认邀请本地伙伴' }));
+    fireEvent.click(await screen.findByRole('button', { name: '去和 TA 聊聊' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: /给 测试伙伴 发送消息/ }), { target: { value: 'ACP 测试消息' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    expect(await screen.findByText('ACP 测试回复')).toBeInTheDocument();
+    expect(send.mock.calls[0].slice(0, 4)).toEqual(['antigravity_acp', expect.any(String), 'fixture-acp-dir', []]);
+    expect(sendClaudeMessage).not.toHaveBeenCalled();
+  });
+
   it('detects Codex, grants one directory, streams events, and resolves allow-once approval', async () => {
     let attachmentSent = false;
     const attachment = { id: 'attachment-image', name: '参考图.png', mediaType: 'image/png', sizeBytes: 128, createdAt: '2026-09-24T00:00:00.000Z', sentAt: '2026-09-24T00:00:00.000Z', sourceId: 'source-image', sourceAvailability: 'available' as const, sends: [], availability: 'available' as const };
@@ -32,7 +80,7 @@ describe('local Codex renderer flow', () => {
     };
     let listener: ((event: RendererAgentEvent) => void) | undefined;
     const sendLocalCliMessage = vi.fn(async (
-      adapterType: 'claude_code' | 'codex_cli',
+      adapterType: import('../../src/shared/agentProtocol').LocalCliAdapterType,
       partnerId: string,
       partnerRootGrantId: string | undefined,
       grantIds: string[],
@@ -336,7 +384,12 @@ describe('local Codex renderer flow', () => {
     const fileData = { name: '方案.md', mediaType: 'text/markdown', sizeBytes: 40 };
     const file = { id: 'attachment-cyberboss-file', ...fileData };
     const choose = vi.fn(async () => [{ selectionId: 'pending-image', ...imageData }, { selectionId: 'pending-file', ...fileData }]);
-    const commit = vi.fn(async () => [image, file]);
+    let finishCommit!: () => void;
+    const waitForCommit = new Promise<void>(resolve => { finishCommit = resolve; });
+    const commit = vi.fn(async () => {
+      await waitForCommit;
+      return [image, file];
+    });
     window.asteriumAttachments = {
       choose, commit, discard: vi.fn(), list: vi.fn(async () => []),
       thumbnail: vi.fn(async () => 'data:image/png;base64,aW1hZ2U='),
@@ -402,7 +455,18 @@ describe('local Codex renderer flow', () => {
     expect(screen.queryByText(/伙伴无法查看其中的图片/)).not.toBeInTheDocument();
     fireEvent.change(input, { target: { value: '星丛桥接测试' } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    try {
+      expect(input).toHaveValue('');
+      const pending = within(screen.getByText('星丛桥接测试').closest('article')!);
+      expect(pending.getByText('发送中')).toBeVisible();
+      expect(pending.getByText(image.name)).toBeVisible();
+      expect(pending.getByText(file.name)).toBeVisible();
+      expect(sendExistingThreadMessage).not.toHaveBeenCalled();
+    } finally {
+      finishCommit();
+    }
     await waitFor(() => expect(sendExistingThreadMessage).toHaveBeenCalledTimes(1));
+    expect(screen.getAllByText('星丛桥接测试').filter(node => node.closest('.message-list'))).toHaveLength(1);
     expect(screen.getByText('示例伙伴甲 正在整理思路')).toBeInTheDocument();
     expect(sendExistingThreadMessage.mock.calls[0][0]).toEqual({
       serviceUrl: 'https://cyberboss.example.invalid',
@@ -462,6 +526,31 @@ describe('local Codex renderer flow', () => {
     act(() => listener?.({ ...nextRun, eventId: 'bridge-next-done', type: 'run.completed', finishReason: 'end_turn', sequence: 3 }));
     expect(screen.queryByRole('status', streamStatus)).not.toBeInTheDocument();
     expect(screen.getByText('这是查到的结论。')).toBeInTheDocument();
+
+    const delivered = { id: 'partner-file-fixture', name: '合成交付.png', mediaType: 'image/png', sizeBytes: 68 };
+    const dataUrl = 'data:image/png;base64,iVBORw0KGgo=';
+    const info = {
+      ...delivered, extension: '.png', previewKind: 'image' as const, sourceKind: 'content' as const,
+      availability: 'available' as const, registrationMethod: 'deliver_tool' as const,
+      cached: true, createdAt: base.occurredAt, conversationId: base.conversationId,
+    };
+    const read = vi.fn(async () => ({ info, dataUrl }));
+    const previousArtifacts = window.asteriumArtifacts;
+    window.asteriumArtifacts = { ...previousArtifacts, read, inspect: vi.fn(async () => info) } as NonNullable<typeof previousArtifacts>;
+    try {
+      const delivery = { ...lateReply, eventId: delivered.id, text: '', file: delivered };
+      act(() => {
+        listener?.(delivery);
+        listener?.(delivery);
+      });
+      const card = await screen.findByText(delivered.name, { selector: '.timeline-file strong' });
+      expect(screen.getAllByText(delivered.name, { selector: '.timeline-file strong' })).toHaveLength(1);
+      fireEvent.click(card);
+      expect(await screen.findByRole('img', { name: delivered.name })).toHaveAttribute('src', dataUrl);
+      expect(read).toHaveBeenCalledWith(delivered.id);
+    } finally {
+      window.asteriumArtifacts = previousArtifacts;
+    }
   });
 
   it('stores a DeepSeek credential by reference and renders a real streamed reply', async () => {
@@ -491,11 +580,11 @@ describe('local Codex renderer flow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '新增伙伴' }));
     fireEvent.click(screen.getByRole('button', { name: '添加新伙伴' }));
-    fireEvent.change(screen.getByLabelText('API 站点'), { target: { value: 'preset-deepseek' } });
+    fireEvent.click(screen.getByRole('button', { name: /^DeepSeek/ }));
     fireEvent.change(screen.getByRole('combobox', { name: '模型' }), { target: { value: 'deepseek-v4-flash' } });
     expect(screen.queryByLabelText('完整 API 端点')).not.toBeInTheDocument();
     expect(screen.getByDisplayValue('deepseek-v4-flash')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/API Key/), { target: { value: 'renderer-only-secret' } });
+    fireEvent.change(screen.getByLabelText('API Key'), { target: { value: 'renderer-only-secret' } });
     fireEvent.change(screen.getByLabelText(/显示名称/), { target: { value: 'DeepSeek 伙伴' } });
     fireEvent.change(screen.getByLabelText('称呼或 @ 名称'), { target: { value: 'DeepSeek伙伴' } });
     fireEvent.change(screen.getByLabelText('性格与相处方式'), { target: { value: '温柔、简洁' } });

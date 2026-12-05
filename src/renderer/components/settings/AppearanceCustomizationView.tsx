@@ -1,3 +1,4 @@
+import { SwitchInput } from '../ui/SwitchInput';
 import { useRef, useState } from 'react';
 import { Code, Download, ImagePlus, MessageSquare, PanelsTopLeft, Upload } from 'lucide-react';
 import { usePrototype } from '../../app/PrototypeProvider';
@@ -12,12 +13,12 @@ function Slider({ label, value, min = 0, max = 100, unit = '%', onChange }: { la
 }
 function Surface({ name, value, defaultColor, change, blur = true }: { name: string; value: SurfaceOverride; defaultColor: string; change: (value: SurfaceOverride) => void; blur?: boolean }) {
   return <fieldset className="appearance-surface"><legend>{name}</legend>
-    <label className="appearance-control"><span>自定义底色</span><input type="checkbox" aria-label={`${name}自定义底色`} checked={value.color !== null || value.opacity !== null} onChange={event => change({ ...value, color: event.target.checked ? defaultColor : null, opacity: event.target.checked ? 90 : null })} /></label>
+    <label className="appearance-control"><span>自定义底色</span><SwitchInput aria-label={`${name}自定义底色`} checked={value.color !== null || value.opacity !== null} onChange={event => change({ ...value, color: event.target.checked ? defaultColor : null, opacity: event.target.checked ? 90 : null })} /></label>
     {(value.color !== null || value.opacity !== null) && <>
       <label className="appearance-control"><span>颜色</span><input type="color" aria-label={`${name}颜色`} value={value.color ?? defaultColor} onChange={event => change({ ...value, color: event.target.value })} /></label>
       <Slider label={`${name}背景不透明度`} value={value.opacity ?? 100} onChange={opacity => change({ ...value, color: value.color ?? defaultColor, opacity })} />
     </>}
-    {blur && <><label className="appearance-control"><span>自定义磨砂</span><input type="checkbox" aria-label={`${name}自定义磨砂`} checked={value.blur !== null} onChange={event => change({ ...value, blur: event.target.checked ? 12 : null })} /></label>
+    {blur && <><label className="appearance-control"><span>自定义磨砂</span><SwitchInput aria-label={`${name}自定义磨砂`} checked={value.blur !== null} onChange={event => change({ ...value, blur: event.target.checked ? 12 : null })} /></label>
       {value.blur !== null && <Slider label={`${name}磨砂强度`} max={30} unit="px" value={value.blur} onChange={next => change({ ...value, blur: next })} />}</>}
   </fieldset>;
 }
@@ -53,7 +54,7 @@ export function AppearanceCustomizationView() {
     <section className="appearance-card"><h2><MessageSquare size={18} />消息样式</h2><div className="appearance-message-style">{([{ id: 'bubble', name: '气泡', hint: '保留独立气泡与左右对话' }, { id: 'plain', name: '简洁', hint: '去掉气泡，自己在右、伙伴在左' }] as const).map(item => <button type="button" key={item.id} aria-pressed={custom.messageStyle === item.id} onClick={() => patch({ messageStyle: item.id })}><strong>{item.name}</strong><small>{item.hint}</small></button>)}</div><p className="appearance-hint">适用于单聊和群聊，所有主题均可使用。简洁模式默认加上阅读底色，可在聊天画布设置中覆盖。</p></section>
     <details className="appearance-card"><summary><ImagePlus size={18} />自定义背景 · {theme === 'dark' ? '深色' : '浅色'}</summary>
       <p className="appearance-hint">这里修改当前显示模式，浅色和深色分别保存。切换上方显示模式可编辑另一套。PNG、JPEG、WebP，单张不超过 10 MB；导入后移动原文件不影响背景。</p>
-      <label className="appearance-control"><span>显示背景图</span><input type="checkbox" aria-label="显示背景图" checked={mode.background.visible} onChange={event => patchMode({ background: { ...mode.background, visible: event.target.checked } })} /></label>
+      <label className="appearance-control"><span>显示背景图</span><SwitchInput aria-label="显示背景图" checked={mode.background.visible} onChange={event => patchMode({ background: { ...mode.background, visible: event.target.checked } })} /></label>
       <input ref={imageInput} hidden type="file" accept="image/png,image/jpeg,image/webp" aria-label="背景图片文件" onChange={event => {
         const file = event.target.files?.[0]; event.target.value = ''; if (!file) return;
         const target = theme;
@@ -70,7 +71,7 @@ export function AppearanceCustomizationView() {
     <details className="appearance-card"><summary><PanelsTopLeft size={18} />三栏与消息外观 · {theme === 'dark' ? '深色' : '浅色'}</summary>
       <p className="appearance-hint">只调整底色，文字与按钮不会一起变淡。0% 完全透明，100% 不透明；磨砂独立控制。未开启的项目继续使用主题默认。</p>
       {PANEL_ZONES.map(zone => <Surface key={zone} name={panelNames[zone]} value={mode.panels[zone]} defaultColor={theme === 'dark' ? '#202c40' : '#f8faf7'} change={value => patchMode({ panels: { ...mode.panels, [zone]: value } })} />)}
-      {custom.messageStyle === 'bubble' && <><Surface name="自己的气泡" value={mode.bubbles.mine} defaultColor={theme === 'dark' ? '#354655' : '#e8eff0'} blur={false} change={mine => patchMode({ bubbles: { ...mode.bubbles, mine } })} /><Surface name="伙伴的气泡" value={mode.bubbles.partner} defaultColor={theme === 'dark' ? '#202c40' : '#f8faf7'} blur={false} change={partner => patchMode({ bubbles: { ...mode.bubbles, partner } })} /><label className="appearance-control"><span>自定义气泡圆角</span><input type="checkbox" aria-label="自定义气泡圆角" checked={mode.bubbles.radius !== null} onChange={event => patchMode({ bubbles: { ...mode.bubbles, radius: event.target.checked ? 12 : null } })} /></label>{mode.bubbles.radius !== null && <Slider label="气泡圆角" max={32} unit="px" value={mode.bubbles.radius} onChange={radius => patchMode({ bubbles: { ...mode.bubbles, radius } })} />}</>}
+      {custom.messageStyle === 'bubble' && <><Surface name="自己的气泡" value={mode.bubbles.mine} defaultColor={theme === 'dark' ? '#354655' : '#e8eff0'} blur={false} change={mine => patchMode({ bubbles: { ...mode.bubbles, mine } })} /><Surface name="伙伴的气泡" value={mode.bubbles.partner} defaultColor={theme === 'dark' ? '#202c40' : '#f8faf7'} blur={false} change={partner => patchMode({ bubbles: { ...mode.bubbles, partner } })} /><label className="appearance-control"><span>自定义气泡圆角</span><SwitchInput aria-label="自定义气泡圆角" checked={mode.bubbles.radius !== null} onChange={event => patchMode({ bubbles: { ...mode.bubbles, radius: event.target.checked ? 12 : null } })} /></label>{mode.bubbles.radius !== null && <Slider label="气泡圆角" max={32} unit="px" value={mode.bubbles.radius} onChange={radius => patchMode({ bubbles: { ...mode.bubbles, radius } })} />}</>}
       <div className="appearance-actions"><button className="secondary-button" type="button" onClick={() => { const defaults = normalizeMode(null, theme); patchMode({ panels: defaults.panels, bubbles: defaults.bubbles }); }}>恢复此模式的面板与气泡</button></div>
     </details>
     <details className="appearance-card"><summary><Code size={18} />自定义 CSS · 高级</summary><CssEditor key={custom.css} css={custom.css} enabled={custom.cssEnabled} save={(css, cssEnabled) => patch({ css, cssEnabled })} /></details>

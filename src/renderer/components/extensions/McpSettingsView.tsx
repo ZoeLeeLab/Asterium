@@ -1,3 +1,4 @@
+import { SwitchInput } from '../ui/SwitchInput';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Check, Pencil, PlugZap, Plus, Power, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import type { ApiExtensionSummary, ApiExtensionsSnapshot, McpConnectionStatus } from '../../../shared/apiExtensions';
@@ -10,13 +11,19 @@ import { StudioWakeSettings } from '../settings/StudioWakeSettings';
 const trustLabels = { untrusted: '未信任', pending: '待首次确认', trusted: '已信任' };
 const connectionLabels = { connecting: '正在连接', ready: '测试连接已就绪', refreshing: '正在刷新目录', closed: '测试连接已关闭', failed: '测试连接失败' };
 
-export function McpSettingsView({ partners, onDirtyChange }: { partners: Partner[]; onDirtyChange: (dirty: boolean) => void }) {
+type McpSelection = { id: string } | 'new' | 'baidu';
+
+export function McpSettingsView({ partners, onDirtyChange, initialSelection }: {
+  partners: Partner[];
+  onDirtyChange: (dirty: boolean) => void;
+  initialSelection?: McpSelection;
+}) {
   const api = window.asteriumExtensions;
   const [snapshot, setSnapshot] = useState<ApiExtensionsSnapshot>();
   const [statuses, setStatuses] = useState<McpConnectionStatus[]>([]);
   const [readFailed, setReadFailed] = useState(false);
   const [statusUnavailable, setStatusUnavailable] = useState(false);
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(typeof initialSelection === 'object' ? initialSelection.id : '');
   const [draft, setDraft] = useState<McpDraft>();
   const [dirty, setDirty] = useState(false);
   const [discardAction, setDiscardAction] = useState<(() => void)>();
@@ -28,8 +35,9 @@ export function McpSettingsView({ partners, onDirtyChange }: { partners: Partner
   const latest = useRef<ApiExtensionsSnapshot | undefined>(undefined);
   const accept = useCallback((value: ApiExtensionsSnapshot) => {
     if (!mounted.current || (latest.current && value.version < latest.current.version)) return;
+    if (!latest.current && typeof initialSelection === 'string') setDraft(newMcpDraft(value.version, initialSelection));
     latest.current = value; setSnapshot(value);
-  }, []);
+  }, [initialSelection]);
   const refresh = useCallback(async (report = false) => {
     if (!api || reading.current) return;
     reading.current = true;
@@ -56,7 +64,7 @@ export function McpSettingsView({ partners, onDirtyChange }: { partners: Partner
   useEffect(() => { onDirtyChange(dirty); return () => onDirtyChange(false); }, [dirty, onDirtyChange]);
 
   const entries = snapshot?.extensions.filter((entry) => entry.kind === 'mcp') ?? [];
-  const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0];
+  const selected = entries.find((entry) => entry.id === selectedId) ?? (initialSelection ? undefined : entries[0]);
   const connection = statuses.find((status) => status.extensionId === selected?.id && status.generation === selected.generation);
   const eligible = partners.filter((partner) => partner.sourceMode === 'api_partner' && !partner.isRemoved && !partner.isPrototype && partner.configured);
   const bound = snapshot?.bindings.filter((binding) => selected && binding.extensionIds.includes(selected.id)) ?? [];
@@ -101,24 +109,26 @@ export function McpSettingsView({ partners, onDirtyChange }: { partners: Partner
   };
 
   return <>
-    <header className="settings-heading"><div><span><PlugZap size={24} /></span><div><h1>MCP 管理</h1><p>为 API 伙伴配置扩展服务，并管理共享信任。</p></div></div><button className="secondary-button" type="button" disabled={busy || !api} onClick={() => { setError(''); void refresh(true); }}><RefreshCw size={14} />刷新</button></header>
+    {(initialSelection !== 'baidu' || !draft) && <header className="settings-heading"><div><span><PlugZap size={24} /></span><div><h3>MCP 管理</h3><p>为 API 伙伴配置扩展服务，并管理共享信任。</p></div></div><button className="secondary-button" type="button" disabled={busy || !api} onClick={() => { setError(''); void refresh(true); }}><RefreshCw size={14} />刷新</button></header>}
     <section className="mcp-settings-view">
-      <StudioMcpSettings partners={partners} />
-      <StudioWakeSettings partners={partners} />
-      <p className="mcp-intro">本地和接回伙伴继续使用原有 MCP 配置。这里只管理 API 伙伴；管理测试连接与伙伴会话分别建立。本地测试跟随全局沙箱设置，并使用此配置单独授权的工作区。</p>
+      {!initialSelection && <>
+        <StudioMcpSettings partners={partners} />
+        <StudioWakeSettings partners={partners} />
+        <p className="mcp-intro">下方 MCP 服务供 API 伙伴绑定。管理测试与伙伴会话分别建立连接，本地测试使用全局沙箱设置和单独授权的工作区。</p>
+      </>}
       {error && <p className="form-error" role="alert">{error}</p>}
       {readFailed && snapshot && <p className="form-error" role="alert">配置暂时无法刷新，当前显示上次读取结果。请刷新后重新核对信任状态。</p>}
       {notice && <p className="form-success" role="status"><Check size={15} />{notice}</p>}
-      {!api ? <p className="mcp-empty">请在桌面应用中管理 MCP。</p> : !snapshot ? <p className="mcp-empty">正在读取 MCP 配置…</p> : <div className="mcp-columns">
-        <aside className="mcp-service-list" aria-label="MCP 服务列表">
+      {!api ? <p className="mcp-empty">请在桌面应用中管理 MCP。</p> : !snapshot ? <p className="mcp-empty">正在读取 MCP 配置…</p> : <div className={initialSelection ? undefined : 'mcp-columns'}>
+        {!initialSelection && <aside className="mcp-service-list" aria-label="MCP 服务列表">
           <button className="primary-button" type="button" disabled={busy} onClick={() => edit()}><Plus size={15} />添加 MCP</button>
           {!entries.length && <p className="mcp-empty">还没有配置 MCP。添加后，为需要使用它的 API 伙伴开启绑定。</p>}
           {entries.map((entry) => <button className={`mcp-service${selected?.id === entry.id ? ' active' : ''}`} type="button" key={entry.id} disabled={busy} aria-pressed={selected?.id === entry.id} onClick={() => guard(() => { setSelectedId(entry.id); setDraft(undefined); setDirty(false); setError(''); setNotice(''); })}>
             <PlugZap size={17} /><span><strong>{entry.name}</strong><small>{entry.configuration.type === 'mcp_stdio' ? '本地进程 · stdio' : 'HTTP 服务'} · {entry.enabled ? '已启用' : '已停用'}</small><em className={`mcp-trust mcp-trust--${entry.trust}`}>{trustLabels[entry.trust]}</em></span>
           </button>)}
-        </aside>
+        </aside>}
         <div className="mcp-detail">
-          {draft ? <McpEditor key={draft.id ?? 'new'} draft={draft} busy={busy} stale={Boolean(staleDraft)} existing={entries.find((entry) => entry.id === draft.id)} onChange={updateDraft} onSubmit={save} onError={failure => setError(mcpSettingsError(failure))}
+          {draft ? <McpEditor key={draft.id ?? draft.template ?? 'new'} draft={draft} busy={busy} stale={Boolean(staleDraft)} existing={entries.find((entry) => entry.id === draft.id)} onChange={updateDraft} onSubmit={save} onError={failure => setError(mcpSettingsError(failure))}
             onRebase={() => { if (snapshot) { setDraft({ ...draft, expectedVersion: snapshot.version }); setError(''); } }}
             onCancel={() => guard(() => { setDraft(undefined); setDirty(false); setError(''); })} />
             : selected ? <>
@@ -151,7 +161,10 @@ export function McpSettingsView({ partners, onDirtyChange }: { partners: Partner
                 {!!unavailableBindings.length && <small>另有 {unavailableBindings.length} 个不可用或已移除伙伴的绑定，当前不生效。</small>}
               </section>
               <div className="mcp-delete"><button className="secondary-button secondary-button--danger" type="button" disabled={busy} onClick={() => { setError(''); setDeleting({ entry: selected, version: snapshot.version }); }}><Trash2 size={14} />删除 MCP</button><small>删除会移除配置、凭据、信任与所有伙伴绑定。</small></div>
-            </> : <div className="mcp-empty mcp-card"><PlugZap size={28} /><h2>让 API 伙伴使用 MCP</h2><p>添加本地 stdio 或 HTTP 服务，然后选择可用伙伴。</p></div>}
+            </> : initialSelection ? <div className="mcp-card">
+              {typeof initialSelection === 'object' ? <p>此 MCP 配置已移除或暂时无法读取。</p>
+                : <button type="button" className="secondary-button" onClick={() => setDraft(newMcpDraft(snapshot.version, initialSelection))}>{initialSelection === 'baidu' ? '配置百度搜索' : '添加 MCP'}</button>}
+            </div> : <div className="mcp-empty mcp-card"><PlugZap size={28} /><h2>让 API 伙伴使用 MCP</h2><p>添加本地 stdio 或 HTTP 服务，然后选择可用伙伴。</p></div>}
         </div>
       </div>}
     </section>
@@ -160,12 +173,29 @@ export function McpSettingsView({ partners, onDirtyChange }: { partners: Partner
   </>;
 }
 
+function newMcpDraft(version: number, source: 'new' | 'baidu'): McpDraft {
+  const draft = mcpDraft(version);
+  if (source === 'new') return draft;
+  return {
+    ...draft,
+    name: '百度搜索',
+    transport: 'mcp_http',
+    secretMode: 'replace',
+    secrets: [{ name: 'Authorization', value: '' }],
+    template: 'baidu-search',
+  };
+}
+
 function McpEditor({ draft, existing, busy, stale, onChange, onSubmit, onCancel, onRebase, onError }: {
   draft: McpDraft; existing?: ApiExtensionSummary; busy: boolean; stale: boolean;
   onChange: (draft: McpDraft) => void; onSubmit: (event: FormEvent) => void; onCancel: () => void; onRebase: () => void;
   onError: (error: unknown) => void;
 }) {
   const [selecting, setSelecting] = useState(false);
+  const urlInput = useRef<HTMLInputElement>(null);
+  const usingBaiduTemplate = draft.template === 'baidu-search' && draft.transport === 'mcp_http';
+  const baiduKey = usingBaiduTemplate ? (draft.secrets[0]?.value ?? '').replace(/^Bearer /, '') : '';
+  useEffect(() => { if (usingBaiduTemplate) urlInput.current?.focus(); }, [usingBaiduTemplate]);
   const selectWorkspace = async () => {
     if (selecting || busy) return;
     setSelecting(true);
@@ -176,23 +206,30 @@ function McpEditor({ draft, existing, busy, stale, onChange, onSubmit, onCancel,
     } catch (error) { onError(error); } finally { setSelecting(false); }
   };
   return <form className="mcp-editor" onSubmit={onSubmit} autoComplete="off">
-    <h2>{draft.id ? '编辑 MCP 配置' : '添加 MCP'}</h2>
+    {!usingBaiduTemplate && <h2>{draft.id ? '编辑 MCP 配置' : '添加 MCP'}</h2>}
     {stale && <div className="mcp-conflict" role="alert"><p>{draft.id && !existing ? '此服务已被删除，请取消编辑后重新添加。' : '服务列表已更新。请核对已保存配置，再选择是否基于当前版本保留你的编辑。'}</p>
       {existing && <details><summary>查看当前已保存配置</summary><strong>{existing.name} · {existing.enabled ? '已启用' : '已停用'} · {trustLabels[existing.trust]}</strong><p>{existing.configuration.type === 'mcp_stdio' ? `${existing.configuration.command}\n${JSON.stringify(existing.configuration.args)}\n工作目录：${existing.configuration.cwd || '用户主目录'}` : existing.configuration.type === 'mcp_http' ? existing.configuration.url : ''}</p><small>凭据：{existing.secretNames.join('、') || '未配置'}</small></details>}
       <button className="secondary-button" type="button" disabled={busy || (Boolean(draft.id) && !existing)} onClick={onRebase}>已核对，使用当前版本</button></div>}
     <fieldset className="form-section" disabled={busy}><legend>连接配置</legend>
       <label>服务名称<input aria-label="服务名称" required maxLength={120} value={draft.name} onChange={(event) => onChange({ ...draft, name: event.target.value })} /></label>
-      <label>连接方式<select aria-label="连接方式" value={draft.transport} onChange={(event) => onChange({ ...draft, transport: event.target.value as McpDraft['transport'], secrets: [] })}><option value="mcp_stdio">本地进程（stdio）</option><option value="mcp_http">HTTP 服务</option></select></label>
+      {!usingBaiduTemplate && <label>连接方式<select aria-label="连接方式" value={draft.transport} onChange={(event) => onChange({ ...draft, transport: event.target.value as McpDraft['transport'], secrets: [] })}><option value="mcp_stdio">本地进程（stdio）</option><option value="mcp_http">HTTP 服务</option></select></label>}
       {draft.transport === 'mcp_stdio' ? <>
         <label>启动程序<input aria-label="启动程序" required placeholder="例如 node 或程序的完整路径" value={draft.command} onChange={(event) => onChange({ ...draft, command: event.target.value })} /></label>
         <label>启动参数（JSON 数组）<textarea aria-label="启动参数（JSON 数组）" rows={4} spellCheck={false} value={draft.args} onChange={(event) => onChange({ ...draft, args: event.target.value })} /></label>
         <small>每个参数单独放在数组中，例如 ["C:\\tools\\server.mjs", "--flag"]；不作为 shell 命令执行。</small>
         <label>工作目录（可选）<input aria-label="工作目录（可选）" placeholder="授权工作区内的绝对路径；留空使用授权目录" value={draft.cwd} onChange={(event) => onChange({ ...draft, cwd: event.target.value })} /></label>
         <div><button className="secondary-button" type="button" disabled={busy || selecting} onClick={() => void selectWorkspace()}>{selecting ? '正在选择…' : '选择并授权测试工作区'}</button><small>{draft.workspaceGrantId ? '已关联目录授权，保存后用于此 MCP 的管理测试。' : '本地测试连接需要单独的目录授权，仅填写路径不会授权。'}</small></div>
-      </> : <label>服务地址<input aria-label="服务地址" type="url" required placeholder="http://127.0.0.1:3000/mcp" value={draft.url} onChange={(event) => onChange({ ...draft, url: event.target.value })} /></label>}
-      <label className="mcp-inline-check"><input type="checkbox" checked={draft.enabled} onChange={(event) => onChange({ ...draft, enabled: event.target.checked })} />启用此服务</label>
+      </> : <label>服务地址<input ref={urlInput} aria-label="服务地址" type="url" required placeholder={usingBaiduTemplate ? "粘贴千帆控制台提供的地址" : "http://127.0.0.1:3000/mcp"} value={draft.url} onChange={(event) => onChange({ ...draft, url: event.target.value })} /></label>}
+      {usingBaiduTemplate && <>
+        <label>千帆 API Key<input type="password" autoComplete="new-password" required value={baiduKey} onChange={event => {
+          const value = event.target.value.replace(/^Bearer\s+/i, '').trim();
+          onChange({ ...draft, secrets: [{ name: 'Authorization', value: value ? `Bearer ${value}` : '' }] });
+        }} /></label>
+        <small>Key 保存在系统安全凭据库，连接时由星丛加入 Authorization 请求头。</small>
+      </>}
+      <label className="mcp-inline-check"><SwitchInput checked={draft.enabled} onChange={(event) => onChange({ ...draft, enabled: event.target.checked })} />启用此服务</label>
     </fieldset>
-    <fieldset className="form-section" disabled={busy}><legend>{draft.transport === 'mcp_stdio' ? '环境变量凭据' : '认证请求头'}</legend>
+    {!usingBaiduTemplate && <fieldset className="form-section" disabled={busy}><legend>{draft.transport === 'mcp_stdio' ? '环境变量凭据' : '认证请求头'}</legend>
       <p>{existing?.hasSecrets ? `已保存的名称：${existing.secretNames.join('、')}。` : '尚未保存凭据。'}值保存在系统安全凭据库，不会回显。请把认证值放在这里，避免写入启动参数或 URL。</p>
       <label>凭据处理<select aria-label="凭据处理" value={draft.secretMode} onChange={(event) => onChange({ ...draft, secretMode: event.target.value as McpDraft['secretMode'], secrets: event.target.value === 'replace' ? [{ name: '', value: '' }] : [] })}><option value="keep">保留现有凭据</option><option value="replace">替换全部凭据</option><option value="clear">清除全部凭据</option></select></label>
       {existing && existing.configuration.type !== draft.transport && <p>更换连接方式会清除原凭据，请按需重新填写。</p>}
@@ -200,7 +237,7 @@ function McpEditor({ draft, existing, busy, stale, onChange, onSubmit, onCancel,
         {draft.secrets.map((secret, index) => <div className="mcp-secret-row" key={index}><label>名称 {index + 1}<input aria-label={`凭据名称 ${index + 1}`} value={secret.name} onChange={(event) => onChange({ ...draft, secrets: draft.secrets.map((item, i) => i === index ? { ...item, name: event.target.value } : item) })} /></label><label>值 {index + 1}<input type="password" autoComplete="new-password" aria-label={`凭据值 ${index + 1}`} value={secret.value} onChange={(event) => onChange({ ...draft, secrets: draft.secrets.map((item, i) => i === index ? { ...item, value: event.target.value } : item) })} /></label><button className="icon-button" type="button" aria-label={`移除凭据 ${index + 1}`} onClick={() => onChange({ ...draft, secrets: draft.secrets.filter((_, i) => i !== index) })}><Trash2 size={15} /></button></div>)}
         <button className="secondary-button" type="button" disabled={draft.secrets.length >= 128} onClick={() => onChange({ ...draft, secrets: [...draft.secrets, { name: '', value: '' }] })}><Plus size={14} />添加凭据</button>
       </>}
-    </fieldset>
+    </fieldset>}
     <p className="mcp-editor-note">保存不会连接服务或建立信任。更改连接配置、凭据或启用状态会使现有信任需要重新确认；仅改名称不会。</p>
     <footer className="mcp-actions"><button className="secondary-button" type="button" disabled={busy} onClick={onCancel}>取消编辑</button><button className="primary-button" type="submit" disabled={busy || stale}>{busy ? '正在保存…' : '保存 MCP'}</button></footer>
   </form>;

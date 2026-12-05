@@ -174,8 +174,10 @@ await page.getByLabel('搜索聊天记录').fill('QA 已改名');
 const searchResultVisible = await page.locator('.partner-groups').getByText('QA 已改名对话').isVisible();
 await page.getByLabel('搜索聊天记录').fill('');
 await page.getByRole('button', { name: '插件' }).click();
-const pluginsPlaceholderVisible = await page.getByRole('dialog', { name: '插件' }).getByText('已启用插件').isVisible();
-await page.getByRole('button', { name: '关闭' }).click();
+const capabilityCenterHeading = page.getByRole('heading', { name: '伙伴能力中心', exact: true });
+await capabilityCenterHeading.waitFor();
+const pluginsCapabilityCenterVisible = await capabilityCenterHeading.isVisible();
+await page.getByRole('button', { name: '返回应用' }).click();
 const messagesBefore = await page.locator('.message-row').count();
 await page.locator('.composer textarea').fill('视觉验收的本地消息');
 await page.getByRole('button', { name: '发送', exact: true }).click();
@@ -295,13 +297,14 @@ await page.getByRole('button', { name: '进入设置' }).click();
 await page.getByRole('button', { name: /归档对话 1/ }).click();
 const archiveSettingsVisible = await page.getByRole('heading', { name: '归档对话' }).isVisible();
 await page.screenshot({ path: `${output}/settings-archives-dark.png`, fullPage: true });
-await page.getByRole('button', { name: '权限与安全' }).click();
-await page.getByRole('heading', { name: '权限与安全' }).waitFor();
-const webSearchAlwaysOnVisible = await page.getByText('免 Key 搜索默认可用').isVisible();
+await page.getByRole('button', { name: '伙伴能力中心' }).click();
+const webSearchAlwaysOnVisible = await page.getByText('公开搜索页面 · 免 Key').isVisible();
+await page.getByRole('button', { name: 'Brave Search' }).click();
+await page.getByRole('heading', { name: 'Brave Search', exact: true }).waitFor();
 await page.getByLabel(/Brave Search API Key/).fill('qa-brave-secret-never-persist');
 await page.getByRole('button', { name: '保存 Brave Key' }).click();
 await page.getByText(/Brave Key 已安全保存/).waitFor();
-const braveConfiguredVisible = await page.getByText('Brave · 已配置').isVisible();
+const braveConfiguredVisible = await page.getByRole('button', { name: '更换 Key' }).isVisible();
 const webSearchPersisted = await page.evaluate(() => localStorage.getItem('asterium.prototype.v7') ?? '');
 await page.screenshot({ path: `${output}/settings-web-security-1280-dark.png`, fullPage: true });
 await page.getByRole('button', { name: /外观/ }).click();
@@ -331,7 +334,7 @@ console.log(JSON.stringify({
   fullPermissionRed,
   nativePlanCommandVisible,
   planBannerVisible,
-  pluginsPlaceholderVisible,
+  pluginsCapabilityCenterVisible,
   newProjectVisible,
   apiKeyPersisted: persisted.includes('qa-secret-never-persist'),
   bridgeSecretPersisted: persisted.includes('qa-bridge-secret-never-persist'),

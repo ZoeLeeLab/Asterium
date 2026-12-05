@@ -36,11 +36,12 @@ interface Dependencies {
   startRun(adapter: PartnerAdapter, command: SendMessageCommand): Promise<SendMessageReceipt>;
   sendExistingThreadChanged(partnerId: string, change: { threadId: string; previousThreadId?: string; workspaceRoot: string; reason: string }): void;
   onReply: NonNullable<Parameters<PartnerRuntimeFactory['getExisting']>[1]>;
+  observeUserTurn?: NonNullable<Parameters<PartnerRuntimeFactory['getExisting']>[2]>;
 }
 
 export function createExistingThreadService({
   credentials, bridgeCursors, existingThreadWatches, messageAttachments, protectedRoots, hydrateManagedRuntimeProfile,
-  runCoordinator, runtimeFactory, startRun, sendExistingThreadChanged, onReply,
+  runCoordinator, runtimeFactory, startRun, sendExistingThreadChanged, onReply, observeUserTurn,
 }: Dependencies) {
   const existingThreadStatus = (connection: ExistingThreadConnection, session: { threadId?: string; workspaceRoot?: string }): ExistingThreadConnectionStatus => ({
     credentialRef: connection.credentialRef,
@@ -129,7 +130,7 @@ export function createExistingThreadService({
         credentialRef: connection.credentialRef,
         serviceUrl: connection.serviceUrl,
         threadId: connection.threadId,
-      }, onReply);
+      }, onReply, observeUserTurn);
       return startRun(adapter, request.command);
     });
   }

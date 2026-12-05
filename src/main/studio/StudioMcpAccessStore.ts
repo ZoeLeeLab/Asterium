@@ -21,6 +21,7 @@ export class StudioMcpAccessStore {
         validateConfiguration(value.configuration as unknown as StudioMcpConfiguration, allowEphemeralPort);
         if (!value.credentials.every((item) => record(item) && typeof item.credentialId === 'string' && typeof item.partnerId === 'string'
           && typeof item.createdAt === 'string' && (item.revokedAt === undefined || typeof item.revokedAt === 'string')
+          && (item.singleChat === undefined || (record(item.singleChat) && validBindingId(item.singleChat.conversationId) && validBindingId(item.singleChat.threadId)))
           && typeof item.tokenHash === 'string' && /^[a-f0-9]{64}$/.test(item.tokenHash))) throw new Error('STUDIO_MCP_ACCESS_INVALID');
         return value as unknown as AccessFile;
       },
@@ -45,12 +46,12 @@ export class StudioMcpAccessStore {
 
   validate(configuration: StudioMcpConfiguration) { validateConfiguration(configuration, this.allowEphemeralPort); }
 
-  issue(partnerId: string) {
+  issue(partnerId: string, singleChat?: StudioMcpCredential['singleChat']) {
     if (!partnerId.trim()) throw new Error('STUDIO_MCP_PARTNER_REQUIRED');
     return this.storage.runExclusive(async () => {
       const state = await this.storage.readNow();
       const token = `asterium_${randomBytes(32).toString('base64url')}`;
-      const credential = { credentialId: randomUUID(), partnerId, createdAt: new Date().toISOString(), tokenHash: hash(token) };
+      const credential = { credentialId: randomUUID(), partnerId, createdAt: new Date().toISOString(), tokenHash: hash(token), ...(singleChat ? { singleChat } : {}) };
       state.credentials.push(credential);
       await this.storage.writeNow(state);
       return { credential: publicCredential(credential), token };
@@ -88,9 +89,11 @@ export function validateConfiguration(value: StudioMcpConfiguration, allowEpheme
     || origin.pathname !== '/' || origin.search || origin.hash || origin.origin !== value.publicOrigin) throw new Error('STUDIO_MCP_PRIVATE_ORIGIN_REQUIRED');
 }
 
-function publicCredential({ credentialId, partnerId, createdAt, revokedAt }: StudioMcpCredential): StudioMcpCredential {
-  return { credentialId, partnerId, createdAt, ...(revokedAt ? { revokedAt } : {}) };
+function publicCredential({ credentialId, partnerId, createdAt, revokedAt, singleChat }: StudioMcpCredential): StudioMcpCredential {
+  return { credentialId, partnerId, createdAt, ...(revokedAt ? { revokedAt } : {}), ...(singleChat ? { singleChat: { ...singleChat } } : {}) };
 }
+
+function validBindingId(value: unknown) { return typeof value === 'string' && value.length > 0 && value.length <= 512; }
 
 function hash(value: string) { return createHash('sha256').update(value).digest('hex'); }
 function record(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null && !Array.isArray(value); }

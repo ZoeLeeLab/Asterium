@@ -47,7 +47,7 @@ it('displays progress, lets the user cancel and never installs a failed checksum
 });
 it('persists update preferences and opens only the configured history action', async () => {
   const { api } = mockUpdates(); render(<AboutSettingsView />);
-  const checkbox = await screen.findByRole('checkbox', { name: '启动时自动检查更新' });
+  const checkbox = await screen.findByRole('switch', { name: '启动时自动检查更新' });
   await waitFor(() => expect(checkbox).toBeEnabled()); fireEvent.click(checkbox);
   expect(window.asteriumGeneralSettings!.update).toHaveBeenCalledWith({ checkUpdatesAtStartup: false });
   fireEvent.click(screen.getByRole('button', { name: '更新历史' })); expect(api.openReleases).toHaveBeenCalledTimes(1);

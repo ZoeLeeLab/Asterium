@@ -8,6 +8,7 @@ import './styles/themes.css';
 import './styles/globals.css';
 import './styles/studio.css';
 import './styles/settings.css';
+import './styles/partner-capabilities.css';
 import './styles/appearance.css';
 import './styles/rainy-study.css';
 import './styles/sea-letter.css';

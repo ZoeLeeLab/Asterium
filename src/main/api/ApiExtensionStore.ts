@@ -128,6 +128,45 @@ export class ApiExtensionStore {
     });
   }
 
+  /** Restores package-owned skills for a new, possibly still disconnected API partner. */
+  restoreBundleSkills(partnerId: string, skills: ReadonlyArray<{ name: string; enabled: boolean; directory: string }>) {
+    if (!/^partner-[0-9a-f-]{36}-bundle$/.test(partnerId)) throw new Error('PARTNER_BUNDLE_IMPORT_CONFLICT');
+    if (!skills.length) return Promise.resolve();
+    const inputs = skills.map(skill => extensionUpsertSchema.parse({
+      expectedVersion: 0,
+      name: skill.name,
+      enabled: skill.enabled,
+      configuration: { type: 'skill', directory: skill.directory },
+    }));
+    return this.data.runExclusive(async () => {
+      const file = await this.data.readNow();
+      const existing = file.bindings.find(item => item.partnerId === partnerId);
+      if (existing) {
+        const previous = existing.extensionIds.map(id => find(file, id));
+        const matches = previous.length === inputs.length && inputs.every((skill, index) => {
+          const saved = previous[index];
+          return saved.name === skill.name && saved.enabled === skill.enabled
+            && canonical(saved.configuration) === canonical(skill.configuration);
+        });
+        if (!matches) throw new Error('PARTNER_BUNDLE_IMPORT_CONFLICT');
+        return;
+      }
+      if (file.extensions.length + inputs.length > 256) throw new Error('PARTNER_BUNDLE_SKILL_CAPACITY');
+      const entries: ExtensionRecord[] = inputs.map(skill => ({
+        id: 'extension-' + randomUUID(),
+        name: skill.name,
+        enabled: skill.enabled,
+        configuration: skill.configuration,
+        generation: 1,
+        trust: 'untrusted',
+        secretNames: [],
+      }));
+      file.extensions.push(...entries);
+      file.bindings.push({ partnerId, extensionIds: entries.map(entry => entry.id), revisions: {} });
+      await this.commit(file);
+    });
+  }
+
   setTrust(value: unknown) {
     const input = extensionTrustSchema.parse(value);
     return this.data.runExclusive(async () => {

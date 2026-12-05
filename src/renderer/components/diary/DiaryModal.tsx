@@ -1,3 +1,4 @@
+import { SwitchInput } from '../ui/SwitchInput';
 import { BookOpen, ChevronDown, Download, Feather, RefreshCw, Save } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { usePrototype } from '../../app/PrototypeProvider';
@@ -107,7 +108,7 @@ function DiaryConfig({ partner, conversations, config, notice, onSaved }: { part
   };
   return <details className="memory-briefing-card diary-config"><summary><strong>每日写作设置</strong><small>{partner.isRemoved ? '已停止调度' : config?.enabled ? `已开启 · 每日 ${config.time}` : '默认关闭'}</small></summary><div className="memory-fallback-content">
     {partner.isRemoved ? <p className="memory-muted">伙伴已移除，不再自动写日记；历史日记仍可阅读和导出。</p> : <form className="memory-editor" onSubmit={(event) => void submit(event)}>
-      <label className="diary-enable"><input type="checkbox" aria-label="开启伙伴日记" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />开启此伙伴的每日写作</label>
+      <label className="diary-enable"><SwitchInput aria-label="开启伙伴日记" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />开启此伙伴的每日写作</label>
       <label>本机时间<input aria-label="日记写作时间" type="time" value={time} required onChange={(event) => setTime(event.target.value)} /></label>
       <label className="memory-editor-wide">来源单聊<select aria-label="日记来源会话" value={conversationId} onChange={(event) => { setConversationId(event.target.value); setAcknowledged(false); }}><option value="" disabled>请选择该伙伴的一条单聊</option>{config?.conversationId && !sources.some((item) => item.id === config.conversationId) && <option value={config.conversationId}>来源会话已不在</option>}{sources.map((item) => <option key={item.id} value={item.id}>{item.title}{item.isArchived ? '（已归档）' : ''}</option>)}</select></label>
       <p className="memory-muted memory-editor-wide">只取所选单聊当天已完成的内容。每天最多一次；无内容、忙碌、不可用或错过时间则跳过，不自动重试、不过日补写。日记不进入记忆搜索、简报或新会话。</p>

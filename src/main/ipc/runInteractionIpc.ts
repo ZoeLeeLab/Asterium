@@ -32,7 +32,7 @@ export function registerRunUserInputIpc(
   });
 }
 
-type LocalAdapterType = 'claude_code' | 'codex_cli';
+type LocalAdapterType = import('../../shared/agentProtocol').LocalCliAdapterType;
 
 export interface ApiSendRequest {
   connection: ApiPartnerConnection;
@@ -155,7 +155,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isLocalAdapterType(value: unknown): value is LocalAdapterType {
-  return value === 'claude_code' || value === 'codex_cli';
+  return value === 'claude_code' || value === 'codex_cli' || value === 'antigravity_acp';
 }
 
 function isLocalSendRequest(value: unknown): value is LocalCliSendRequest {

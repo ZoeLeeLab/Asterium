@@ -49,7 +49,7 @@ describe('group MCP connection settings', () => {
     fireEvent.click(screen.getByRole('button', { name: '开启群聊接入' }));
     await screen.findByText('群聊 MCP 接入 · 服务已开启');
     expect(api.configure).toHaveBeenLastCalledWith({ enabled: true, port: 17361, publicOrigin: 'https://computer.tail-test.ts.net', automationManagementEnabled: false });
-    fireEvent.click(screen.getByRole('checkbox', { name: '允许外部伙伴管理自己的自动化（每次变更仍需我确认）' }));
+    fireEvent.click(screen.getByRole('switch', { name: '允许外部伙伴管理自己的自动化（每次变更仍需我确认）' }));
     fireEvent.click(screen.getByRole('button', { name: '保存连接设置' }));
     await waitFor(() => expect(api.configure).toHaveBeenLastCalledWith(expect.objectContaining({ automationManagementEnabled: true })));
   });

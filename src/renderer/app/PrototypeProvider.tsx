@@ -1,3 +1,4 @@
+import { isExternalThreadProvider } from '../../shared/externalThreads';
 import type { ContextHandoff } from '../../shared/contextHandoff';
 import type { ArtifactInfo } from '../../shared/desktopBridge';
 import { latestDeliveriesBySource, updateDeliveryInfo } from './conversationArtifacts';
@@ -18,6 +19,7 @@ import { friendlyRuntimeErrorMessage } from './runtimeErrorPresentation';
 import { CODEX_THREAD_IN_USE } from '../../shared/codexThreadInUse';
 import { prepareSingleChatProfile, savePrototypeState } from './persistence';
 import { useSingleChatHistory } from './useSingleChatHistory';
+import { syncExternalThreadMessages, useExternalThreadHistory } from './externalThreadHistory';
 import type { NativeLifecycleUpdate } from './nativeThreadLifecycleSync';
 import { AGENT_PROTOCOL_VERSION, type JsonValue, type LocalThreadLifecycleRequest, type MessageAttachment, type MessageDeliveryEvent, type PartnerEvent, type PartnerProfileSeed, type PartnerWorkspaceState, type PermissionMode, type PlanMode, type RunId, type RuntimeModelObservation, type WorkspaceGrant } from '../../shared/agentProtocol';
 import { toolPresentation } from '../components/chat/toolPresentation';
@@ -481,6 +483,7 @@ function eventBelongsToConversation(conversation: Conversation, event: PartnerEv
 }
 
 export function prototypeReducer(state: PrototypeState, action: PrototypeAction): PrototypeState {
+  if (action.type === 'externalThreadSnapshot') return syncExternalThreadMessages(state, action);
   switch (action.type) {
     case 'automationEvent': {
       const t = action.run.definition.target;
@@ -1127,10 +1130,20 @@ export function prototypeReducer(state: PrototypeState, action: PrototypeAction)
             id,
             authorId: event.partnerId,
             content: event.text,
+            ...(event.file ? { timeline: [{
+              id: event.file.id, sequence: 1, kind: 'file' as const, artifactId: event.file.id,
+              name: event.file.name, state: 'success' as const, mediaType: event.file.mediaType,
+              sizeBytes: event.file.sizeBytes, summary: `产出文件：${event.file.name}`,
+            }] } : {}),
             occurredAt: event.occurredAt,
             createdAt: new Date(event.occurredAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
           };
-          return { ...conversation, messages: [...conversation.messages, message], updatedAt: new Date().toISOString() };
+          const artifacts = event.file ? latestDeliveriesBySource([...(conversation.artifacts ?? []), {
+            ...event.file, artifactRef: event.file.id, createdAt: event.occurredAt,
+            sourceKind: 'content' as const, registrationMethod: 'deliver_tool' as const,
+            availability: 'available' as const, cached: true,
+          }]) : conversation.artifacts;
+          return { ...conversation, artifacts, messages: [...conversation.messages, message], updatedAt: new Date().toISOString() };
         });
       }
       if (event.type === 'existing_thread.changed') {
@@ -1840,7 +1853,8 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
 
   const existingThreadWatchSignature = JSON.stringify(
     state.partners
-      .filter((partner): partner is ExistingThreadPartner => partner.sourceMode === 'existing_thread' && !partner.isRemoved && partner.configured && Boolean(partner.credentialRef))
+      .filter((partner): partner is ExistingThreadPartner => partner.sourceMode === 'existing_thread' && !isExternalThreadProvider(partner.serviceType)
+        && !partner.isRemoved && partner.configured && Boolean(partner.credentialRef))
       .map((partner) => ({
         partnerId: partner.id,
         connection: {
@@ -1851,6 +1865,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
         },
       })),
   );
+  useExternalThreadHistory(state, dispatch, conversationAuthorityReady && location.pathname === '/chat');
 
   useEffect(() => {
     const agents = window.asteriumAgents;

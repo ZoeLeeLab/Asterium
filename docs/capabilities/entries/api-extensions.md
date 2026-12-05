@@ -59,6 +59,10 @@
 
 API 伙伴 MCP、Skills 与网络工具的当前代码入口、测试和权限边界见以上元数据。
 
+在「设置 → 伙伴能力中心」里，通过 MCP 和 Skills 卡片打开相应配置。「网络配置」展示 Brave Search（官方 API，需要 Key）、DuckDuckGo Lite（公开搜索页面）和 Bing RSS（公开 RSS 搜索）。星丛在配置 Brave Key 后优先使用 Brave，然后按 DuckDuckGo Lite、Bing RSS 的顺序回退。
+
+「网络配置 → 百度搜索」提供千帆 MCP 模板。从 [百度千帆控制台的配置说明](https://aca.bce.baidu.com/doc/qianfan/s/nmweljpt3) 获取搜索工具的 Streamable HTTP 地址。在模板中填写该地址和千帆 API Key，星丛在连接时生成 `Authorization` 请求头。保存后可测试连接，再为所需的 API 伙伴绑定。已配置的百度服务在 MCP 卡片中管理。
+
 Skill 与 MCP stdio 沙箱为实验能力；远端 HTTP MCP 内部行为不由本地沙箱隔离。
 
 本条绑定本仓库首笔代码基线 `39122d3a15ba44f14568d6826b7dc5b590266cea`，已核对所列代码、测试和文档在该提交中存在。此绑定说明实现来源，不继承旧开发仓库、旧候选包或旧测试电脑的验收归属。

@@ -53,7 +53,7 @@ try {
   await page.getByRole('heading', { name: '星丛 Asterium', exact: true }).waitFor();
   await page.waitForFunction(async () => (await globalThis.asteriumUpdates.get()).configured === true);
   await page.waitForFunction(() => globalThis.document.querySelector('[role="status"]')?.textContent !== '更新源待配置');
-  assert.equal(await page.getByRole('checkbox', { name: /启动时自动检查更新/ }).isDisabled(), false);
+  assert.equal(await page.getByRole('switch', { name: /启动时自动检查更新/ }).isDisabled(), false);
   assert.equal(await page.evaluate(async () => (await globalThis.asteriumUpdates.get()).repository), 'ZoeLeeLab/Asterium');
   assert.equal(await page.getByRole('button', { name: 'ZoeLeeLab/Asterium', exact: true }).isVisible(), true);
   assert.equal(await page.getByRole('button', { name: '更新历史', exact: true }).isEnabled(), true);

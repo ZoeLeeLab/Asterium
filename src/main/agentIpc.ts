@@ -1,4 +1,4 @@
-import { app, safeStorage, shell, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, safeStorage, session, shell, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from 'electron';
 import path from 'node:path';
 import type { ExistingThreadConnectionStatus, PartnerWorkspaceState, SendMessageCommand } from '../shared/agentProtocol';
 import { DESKTOP_IPC as AGENT_IPC, DESKTOP_INVOKE_CHANNELS } from '../shared/desktopIpc';
@@ -41,8 +41,12 @@ import { registerConversationHistoryIpc } from './ipc/conversationHistoryIpc';
 import { registerDelegationIpc } from './ipc/delegationIpc';
 import { registerDesktopNavigationIpc } from './ipc/desktopNavigationIpc';
 import { registerExistingThreadIpc } from './ipc/existingThreadIpc';
+import { registerExternalThreadIpc } from './ipc/externalThreadIpc';
+import { createExternalThreadService } from './runtime/ExternalThreadService';
 import { registerExtensionsIpc } from './ipc/extensionsIpc';
 import { registerGeneralSettingsIpc } from './ipc/generalSettingsIpc';
+import { registerAntigravityIpc } from './ipc/antigravityIpc';
+import { AntigravityInstallation } from './runtime/AntigravityInstallation';
 import { registerCodexRuntimeQueryIpc, registerLocalRuntimeDetectionIpc } from './ipc/localRuntimeIpc';
 import { registerMemoryArchiveIpc } from './ipc/memoryArchiveIpc';
 import { registerMemoryBackupExportIpc, registerMemoryBackupImportIpc } from './ipc/memoryBackupIpc';
@@ -54,6 +58,9 @@ import { registerFeatherBoxIpc } from './ipc/featherBoxIpc';
 import { FeatherBoxStore } from './featherBox/FeatherBoxStore';
 import { registerPartnerWorkspaceIpc } from './ipc/partnerWorkspaceIpc';
 import { registerPartnerProfileIpc, registerPartnerProfileRefreshIpc, registerProfileDirectoryIpc, registerUserProfileIpc } from './ipc/profileIpc';
+import { registerPartnerBundleIpc } from './ipc/partnerBundleIpc';
+import { PartnerBundleService } from './partner/PartnerBundleService';
+import { SkillPackageLoader } from './api/extensions/SkillPackageLoader';
 import { registerProjectFileDeletionIpc, registerProjectFileOpenIpc, registerProjectFileQueryIpc } from './ipc/projectFilesIpc';
 import { registerProjectLifecycleIpc, registerProjectManagementIpc } from './ipc/projectIpc';
 import { registerProjectNotebookIpc } from './ipc/projectNotebookIpc';
@@ -126,6 +133,7 @@ import type { ExtractDelegationDocument } from './runtime/DelegationDocuments';
 import type { DelegationResultDelivery } from './runtime/DelegationResultDelivery';
 import { createDelegationToolHandler } from './runtime/DelegationToolHandler';
 import { createExistingThreadEvents, createExistingThreadService } from './runtime/ExistingThreadService';
+import { ExternalPartnerTools } from './runtime/ExternalPartnerTools';
 import { ExistingThreadWatchRegistry } from './runtime/ExistingThreadWatchRegistry';
 import { createLegacyRunPath } from './runtime/LegacyRunPath';
 import { createLocalRuntimeResolver } from './runtime/LocalRuntimeResolver';
@@ -338,6 +346,12 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     messages: singleChatMessages,
   });
   void conversationDeletions.recover().catch((error) => console.error('Failed to recover conversation deletion cleanup.', error));
+  const antigravityProxy = async () => {
+    const proxyRule = await session.defaultSession.resolveProxy('https://oauth2.googleapis.com/').catch(() => 'DIRECT');
+    const proxyHost = /^PROXY ([\w.-]+:\d+)(?:;|$)/.exec(proxyRule)?.[1];
+    return proxyHost ? `http://${proxyHost}` : undefined;
+  };
+  const antigravityInstallation = new AntigravityInstallation(() => app.getPath('userData'), antigravityProxy);
   const localRuntimeResolver = createLocalRuntimeResolver({
     nativeBindings,
     singleChatHistory,
@@ -612,7 +626,8 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   registerStudioWakeIpc(ipcMain, studioWakeControl, requireSender);
 
   registerStudioMcpHostIpc(ipcMain, { studioMcpHost, studioMcpStartup, wakeReadinessChanged }, requireSender);
-  registerStudioMcpCredentialIpc(ipcMain, { projectCoordinator, studioRuntimeCatalog, studioMcpAccess, studioMcpHost, wakeReadinessChanged }, requireSender);
+  registerStudioMcpCredentialIpc(ipcMain, { projectCoordinator, studioRuntimeCatalog, studioMcpAccess, studioMcpHost, wakeReadinessChanged,
+    bindSingleChat: partnerId => externalPartnerTools.bind(partnerId) }, requireSender);
 
   registerStudioRoundIpc(ipcMain, { studioOrchestration, contextHandoff, prepareStudioTurn, studioRooms, isStudioRoomMetadata }, requireSender);
 
@@ -641,6 +656,17 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     reviewConnectionFingerprint,
     studioRuntimeCatalog,
   });
+  const externalPartnerTools = new ExternalPartnerTools({
+    history: singleChatHistory,
+    messages: singleChatMessages,
+    artifacts,
+    catalog: studioRuntimeCatalog,
+    currentThread: partnerId => diaryCatalog.current(partnerId)?.existing?.threadId,
+    delegation,
+    toolsFor: delegationToolFor,
+    emit: sendEvent,
+  });
+  studioMcpHost.partnerTools = externalPartnerTools;
   const runtimeToolsFor = createRuntimeToolBindings({
     automationAgentTools: () => automationAgentTools,
     automationHandles,
@@ -699,6 +725,15 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     attachAutomationCommand: command => attachAutomationCommand(command),
     availableImportedDirectory,
     configuredApiOptions,
+    antigravityRuntime: async command => {
+      const binding = await nativeBindings.getForScope(command.partnerId, 'single', command.conversationId);
+      if ((binding?.nativeThreadId || undefined) !== command.sessionId) throw new Error('ANTIGRAVITY_SESSION_MISMATCH');
+      return {
+        executablePath: await antigravityInstallation.executable(),
+        directory: antigravityInstallation.dataDirectory,
+        proxy: await antigravityProxy(),
+      };
+    },
     ensureClaudeInstallation,
     hydrateManagedRuntimeProfile,
     importedCodexBinding,
@@ -761,6 +796,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     diaryScheduler,
     sendEvent,
   });
+  registerAntigravityIpc(ipcMain, antigravityInstallation, requireSender);
   registerLocalRuntimeDetectionIpc(
     ipcMain,
     refreshClaudeInstallation,
@@ -822,6 +858,14 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   registerUserProfileIpc(ipcMain, { partnerProfiles, studioRuntimeCatalog, isUserProfileSeed }, requireSender);
 
   registerProfileDirectoryIpc(ipcMain, profileDataRoot, requireSender);
+  const disposePartnerBundle = registerPartnerBundleIpc(ipcMain, new PartnerBundleService({
+    profiles: partnerProfiles,
+    memories: partnerMemories,
+    extensions: apiExtensions,
+    skills: new SkillPackageLoader(apiExtensions, protectedRoots),
+    skillRoot: () => path.join(app.getPath('userData'), 'imported-partner-skills'),
+    protectedRoots,
+  }), protectedRoots, requireSender);
 
   registerPartnerDiaryIpc(ipcMain, { diaries, diarySettings, diaryCatalog, diaryScheduler, singleChatMessages }, requireSender);
   registerFeatherBoxIpc(ipcMain, new FeatherBoxStore(path.join(profileDataRoot, 'feather-box.v1.json')), requireSender);
@@ -852,12 +896,17 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     runCoordinator, runtimeFactory, sendExistingThreadChanged,
     startRun: (adapter, command) => useLegacyRunPath ? startAdapterRun(adapter, command) : runCoordinator.start(adapter, command),
     onReply: onReply,
+    observeUserTurn: (command, threadId, state) => externalPartnerTools.observeUserTurn(command, threadId, state),
   });
   registerExistingThreadIpc(ipcMain, credentials, existingThreads, requireSender);
 
   registerLocalMessageIpc(ipcMain, { contextHandoff, withDelegationChatPriority, startLocalRuntime }, requireSender);
 
   registerRunControlIpc(ipcMain, { runCoordinator, automationConfirmations }, requireSender);
+  registerExternalThreadIpc(ipcMain, createExternalThreadService({
+    credentials, runCoordinator,
+    startRun: (adapter, command) => runCoordinator.start(adapter, command, { disposeAfter: true }),
+  }), requireSender);
 
   const { automationAgentTools, externalAutomation } = createAutomationExecutionBridge({
     automationConfirmations,
@@ -903,6 +952,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
 
   return async () => {
     disposeMemoryBackupImport();
+    disposePartnerBundle();
     unsubscribeUpdates?.(); options.updates?.dispose();
     notifications?.dispose();
     unsubscribeGeneralSettings();
@@ -915,6 +965,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     await studioWakeControl.dispose();
     await studioMcpStartup;
     await studioMcpHost.dispose();
+    externalPartnerTools.dispose();
     await studioWakeEvents.dispose();
     profileReloads.dispose();
     sessionCompactions.dispose();

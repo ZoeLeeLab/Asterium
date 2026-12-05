@@ -46,6 +46,8 @@
 
 连接电脑上已有的 Codex CLI、Claude Code，或配置不同供应商的 API 与模型，继续使用熟悉的开发方式和原生能力。
 
+「邀请本地伙伴」也支持官方 Google Antigravity CLI 的 ACP 接入。检测或选择 `agy`，把登录命令复制到系统终端，在官方页面登录后即可新建文字单聊。详见 [Antigravity 本地伙伴](docs/capabilities/entries/partners.md#antigravity-本地文字伙伴)。
+
 ### ✦ 保持单独交流
 
 每位伙伴都可以拥有自己的身份资料、会话和工作边界。你可以继续日常聊天，也可以把任务单独交给擅长实现、策划或复核的伙伴。
@@ -77,6 +79,8 @@
 ### ✦ 在单聊里查找与发送附件
 
 用顶部放大镜搜索当前单聊正文并逐条跳转。Windows 截图可以直接粘贴为待发送图片。向接回伙伴发送普通文件时，支持的格式和大小取决于连接能力。
+
+发送普通单聊消息后，输入框立即清空，消息会先在聊天区显示为「发送中」。如果发送前的处理失败，星丛会把原消息和附件放回草稿。
 
 开发版的单聊消息区左侧可以独立滚动回合刻度。把指针移到刻度上查看摘要，点击可跳到那一轮；用键盘聚焦刻度后，也可以用方向键切换、Enter 跳转。
 
@@ -152,6 +156,7 @@ npm start
 
 - [API 连接与模型](docs/api-connections-guide.md)
 - [MCP 与 Skills](docs/api-extensions-guide.md)
+- [伙伴资料包](docs/partner-bundles.md)
 - [群聊附件](docs/studio-attachments.md)
 - [自动化](docs/automations-user-guide.md)
 - [外观设置](docs/appearance-customization.md)

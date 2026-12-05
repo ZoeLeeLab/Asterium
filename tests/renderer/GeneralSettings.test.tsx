@@ -33,6 +33,6 @@ it('applies committed changes, handles push updates and retains the old value on
   expect(screen.getByText('截图快捷键')).toBeVisible();
   expect(screen.getByText('Ctrl+Shift+A', { selector: 'kbd' })).toBeVisible();
   expect(screen.queryByRole('combobox', { name: '截图快捷键' })).not.toBeInTheDocument();
-  expect(screen.getByRole('checkbox', { name: /开启自启动/ })).toBeDisabled();
+  expect(screen.getByRole('switch', { name: /开启自启动/ })).toBeDisabled();
   expect(screen.getByRole('link', { name: '前往关于页查看更新与设置' })).toHaveAttribute('href', '#/settings?section=about');
 });

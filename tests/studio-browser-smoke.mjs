@@ -766,14 +766,14 @@ try {
   assert.ok(page.url().includes('conversation='));
   await page.evaluate(() => { globalThis.location.hash = '#/chat'; });
   await chatMenu.getByRole('button', { name: '插件', exact: true }).click();
-  await page.getByRole('dialog', { name: '插件', exact: true }).getByRole('button', { name: '管理 MCP', exact: true }).click();
-  assert.ok(page.url().includes('section=mcp'));
+  await page.getByRole('heading', { name: '伙伴能力中心', exact: true }).waitFor();
+  assert.ok(page.url().includes('section=capabilities'));
   await page.evaluate(() => { globalThis.location.hash = '#/studio/discussion'; });
   const studioMenu = page.getByRole('navigation', { name: '工作室菜单', exact: true });
   assert.deepEqual(await studioMenu.getByRole('button').allTextContents(), ['新建项目', '插件', '自动化']);
   await studioMenu.getByRole('button', { name: '插件', exact: true }).click();
-  await page.getByRole('dialog', { name: '插件', exact: true }).getByRole('button', { name: '管理 Skills', exact: true }).click();
-  assert.ok(page.url().includes('section=skills'));
+  await page.getByRole('heading', { name: '伙伴能力中心', exact: true }).waitFor();
+  assert.ok(page.url().includes('section=capabilities'));
   await page.evaluate(() => { globalThis.location.hash = '#/studio/discussion'; });
   await page.screenshot({ path: path.join(evidence, 'studio-new-sidebar-entries.png') });
   await studioMenu.getByRole('button', { name: '自动化', exact: true }).click(); await page.getByRole('heading', { name: '自动化', exact: true }).waitFor();

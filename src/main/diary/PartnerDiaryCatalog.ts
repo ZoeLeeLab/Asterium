@@ -1,3 +1,4 @@
+import { isExternalThreadProvider } from '../../shared/externalThreads';
 import type { PartnerProfileSeed, ExistingThreadConnection } from '../../shared/agentProtocol';
 import type { StudioRuntimeCatalog, StudioPartnerRecord } from '../studio/StudioRuntimeCatalog';
 import type { DiaryPartnerIdentity } from './PartnerDiarySettingsStore';
@@ -23,7 +24,7 @@ export class PartnerDiaryCatalog {
     const raw = seed.connectionSettings.__diaryRuntime;
     const ref = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw.credentialRef : undefined;
     const settings = seed.connectionSettings;
-    if (seed.sourceMode === 'existing_thread' && typeof settings.serviceUrl === 'string' && typeof settings.threadId === 'string' && typeof ref === 'string') return { identity,
+    if (seed.sourceMode === 'existing_thread' && !isExternalThreadProvider(settings.serviceType) && typeof settings.serviceUrl === 'string' && typeof settings.threadId === 'string' && typeof ref === 'string') return { identity,
       existing: { serviceUrl: settings.serviceUrl, threadId: settings.threadId, credentialRef: ref, ...(typeof settings.workspaceRoot === 'string' ? { workspaceRoot: settings.workspaceRoot } : {}) } };
     return { identity, runtime: this.runtime.partner(partnerId) };
   }

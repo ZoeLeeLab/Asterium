@@ -1,0 +1,50 @@
+import { isExternalThreadProvider } from '../../../shared/externalThreads';
+import type { Partner } from '../../types/domain';
+import { apiBuiltInCapabilities } from './apiBuiltInCapabilities';
+
+export type CapabilitySource = Partner['sourceMode'];
+
+export interface BuiltInCapability {
+  id: string;
+  title: string;
+  summary: string;
+  origin?: string;
+  toolNames?: string[];
+  detail: string;
+}
+
+const localCapabilities: BuiltInCapability[] = [
+  { id: 'local-chat', title: '文字对话与停止', summary: '通过本机 CLI 收发文字，停止当前回复。', origin: '本地通用', detail: '星丛通过对应的本地接入方式收取回复，账号登录由各 CLI 管理。' },
+  { id: 'local-root', title: '伙伴主工作区', summary: '为伙伴选择启动目录。', origin: '本地通用', detail: '主工作区是伙伴打开对话时的起点。文件访问仍受接入方与对话权限约束。' },
+  { id: 'codex-threads', title: '接回 Codex 线程', summary: '导入并续聊本机已有的 Codex 线程。', origin: '来自 Codex', detail: '选择已有线程后按其原生会话标识续聊。星丛可在已连接的线程历史中搜索。' },
+  { id: 'codex-model', title: '单聊模型与思考强度', summary: '在伙伴卡里按对话调整模型和思考强度。', origin: '来自 Codex', detail: '模型选项由当前绑定的 Codex 运行时提供。更新后从下一轮开始使用。' },
+  { id: 'claude-session', title: '导入 Claude Code 会话', summary: '选择本机的一条已有会话继续。', origin: '来自 Claude Code', detail: '从已授权的会话文件导入，后续对话继续交给同一个原生会话。' },
+  { id: 'antigravity-acp', title: 'Antigravity 文字会话', summary: '通过官方 ACP 接入开始文字对话。', origin: '来自 Antigravity', detail: '登录由官方 agy 管理。星丛在这里展示新建文字会话与停止回复的接入。' },
+];
+
+const reportedCapabilities = [
+  ['streamingText', '文字流式回复', '逐步接收并展示现有线程的回复。'],
+  ['cancellation', '停止回复', '把取消请求发给已连接的宿主。'],
+  ['toolEvents', '工具状态', '接收宿主报告的工具事件。'],
+  ['fileEvents', '文件状态', '接收宿主报告的文件事件。'],
+  ['reconnect', '重新连接', '连接中断后可重新连接到原线程。'],
+] as const;
+
+export function partnerBuiltInCapabilities(source: CapabilitySource, partners: readonly Partner[]): BuiltInCapability[] {
+  if (source === 'api_partner') return apiBuiltInCapabilities;
+  if (source === 'local_cli') return localCapabilities;
+  return partners.flatMap(partner => {
+    if (partner.sourceMode !== 'existing_thread' || partner.isRemoved || partner.isPrototype
+      || !partner.configured || partner.connectionStatus !== 'connected' || !partner.capabilities) return [];
+    // RikkaHub and Operit return thread data; their stored flags are setup defaults.
+    if (isExternalThreadProvider(partner.serviceType)) return [];
+    const report = partner.capabilities;
+    return reportedCapabilities.flatMap(([id, title, summary]) => report[id] ? [{
+      id: `${partner.id}:${id}`,
+      title,
+      summary,
+      origin: `来自 ${partner.publicIdentity.displayName}`,
+      detail: '这项能力来自接回伙伴现有的连接记录。',
+    }] : []);
+  });
+}

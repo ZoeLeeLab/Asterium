@@ -171,7 +171,7 @@ try {
   result.cases.reuseOnSubsequentRun = true;
 
   await page.getByRole('button', { name: '插件', exact: true }).click();
-  await page.getByRole('button', { name: '管理 MCP', exact: true }).click();
+  await page.getByRole('button', { name: 'INSTALL Installed Fixture', exact: true }).click();
   await page.getByRole('heading', { name: 'MCP 管理', exact: true }).waitFor();
   await page.getByRole('heading', { name: 'INSTALL Installed Fixture', exact: true }).waitFor();
   assert.ok(await page.getByRole('checkbox', { name: partnerName, exact: true }).isChecked());

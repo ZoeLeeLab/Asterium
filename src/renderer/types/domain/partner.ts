@@ -44,7 +44,7 @@ export interface PartnerBase {
 
 export interface ExistingThreadPartner extends PartnerBase {
   sourceMode: 'existing_thread';
-  serviceType: 'cyberboss_server' | 'cyberboss_local' | 'custom';
+  serviceType: 'cyberboss_server' | 'cyberboss_local' | 'custom' | import('../../../shared/externalThreads').ExternalThreadProvider;
   serviceUrl: string;
   threadId: string;
   workspaceRoot?: string;
@@ -63,11 +63,11 @@ export interface ExistingThreadPartner extends PartnerBase {
 
 export interface LocalCliPartner extends PartnerBase {
   sourceMode: 'local_cli';
-  adapterType: 'codex_cli' | 'claude_code';
+  adapterType: import('../../../shared/agentProtocol').LocalCliAdapterType;
   location: 'local' | 'remote';
   sessionMode: 'new' | 'resume';
   connectionLabel: string;
-  connectionKind?: 'mock' | 'local_claude' | 'local_codex';
+  connectionKind?: 'mock' | 'local_claude' | 'local_codex' | 'local_antigravity';
   cliVersion?: string;
   claudeVersion?: string;
   executableLabel?: string;

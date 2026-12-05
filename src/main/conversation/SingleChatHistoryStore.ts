@@ -316,14 +316,16 @@ export class SingleChatHistoryStore {
   }
 
   // Main-owned activity reaches the same log even when no renderer is open.
-  upsertManagedMessage(conversationId: string, partnerId: string, message: Message) {
+  upsertManagedMessage(conversationId: string, partnerId: string, message: Message, expectedThreadId?: string) {
     return this.exclusive(async () => {
       const manifest = await this.readManifest();
       if (!manifest) return false;
-      if (manifest.deleted.includes(conversationId)) return true;
+      if (manifest.deleted.includes(conversationId)) return expectedThreadId === undefined;
       if (!manifest.chats.includes(conversationId)) throw new Error('SINGLE_CHAT_HISTORY_UNKNOWN_CONVERSATION');
       const current = await this.readTip(conversationId);
       if (current.metadata.partnerId !== partnerId) throw new Error('SINGLE_CHAT_HISTORY_WRONG_PARTNER');
+      if (expectedThreadId !== undefined && (current.metadata.sessionId !== expectedThreadId
+        || current.metadata.isArchived || current.metadata.isDisabled)) return false;
       const existing = current.messages
         ? current.messages.get(message.id)
         : await this.withIndex(manifest.generation, index => index.message(conversationId, message.id))

@@ -45,6 +45,7 @@ interface ComposerProps {
   focusRequestKey?: number;
   pendingQuote?: MessageQuote;
   onRemovePendingQuote?: () => void;
+  clearOnSubmit?: boolean;
 }
 
 const permissionOptions: Array<{ mode: PermissionMode; label: string; description: string; icon: typeof LockKeyhole }> = [
@@ -54,10 +55,11 @@ const permissionOptions: Array<{ mode: PermissionMode; label: string; descriptio
   { mode: 'full', label: '完整权限', description: '使用伙伴可提供的最高权限', icon: Flame },
 ];
 
-export function Composer({ placeholder, onSend, draftKey, compact = false, busy = false, allowBusySend = false, pendingGuidance, onSendPendingGuidance, onDiscardPendingGuidance, pendingGuidanceSendDisabled = false, disabled = false, onCancel, attachmentsEnabled = false, allowLocalReferences, cyberBossChat = false, cyberBossFileCapabilities, attachmentDisabledReason = '当前伙伴暂不支持附件', attachmentCapabilities, permissionMode = 'manual', permissionDisabledReason, automaticPermissionAvailable = true, automaticPermissionDisabledReason = '当前伙伴不支持自动审批', onPermissionModeChange, planMode = 'default', planAvailable = false, planDisabledReason = '当前伙伴暂不支持计划模式', onPlanModeChange, onSessionCommand, onCompactSession, compactDisabledReason, reloadDisabledReason, focusRequestKey = 0, pendingQuote, onRemovePendingQuote }: ComposerProps) {
+export function Composer({ placeholder, onSend, draftKey, compact = false, busy = false, allowBusySend = false, pendingGuidance, onSendPendingGuidance, onDiscardPendingGuidance, pendingGuidanceSendDisabled = false, disabled = false, onCancel, attachmentsEnabled = false, allowLocalReferences, cyberBossChat = false, cyberBossFileCapabilities, attachmentDisabledReason = '当前伙伴暂不支持附件', attachmentCapabilities, permissionMode = 'manual', permissionDisabledReason, automaticPermissionAvailable = true, automaticPermissionDisabledReason = '当前伙伴不支持自动审批', onPermissionModeChange, planMode = 'default', planAvailable = false, planDisabledReason = '当前伙伴暂不支持计划模式', onPlanModeChange, onSessionCommand, onCompactSession, compactDisabledReason, reloadDisabledReason, focusRequestKey = 0, pendingQuote, onRemovePendingQuote, clearOnSubmit = false }: ComposerProps) {
   const { settings: { sendShortcut }, available: sendShortcutReady } = useGeneralSettings();
   const draft = useAttachmentDraft(draftKey);
   const { text: { value }, attachments, operation } = draft;
+  const showDraftAttachments = !(operation?.kind === 'send' && operation.clearOnSubmit);
   const [attachmentError, setAttachmentError] = useState('');
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -98,7 +100,7 @@ export function Composer({ placeholder, onSend, draftKey, compact = false, busy 
         return;
       }
     }
-    const sent = await draft.send(async () => pendingQuote ? onSend(next, attachments, pendingQuote) : onSend(next, attachments));
+    const sent = await draft.send(async () => pendingQuote ? onSend(next, attachments, pendingQuote) : onSend(next, attachments), clearOnSubmit).catch(() => false);
     if (!draft.isMounted()) return;
     if (sent) setAttachmentError('');
     else if (attachments.some(item => item.localReference)) setAttachmentError('未能发送本地引用，请确认原文件仍在原处。');
@@ -194,10 +196,11 @@ export function Composer({ placeholder, onSend, draftKey, compact = false, busy 
           {pendingGuidance.state !== 'sending' && <button type="button" className="composer-guidance__discard" onClick={onDiscardPendingGuidance} aria-label="取消待发送消息" title="取消待发送消息"><X size={14} /></button>}
         </div>
       </section>}
-      {!compact && pendingQuote && <MessageQuoteCard quote={pendingQuote} removable onRemove={onRemovePendingQuote} className="message-quote-card--composer" />}
-      {attachments.length > 0 && <div className="composer-attachments">{attachments.map((attachment) => <PendingAttachmentCard key={attachment.selectionId} attachment={attachment} disabled={Boolean(operation)} onRemove={() => draft.remove(attachment.selectionId)} />)}</div>}
-      {!cyberBossChat && attachments.some((attachment) => attachment.mediaType.startsWith('image/') && !canViewImage(attachment, attachmentCapabilities)) && <small className="composer-attachment-error">当前伙伴无法查看其中的图片；仍可发送，但伙伴只会收到附件元数据。</small>}
+      {showDraftAttachments && !compact && pendingQuote && <MessageQuoteCard quote={pendingQuote} removable={operation?.kind !== 'send'} onRemove={onRemovePendingQuote} className="message-quote-card--composer" />}
+      {showDraftAttachments && attachments.length > 0 && <div className="composer-attachments">{attachments.map((attachment) => <PendingAttachmentCard key={attachment.selectionId} attachment={attachment} disabled={Boolean(operation)} onRemove={() => draft.remove(attachment.selectionId)} />)}</div>}
+      {showDraftAttachments && !cyberBossChat && attachments.some((attachment) => attachment.mediaType.startsWith('image/') && !canViewImage(attachment, attachmentCapabilities)) && <small className="composer-attachment-error">当前伙伴无法查看其中的图片；仍可发送，但伙伴只会收到附件元数据。</small>}
       {attachmentError && <small className="composer-attachment-error">{attachmentError}</small>}
+      {Boolean(draft.postponedTexts?.length) && <button type="button" className="text-button" disabled={Boolean(operation) || Boolean(value) || Boolean(attachments.length)} onClick={draft.restorePostponedText}>取回后续草稿</button>}
       {compact ? <>
         {attachmentButton}
         {editor}

@@ -17,6 +17,7 @@ export interface StudioMcpCredential {
   partnerId: string;
   createdAt: string;
   revokedAt?: string;
+  singleChat?: { conversationId: string; threadId: string };
 }
 
 export interface StudioMcpStatus {
@@ -30,7 +31,7 @@ export interface StudioMcpStatus {
 export interface AsteriumStudioMcpApi {
   status(): Promise<StudioMcpStatus>;
   configure(configuration: StudioMcpConfiguration): Promise<StudioMcpStatus>;
-  issueCredential(partnerId: string): Promise<{ credential: StudioMcpCredential; token: string }>;
+  issueCredential(partnerId: string, scope?: 'single'): Promise<{ credential: StudioMcpCredential; token: string }>;
   copyCredential(token: string): Promise<void>;
   revokeCredential(credentialId: string): Promise<StudioMcpStatus>;
 }

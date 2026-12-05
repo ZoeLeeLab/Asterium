@@ -132,9 +132,13 @@ it('cuts over once, preserves the old snapshot, and saves a plain reply at its e
   });
   const view = await mount(fixture);
   try {
-    await sendPrompt('纯文字问题');
+    const input = await sendPrompt('纯文字问题');
     await writeStarted.promise;
+    expect(input).toHaveValue('');
+    const pending = screen.getByText('纯文字问题').closest('article')!;
+    expect(within(pending).getByText('发送中')).toBeVisible();
     expect(fixture.send).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: '下一条消息' } });
   } finally {
     allowWrite.resolve();
   }
@@ -143,6 +147,10 @@ it('cuts over once, preserves the old snapshot, and saves a plain reply at its e
     await fixture.sent;
   });
   expect(fixture.send).toHaveBeenCalledOnce();
+  expect(screen.getAllByText('纯文字问题')).toHaveLength(1);
+  const inputAfterSend = within(view.container.querySelector('form.composer')!).getByRole('textbox');
+  expect(inputAfterSend).toHaveValue('下一条消息');
+  fireEvent.change(inputAfterSend, { target: { value: '' } });
   fixture.emit('session.bound', 1, { isNew: true });
   fixture.emit('text.delta', 2, { text: '纯文字回复完成' });
   await screen.findByText('纯文字回复完成');
@@ -195,13 +203,37 @@ it('reopens at the last completed tool and does not replay the unsaved suffix', 
 it('leaves a draft in place if the pre-send disk write fails', async () => {
   seed();
   const fixture = connect(path.join(autoTestOutput(), 'disk-full'), async () => { throw new Error('ENOSPC'); });
-  await mount(fixture);
+  const view = await mount(fixture);
   const input = await sendPrompt('保留合成草稿');
   const alert = await screen.findByRole('alert');
   expect(alert).toHaveTextContent('消息保存失败');
   expect(alert.querySelector('button')).toBeNull();
   expect(input).toHaveValue('保留合成草稿');
+  expect(view.container.querySelector('.message-list')).not.toHaveTextContent('保留合成草稿');
   expect(fixture.send).not.toHaveBeenCalled();
+});
+
+it('keeps a newer draft when the preceding send needs to be retried', async () => {
+  seed();
+  const rejectWrite = deferred();
+  const fixture = connect(path.join(autoTestOutput(), 'retry-with-newer-draft'), vi.fn()
+    .mockImplementationOnce(async () => {
+      await rejectWrite.promise;
+      throw new Error('ENOSPC');
+    })
+    .mockResolvedValue(undefined));
+  await mount(fixture);
+  const input = await sendPrompt('需要重试的消息');
+  fireEvent.change(input, { target: { value: '发送期间写的草稿' } });
+  await act(async () => { rejectWrite.resolve(); });
+  expect(input).toHaveValue('需要重试的消息');
+  expect(fixture.send).not.toHaveBeenCalled();
+
+  await sendPrompt('需要重试的消息');
+  await act(async () => { await fixture.sent; });
+  expect(input).toHaveValue('发送期间写的草稿');
+  expect(screen.getAllByText('需要重试的消息')).toHaveLength(1);
+  fireEvent.change(input, { target: { value: '' } });
 });
 
 it('keeps the latest model context when the reader is viewing a search hit in an older page', async () => {

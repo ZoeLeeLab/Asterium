@@ -1,6 +1,7 @@
 import type { ContextHandoff } from '../../shared/contextHandoff';
 import { CODEX_THREAD_IN_USE, codexThreadInUseFailure } from '../../shared/codexThreadInUse';
 import type { AsteriumAgentsApi, AsteriumAttachmentsApi } from '../../shared/desktopBridge';
+import { externalThreadNames, isExternalThreadProvider } from '../../shared/externalThreads';
 import { ASTERIUM_USER_ID, isAsteriumUser } from '../../shared/identity';
 import {
   AGENT_PROTOCOL_VERSION,
@@ -17,7 +18,7 @@ import { formatMessageWithQuote, messageTextForRuntime } from './messageQuote';
 export function supportsContextHandoff(partner?: Partner) {
   return Boolean(partner && !partner.isRemoved && (
     (partner.sourceMode === 'api_partner' && !partner.isPrototype && partner.configured)
-    || (partner.sourceMode === 'local_cli' && (partner.connectionKind === 'local_codex' || partner.connectionKind === 'local_claude'))
+    || (partner.sourceMode === 'local_cli' && (partner.connectionKind === 'local_codex' || partner.connectionKind === 'local_claude' || partner.connectionKind === 'local_antigravity'))
   ));
 }
 
@@ -26,7 +27,7 @@ export type WorkspaceSwitchDecision = 'switch_to_conversation_cwd' | 'new_sessio
 type SingleChatDispatch = (action: PrototypeAction) => void;
 type SingleChatAgentsBridge = Pick<
   AsteriumAgentsApi,
-  'getLocalThreadLifecycles' | 'sendExistingThreadMessage' | 'sendApiMessage' | 'sendLocalCliMessage' | 'sendClaudeMessage'
+  'getLocalThreadLifecycles' | 'sendExistingThreadMessage' | 'externalThreadSend' | 'sendApiMessage' | 'sendLocalCliMessage' | 'sendClaudeMessage'
 >;
 
 export interface SingleChatRuntimeBridge {
@@ -77,6 +78,7 @@ export function createSingleChatMessage(content: string, attachments?: MessageAt
 }
 
 export function nativeLifecycleRequest(partner: LocalCliPartner, threadIds: string[], partnerRootGrantId = partner.partnerRootGrantId, importedConversationId?: string): LocalThreadLifecycleRequest {
+  if (partner.adapterType === 'antigravity_acp') throw new Error('ANTIGRAVITY_LIFECYCLE_UNAVAILABLE');
   return {
     adapterType: partner.adapterType,
     partnerId: partner.id,
@@ -213,7 +215,7 @@ export async function sendSingleChatMessage({
       };
     }
   }
-  const realLocal = partner?.sourceMode === 'local_cli' && (partner.connectionKind === 'local_claude' || partner.connectionKind === 'local_codex');
+  const realLocal = partner?.sourceMode === 'local_cli' && (partner.connectionKind === 'local_claude' || partner.connectionKind === 'local_codex' || partner.connectionKind === 'local_antigravity');
   const realApi = partner?.sourceMode === 'api_partner' && !partner.isPrototype && partner.configured;
   const realExisting = partner?.sourceMode === 'existing_thread' && !partner.isPrototype && partner.configured && partner.connectionStatus === 'connected';
   if (partner?.sourceMode === 'existing_thread' && attachments?.length && !realExisting) return false;
@@ -284,8 +286,13 @@ export async function sendSingleChatMessage({
   const runtimeContent = formatMessageWithQuote(content, quote);
   const fail = (error: ProtocolError) => dispatch({ type: 'messageSendFailed', conversationId, clientMessageId, error });
   if (partner.sourceMode === 'existing_thread') {
-    if (!partner.credentialRef || !bridge.agents?.sendExistingThreadMessage) {
-      fail({ code: 'CYBERBOSS_CREDENTIAL_REQUIRED', message: '请先在伙伴管理中重新连接 CyberBoss。', stage: 'authorization', retryable: true });
+    const provider = isExternalThreadProvider(partner.serviceType) ? partner.serviceType : undefined;
+    const sendExternal = bridge.agents?.externalThreadSend;
+    const sendCyberBoss = bridge.agents?.sendExistingThreadMessage;
+    if (!partner.credentialRef || !(provider ? sendExternal : sendCyberBoss)) {
+      fail(provider
+        ? { code: 'EXTERNAL_THREAD_CREDENTIAL_REQUIRED', message: `请先在伙伴管理中重新连接 ${externalThreadNames[provider]}。`, stage: 'authorization', retryable: false }
+        : { code: 'CYBERBOSS_CREDENTIAL_REQUIRED', message: '请先在伙伴管理中重新连接 CyberBoss。', stage: 'authorization', retryable: true });
       return false;
     }
     const command = {
@@ -303,9 +310,15 @@ export async function sendSingleChatMessage({
       ...(attachments?.length ? { attachments } : {}),
       runtimeContext: runtimeContext(partner, conversation, state.userProfile, state.partners),
     } as const;
-    void bridge.agents.sendExistingThreadMessage({ serviceUrl: partner.serviceUrl, threadId: partner.threadId, ...(partner.workspaceRoot ? { workspaceRoot: partner.workspaceRoot } : {}), credentialRef: partner.credentialRef }, command)
+    const connection = { serviceUrl: partner.serviceUrl, threadId: partner.threadId, credentialRef: partner.credentialRef };
+    const sent = provider
+      ? sendExternal!({ ...connection, provider }, command)
+      : sendCyberBoss!({ ...connection, ...(partner.workspaceRoot ? { workspaceRoot: partner.workspaceRoot } : {}) }, command);
+    void sent
       .then((receipt) => dispatch({ type: 'bindRunReceipt', conversationId, clientMessageId, ...receipt }))
-      .catch(() => fail({ code: 'CYBERBOSS_SEND_FAILED', message: '消息未能发送给外部伙伴，请检查 Tailscale 或重新连接。', stage: 'transport', retryable: true }));
+      .catch(() => fail(provider
+        ? { code: 'EXTERNAL_THREAD_CONNECT_FAILED', message: `消息未能发送，请检查 ${externalThreadNames[provider]} 的 Web 服务。`, stage: 'transport', retryable: true }
+        : { code: 'CYBERBOSS_SEND_FAILED', message: '消息未能发送给外部伙伴，请检查 Tailscale 或重新连接。', stage: 'transport', retryable: true }));
     return true;
   }
   if (partner.sourceMode === 'api_partner') {
@@ -354,7 +367,7 @@ export async function sendSingleChatMessage({
   }
   const grantIds = partner.workspaceGrantIds ?? [];
   const partnerRootGrantId = partner.partnerRootGrantId;
-  if (!bridge.agents) {
+  if (!bridge.agents || (partner.adapterType === 'antigravity_acp' && !bridge.agents.sendLocalCliMessage)) {
     fail({ code: 'LOCAL_BRIDGE_UNAVAILABLE', message: '本地桥接暂不可用。', stage: 'transport', retryable: true });
     return false;
   }
@@ -387,7 +400,7 @@ export async function sendSingleChatMessage({
     : bridge.agents.sendClaudeMessage(partner.id, partnerRootGrantId, grantIds, command);
   void send.then((receipt) => dispatch({ type: 'bindRunReceipt', conversationId, clientMessageId, ...receipt })).catch((error) => fail(codexThreadInUseFailure(error) ?? {
     code: 'LOCAL_CLI_SEND_FAILED',
-    message: error instanceof Error && error.message.includes('PARTNER_ROOT_GRANT_REQUIRED') ? '伙伴配置来源授权已失效，请在伙伴管理中重新导入。' : `消息未能发送给 ${partner.adapterType === 'codex_cli' ? 'Codex' : 'Claude Code'}。`,
+    message: error instanceof Error && error.message.includes('PARTNER_ROOT_GRANT_REQUIRED') ? '伙伴配置来源授权已失效，请在伙伴管理中重新导入。' : `消息未能发送给 ${partner.adapterType === 'antigravity_acp' ? 'Antigravity' : partner.adapterType === 'codex_cli' ? 'Codex' : 'Claude Code'}。`,
     stage: 'transport',
     retryable: true,
     technicalDetail: error instanceof Error ? error.message.slice(0, 500) : undefined,
@@ -399,6 +412,7 @@ export function regenerateSingleChatTurn({ state, dispatch, bridge, conversation
   const conversation = state.conversations.find((item) => item.id === conversationId);
   const partner = state.partners.find((item) => item.id === conversation?.partnerId);
   if (!conversation || !partner || conversation.importedCodexThread || conversation.activeRun || conversation.isDisabled || conversationWorkspaceMismatch(partner, conversation) || partner.sourceMode === 'existing_thread') return;
+  if (partner.sourceMode === 'local_cli' && partner.adapterType === 'antigravity_acp') return;
   let userIndex = -1;
   for (let index = conversation.messages.length - 1; index >= 0; index -= 1) {
     if (isAsteriumUser(conversation.messages[index].authorId)) { userIndex = index; break; }

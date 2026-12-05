@@ -1,3 +1,4 @@
+import { SwitchInput } from '../ui/SwitchInput';
 import { useId, useState } from 'react';
 import { APP_VERSION } from '../../../shared/appRelease';
 import { AsteriumLogo } from '../ui/AsteriumLogo';
@@ -73,8 +74,8 @@ export function AboutSettingsView() {
       <div><span>版权</span><span>© 2026 ZoeLeeLab</span></div>
       <div><span>代码签名</span><span>未签名 · Beta</span></div>
       <div><span>GitHub</span>{snapshot.repository ? <button type="button" className="text-button" onClick={() => void run(window.asteriumUpdates?.openReleases)}>{snapshot.repository}</button> : <span>待配置</span>}</div>
-      <label><span>启动时自动检查更新</span><input type="checkbox" checked={settings.checkUpdatesAtStartup} disabled={!snapshot.configured || !available || saving} onChange={event => void update({ checkUpdatesAtStartup: event.target.checked })} /></label>
-      <label><span>接收测试版更新</span><input type="checkbox" checked={settings.includePrereleaseUpdates} disabled={!snapshot.configured || !available || saving} onChange={event => void update({ includePrereleaseUpdates: event.target.checked })} /></label>
+      <label><span>启动时自动检查更新</span><SwitchInput checked={settings.checkUpdatesAtStartup} disabled={!snapshot.configured || !available || saving} onChange={event => void update({ checkUpdatesAtStartup: event.target.checked })} /></label>
+      <label><span>接收测试版更新</span><SwitchInput checked={settings.includePrereleaseUpdates} disabled={!snapshot.configured || !available || saving} onChange={event => void update({ includePrereleaseUpdates: event.target.checked })} /></label>
     </section>
     {settingsError && <p role="alert">{settingsError}</p>}
     {snapshot.release?.notes && <details className="about-details"><summary>新版本说明 · {snapshot.release.version}</summary><pre className="about-notice-text">{snapshot.release.notes}</pre></details>}

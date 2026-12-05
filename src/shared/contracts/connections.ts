@@ -53,6 +53,7 @@ export interface ExistingThreadReplyEvent {
   eventId: string;
   occurredAt: string;
   text: string;
+  file?: { id: string; name: string; mediaType: string; sizeBytes: number };
 }
 
 export interface ExistingThreadChangedEvent {
@@ -71,6 +72,16 @@ export interface ExistingThreadChangedEvent {
 export interface ApiModelSummary {
   id: string;
   ownedBy?: string;
+}
+
+export type LocalCliAdapterType = 'claude_code' | 'codex_cli' | 'antigravity_acp';
+
+export interface AntigravityDetectionResult {
+  installed: boolean;
+  version?: string;
+  executableLabel?: string;
+  loginCommand?: string;
+  error?: string;
 }
 
 export interface CliDetectionResult {

@@ -21,6 +21,7 @@ interface Dependencies {
   attachAutomationCommand: (command: SendMessageCommand) => Promise<void>;
   availableImportedDirectory: ReturnType<typeof createLocalRuntimeResolver>['availableImportedDirectory'];
   configuredApiOptions: ReturnType<typeof createApiRuntimeConfiguration>;
+  antigravityRuntime: (command: SendMessageCommand) => Promise<{ executablePath: string; directory: string; proxy?: string }>;
   ensureClaudeInstallation: ReturnType<typeof createLocalRuntimeResolver>['ensureClaudeInstallation'];
   hydrateManagedRuntimeProfile: SessionBootstrapService['prepare'];
   importedCodexBinding: ReturnType<typeof createLocalRuntimeResolver>['importedCodexBinding'];
@@ -39,7 +40,7 @@ interface Dependencies {
 }
 
 export function createMessageRuntime(dependencies: Dependencies) {
-  const { apiConnections, apiProviders, attachAutomationCommand, availableImportedDirectory, configuredApiOptions, ensureClaudeInstallation, hydrateManagedRuntimeProfile, importedCodexBinding, messageAttachments, partnerWorkspaces, protectedRoots, resolveImportedCodexRuntime, resolveSelectedCodexRuntime, resolveWorkspaceGrant, runCoordinator, runtimeFactory, runtimeToolsFor, singleChatMessages, startAdapterRun, useLegacyRunPath } = dependencies;
+  const { apiConnections, apiProviders, attachAutomationCommand, availableImportedDirectory, configuredApiOptions, antigravityRuntime, ensureClaudeInstallation, hydrateManagedRuntimeProfile, importedCodexBinding, messageAttachments, partnerWorkspaces, protectedRoots, resolveImportedCodexRuntime, resolveSelectedCodexRuntime, resolveWorkspaceGrant, runCoordinator, runtimeFactory, runtimeToolsFor, singleChatMessages, startAdapterRun, useLegacyRunPath } = dependencies;
   function handoffFingerprint(command: SendMessageCommand) {
     return command.contextHandoff ? createHash('sha256').update(JSON.stringify(command.contextHandoff)).digest('hex') : undefined;
   }
@@ -97,6 +98,9 @@ export function createMessageRuntime(dependencies: Dependencies) {
   }
 
   async function startLocalRuntime(request: LocalCliSendRequest, background = false) {
+    if (request.adapterType === 'antigravity_acp' && (background || request.projectRootOverride
+      || (request.command.route && request.command.route.scope !== 'single') || request.partnerId !== request.command.partnerId
+      || request.command.attachments?.length || request.command.contextHandoff || request.command.forkFromTurnId)) throw new Error('ANTIGRAVITY_TEXT_ONLY');
     if (request.command.execution?.codexModel && (request.adapterType !== 'codex_cli'
       || (request.command.route && request.command.route.scope !== 'single'))) throw new Error('CODEX_MODEL_SELECTION_UNAVAILABLE');
     const imported = !request.command.route || request.command.route.scope === 'single'
@@ -130,7 +134,10 @@ export function createMessageRuntime(dependencies: Dependencies) {
     }
     let executablePath: string;
     let resolvedCodexRuntimeId = request.codexRuntimeId;
-    if (request.adapterType === 'codex_cli') {
+    const antigravity = request.adapterType === 'antigravity_acp' ? await antigravityRuntime(request.command) : undefined;
+    if (antigravity) {
+      executablePath = antigravity.executablePath;
+    } else if (request.adapterType === 'codex_cli') {
       const runtime = imported ? await resolveImportedCodexRuntime(imported.workspace)
         : await resolveSelectedCodexRuntime(request.codexRuntimeId, request.codexRuntimeEnvironment);
       executablePath = runtime.executablePath;
@@ -145,6 +152,7 @@ export function createMessageRuntime(dependencies: Dependencies) {
     const fingerprint = JSON.stringify({
       adapterType: request.adapterType,
       codexRuntimeId: resolvedCodexRuntimeId,
+      ...(antigravity ? { executablePath } : {}),
       partnerId: request.command.partnerId,
       conversationId: request.command.conversationId,
       connectionSource: request.command.connectionSource,
@@ -162,7 +170,7 @@ export function createMessageRuntime(dependencies: Dependencies) {
     return runCoordinator.runIdempotent(request.command.clientMessageId, fingerprint, async (): Promise<SendMessageReceipt> => {
       const adapterKey = localRuntimeAdapterKey({
         adapterType: request.adapterType,
-        runtimeId: resolvedCodexRuntimeId,
+        runtimeId: antigravity?.executablePath ?? resolvedCodexRuntimeId,
         partnerId: request.command.partnerId,
         conversationId: request.command.conversationId,
         partnerRoot,
@@ -173,6 +181,7 @@ export function createMessageRuntime(dependencies: Dependencies) {
         adapterType: request.adapterType,
         adapterKey,
         executablePath,
+        ...(antigravity ? { antigravityData: antigravity } : {}),
         partnerRoot,
         additionalDirectories,
         runtimeTools,

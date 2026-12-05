@@ -2,6 +2,7 @@ import { extensionUpsertSchema, type ApiExtensionSummary, type ExtensionUpsertRe
 
 export interface McpDraft {
   id?: string; expectedVersion: number; name: string; enabled: boolean;
+  template?: 'baidu-search';
   transport: 'mcp_stdio' | 'mcp_http'; command: string; args: string; cwd: string; url: string;
   workspaceGrantId?: string;
   secretMode: 'keep' | 'replace' | 'clear'; secrets: { name: string; value: string }[];

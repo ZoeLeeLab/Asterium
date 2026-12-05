@@ -98,7 +98,7 @@ export interface AsteriumRuntimeContextInput {
   memoryBriefing?: string;
   runtime: {
     source: ConnectionSource;
-    adapter?: 'claude_code' | 'codex_cli';
+    adapter?: import('./connections').LocalCliAdapterType;
     provider?: string;
     model?: string;
   };

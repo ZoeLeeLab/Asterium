@@ -38,6 +38,7 @@ export interface PrototypeState {
 export type NativeLifecycleUpdate = { type: 'syncNativeThreadLifecycle'; conversationId: string; state: NativeThreadLifecycleState; checkedAt: string; message?: string };
 
 export type PrototypeAction =
+  | { type: 'externalThreadSnapshot'; partnerId: string; conversationId: string; provider: import('../../../shared/externalThreads').ExternalThreadProvider; snapshot: import('../../../shared/externalThreads').ExternalThreadSnapshot }
   | { type: 'automationEvent'; run: AutomationRun; event: PartnerEvent }
   | { type: 'automationHydrate'; runs: AutomationRun[] }
   | { type: 'updateUserProfile'; profile: UserProfile }

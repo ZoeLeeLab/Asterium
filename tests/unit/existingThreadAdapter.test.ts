@@ -178,10 +178,13 @@ describe('ExistingThreadAdapter', () => {
       ].join(''));
       throw new Error(`unexpected ${url}`);
     });
-    const onReply = vi.fn();
+    const onUserTurn = vi.fn();
+    const onReply = vi.fn(() => {
+      expect(onUserTurn.mock.calls.map(call => call[2])).toEqual(['accepted']);
+    });
     const adapter = new ExistingThreadAdapter(new CyberBossBridgeClient({
       serviceUrl: 'https://cyberboss.example.invalid', secret: 'x', fetcher, reconnectDelay: async () => undefined,
-    }), threadId, onReply);
+    }), threadId, onReply, undefined, onUserTurn);
     const command: SendMessageCommand = {
       protocolVersion: AGENT_PROTOCOL_VERSION, type: 'message.send', commandId: 'command', partnerId: 'external', conversationId: 'conversation',
       connectionSource: 'existing_thread', clientMessageId: 'client-stable', sessionId: threadId, content: { type: 'text', text: '在吗？' },
@@ -196,6 +199,7 @@ describe('ExistingThreadAdapter', () => {
       await vi.waitFor(() => expect(onReply).toHaveBeenCalledWith(command, threadId, expect.objectContaining({ id: '6', text: '这是工具后的回复' })));
       expect(reconnected).toBe(true);
       expect(onReply).toHaveBeenCalledTimes(1);
+      expect(onUserTurn.mock.calls).toEqual([[command, threadId, 'accepted'], [command, threadId, 'ended']]);
     } finally {
       await adapter.dispose();
     }

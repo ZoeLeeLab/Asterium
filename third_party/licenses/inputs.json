@@ -826,6 +826,19 @@
       "upstreamRepository": "git://github.com/petkaantonov/bluebird.git"
     },
     {
+      "id": "buffer-crc32@0.2.13",
+      "packagePath": "node_modules/buffer-crc32",
+      "metadataPath": "node_modules/buffer-crc32/package.json",
+      "expectedHostVersion": "0.2.13",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "partner bundle ZIP reader runtime dependency",
+      "noticeFiles": [
+        "node_modules/buffer-crc32/LICENSE"
+      ],
+      "upstreamRepository": "https://github.com/brianloveswords/buffer-crc32.git"
+    },
+    {
       "id": "ccount@2.0.1",
       "packagePath": "node_modules/ccount",
       "metadataPath": "node_modules/ccount/package.json",
@@ -1812,6 +1825,19 @@
         "node_modules/fast-uri/LICENSE"
       ],
       "upstreamRepository": "git+https://github.com/fastify/fast-uri.git"
+    },
+    {
+      "id": "fd-slicer@1.1.0",
+      "packagePath": "node_modules/fd-slicer",
+      "metadataPath": "node_modules/fd-slicer/package.json",
+      "expectedHostVersion": "1.1.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "partner bundle ZIP reader runtime dependency",
+      "noticeFiles": [
+        "node_modules/fd-slicer/LICENSE"
+      ],
+      "upstreamRepository": "https://github.com/andrewrk/node-fd-slicer.git"
     },
     {
       "id": "function-bind@1.1.2",
@@ -3060,6 +3086,19 @@
       "upstreamRepository": "git+https://github.com/mozilla/pdf.js.git"
     },
     {
+      "id": "pend@1.2.0",
+      "packagePath": "node_modules/pend",
+      "metadataPath": "node_modules/pend/package.json",
+      "expectedHostVersion": "1.2.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "partner bundle ZIP reader runtime dependency",
+      "noticeFiles": [
+        "node_modules/pend/LICENSE"
+      ],
+      "upstreamRepository": "https://github.com/andrewrk/node-pend.git"
+    },
+    {
       "id": "pkce-challenge@5.0.1",
       "packagePath": "node_modules/pkce-challenge",
       "metadataPath": "node_modules/pkce-challenge/package.json",
@@ -3769,6 +3808,19 @@
         "node_modules/yaml/LICENSE"
       ],
       "upstreamRepository": "github:eemeli/yaml"
+    },
+    {
+      "id": "yauzl@2.10.0",
+      "packagePath": "node_modules/yauzl",
+      "metadataPath": "node_modules/yauzl/package.json",
+      "expectedHostVersion": "2.10.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "partner bundle ZIP reader runtime dependency",
+      "noticeFiles": [
+        "node_modules/yauzl/LICENSE"
+      ],
+      "upstreamRepository": "https://github.com/thejoshwolfe/yauzl.git"
     },
     {
       "id": "zod@4.5.4",

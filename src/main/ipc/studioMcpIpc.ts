@@ -36,18 +36,23 @@ interface StudioMcpCredentialIpcDependencies {
   studioMcpAccess: Pick<StudioMcpAccessStore, 'issue' | 'revoke'>;
   studioMcpHost: Pick<StudioMcpHost, 'status'>;
   wakeReadinessChanged: () => void;
+  bindSingleChat?: (partnerId: string) => Promise<{ conversationId: string; threadId: string }>;
 }
 
 export function registerStudioMcpCredentialIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
-  { projectCoordinator, studioRuntimeCatalog, studioMcpAccess, studioMcpHost, wakeReadinessChanged }: StudioMcpCredentialIpcDependencies,
+  { projectCoordinator, studioRuntimeCatalog, studioMcpAccess, studioMcpHost, wakeReadinessChanged, bindSingleChat }: StudioMcpCredentialIpcDependencies,
   requireSender: (event: IpcMainInvokeEvent) => BrowserWindow,
 ) {
-  ipcMain.handle(AGENT_IPC.studioMcpIssueCredential, async (event, partnerId: unknown) => {
+  ipcMain.handle(AGENT_IPC.studioMcpIssueCredential, async (event, partnerId: unknown, scope: unknown) => {
     requireSender(event);
-    if (typeof partnerId !== 'string') throw new Error('STUDIO_MCP_PARTNER_REQUIRED');
+    if (typeof partnerId !== 'string' || (scope !== undefined && scope !== 'single')) throw new Error('STUDIO_MCP_PARTNER_REQUIRED');
     const issued = await projectCoordinator.run(async () => {
       if (studioRuntimeCatalog.partner(partnerId)?.sourceMode !== 'existing_thread') throw new Error('STUDIO_MCP_PARTNER_REQUIRED');
+      if (scope === 'single') {
+        if (!bindSingleChat) throw new Error('PARTNER_TOOLS_BINDING_UNAVAILABLE');
+        return studioMcpAccess.issue(partnerId, await bindSingleChat(partnerId));
+      }
       return studioMcpAccess.issue(partnerId);
     });
     wakeReadinessChanged(); return issued;

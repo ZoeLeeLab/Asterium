@@ -120,9 +120,8 @@ try {
   await writeFile(path.join(skillDirectory, 'SKILL.md'), '---\nname: s6-fixture\ndescription: Read the synthetic skill reference to find the verification token.\n---\nRead references/help.txt using this skill tool. Report its exact verification token. Do not call other tools.');
   await writeFile(path.join(skillDirectory, 'references/help.txt'), 'Verification token: S6-READ-SUCCESS');
   await page.getByRole('button', { name: '插件', exact: true }).click();
-  await page.getByRole('button', { name: '管理 Skills', exact: true }).click();
-  await page.getByRole('heading', { name: 'Skills 管理', exact: true }).waitFor();
   await page.getByRole('button', { name: '添加 Skill', exact: true }).click();
+  await page.getByRole('heading', { name: 'Skills 管理', exact: true }).waitFor();
   await page.getByLabel('Skill 名称').fill('S6 Fixture');
   await page.getByLabel('Skill 文件夹').fill(skillDirectory);
   await page.getByRole('button', { name: '保存 Skill', exact: true }).click();
@@ -149,10 +148,10 @@ try {
   assert.equal(saved.extensions[0].trust, 'pending');
   result.cases.realProviderProgressiveReadsWithoutTrustActivation = true;
   await page.getByRole('button', { name: '插件', exact: true }).click();
-  await page.getByRole('button', { name: '管理 Skills', exact: true }).click();
+  await page.getByRole('button', { name: 'S6 Fixture', exact: true }).click();
   await page.getByRole('button', { name: '编辑 Skill', exact: true }).click();
   await page.getByLabel('Skill 名称').fill('Uncommitted');
-  await page.getByRole('button', { name: 'MCP 管理', exact: true }).click();
+  await page.getByRole('button', { name: '返回能力中心', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: '继续编辑', exact: true }).click();
   assert.equal(await page.getByLabel('Skill 名称').inputValue(), 'Uncommitted');
   result.cases.settingsUnsavedProtection = true;

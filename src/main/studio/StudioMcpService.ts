@@ -13,9 +13,9 @@ export class StudioMcpService {
     private readonly partnerExists: (partnerId: string) => boolean,
   ) {}
 
-  async authenticate(token: string) {
+  async authenticate(token: string, scope: 'group' | 'single' = 'group') {
     const identity = await this.access.authenticate(token);
-    if (!this.partnerExists(identity.partnerId)) throw new Error('STUDIO_MCP_UNAUTHORIZED');
+    if (!this.partnerExists(identity.partnerId) || Boolean(identity.singleChat) !== (scope === 'single')) throw new Error('STUDIO_MCP_UNAUTHORIZED');
     return identity;
   }
 

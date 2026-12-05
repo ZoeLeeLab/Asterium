@@ -1,0 +1,160 @@
+// @vitest-environment node
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createInterface } from 'node:readline';
+import path from 'node:path';
+import { expect, it, vi } from 'vitest';
+import { autoTestOutput, spawnTestProcess } from '../helpers/autoTest.mjs';
+import { SingleChatHistoryStore } from '../../src/main/conversation/SingleChatHistoryStore';
+import { SingleChatMessageStore } from '../../src/main/conversation/SingleChatMessageStore';
+import { ProjectMutationCoordinator } from '../../src/main/project/ProjectMutationCoordinator';
+import { createDelegationToolHandler } from '../../src/main/runtime/DelegationToolHandler';
+import { ExternalPartnerTools } from '../../src/main/runtime/ExternalPartnerTools';
+import { PartnerDelegation } from '../../src/main/runtime/PartnerDelegation';
+import { ArtifactRegistry } from '../../src/main/security/ArtifactRegistry';
+import { StudioMcpAccessStore } from '../../src/main/studio/StudioMcpAccessStore';
+import { StudioMcpHost } from '../../src/main/studio/StudioMcpHost';
+import { StudioMcpService } from '../../src/main/studio/StudioMcpService';
+import { StudioRoomStore } from '../../src/main/studio/StudioRoomStore';
+import type { StudioPartnerRecord } from '../../src/main/studio/StudioRuntimeCatalog';
+import { AGENT_PROTOCOL_VERSION, type SendMessageCommand } from '../../src/shared/agentProtocol';
+import { ASTERIUM_USER_ID } from '../../src/shared/identity';
+import { createInitialState } from '../../src/renderer/data/initialState';
+
+const now = '2026-01-01T00:00:00.000Z';
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf6sAAAAASUVORK5CYII=', 'base64');
+const zip = Buffer.from('504b0506000000000000000000000000000000000000', 'hex');
+
+async function setup() {
+  const root = autoTestOutput();
+  const partnerId = 'external-fixture', conversationId = 'fixture-chat', threadId = 'fixture-native-thread';
+  let currentThread = threadId;
+  const history = new SingleChatHistoryStore(root);
+  const messages = new SingleChatMessageStore(path.join(root, 'legacy.json'), history);
+  const { conversations: initialConversations, ...profile } = createInitialState();
+  void initialConversations;
+  await history.initialize(async () => ({
+    profile: { ...profile, activeConversationId: conversationId, activePartnerId: partnerId },
+    deletedConversationIds: [],
+    conversations: [{
+      id: conversationId, partnerId, sessionId: threadId, title: '合成单聊', updatedAt: now,
+      messages: [{ id: 'user-message', authorId: ASTERIUM_USER_ID, content: '请测试委派', createdAt: '00:00', occurredAt: now }],
+    }],
+  }));
+  const access = new StudioMcpAccessStore(path.join(root, 'access.json'), 0, true);
+  const rooms = new StudioRoomStore(path.join(root, 'rooms.json'));
+  const host = new StudioMcpHost(access, new StudioMcpService(access, rooms, new ProjectMutationCoordinator(), id => id === partnerId));
+  const artifacts = new ArtifactRegistry({ storePath: path.join(root, 'artifacts.json'), cacheDirectory: path.join(root, 'cache') });
+  const execute = vi.fn(async () => '合成任务结果');
+  const delegation = new PartnerDelegation(path.join(root, 'delegation.json'), execute);
+  const managed: StudioPartnerRecord = {
+    partnerId: 'local-fixture', sourceMode: 'local_cli', available: true, fallbackModel: '',
+    publicIdentity: { displayName: '合成本机伙伴', mentionName: '合成伙伴', introduction: '', expertise: '' },
+    management: { userProfile: false, personality: false, memoryMode: 'self_managed' },
+    runtime: { kind: 'local', adapterType: 'claude_code', workspaceGrantIds: [] },
+    runtimeContext: { source: 'local_cli' },
+  };
+  const catalog = { allPartners: () => [managed] };
+  const realHandler = createDelegationToolHandler({
+    existingReviewConnection: () => undefined,
+    conversationDeletions: { isDeleted: async () => false },
+    delegation,
+    delegationHandles: {},
+    studioRuntimeCatalog: catalog,
+  } as unknown as Parameters<typeof createDelegationToolHandler>[0]);
+  const emit = vi.fn();
+  const partnerTools = new ExternalPartnerTools({
+    history, messages, artifacts, delegation, emit, catalog,
+    currentThread: () => currentThread,
+    toolsFor: realHandler,
+  });
+  host.partnerTools = partnerTools;
+  const binding = await partnerTools.bind(partnerId);
+  const single = await access.issue(partnerId, binding);
+  const group = await access.issue(partnerId);
+  const status = await host.configure({ enabled: true, port: 0, publicOrigin: '' });
+  const origin = 'http://127.0.0.1:' + status.configuration.port;
+  return {
+    root, host, access, history, artifacts, delegation, execute, emit, partnerTools, origin, partnerId, conversationId, threadId, single, group,
+    changeThread: () => { currentThread = 'another-thread'; },
+    close: async () => { delegation.close(); await host.dispose(); partnerTools.dispose(); await history.flush(); },
+  };
+}
+
+it('delivers a PNG and a ZIP from the two-tool helper, persists the cards, and closes stale access', async () => {
+  const s = await setup();
+  const workspace = path.join(s.root, 'source-files');
+  await mkdir(workspace);
+  await writeFile(path.join(workspace, '合成图片.png'), png);
+  await writeFile(path.join(workspace, '合成资料.zip'), zip);
+  const child = spawnTestProcess(process.execPath, [path.resolve('tools/external-partner/asterium-partner-tools.cjs')], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: { ...process.env, ASTERIUM_PARTNER_TOOLS_ORIGIN: s.origin, ASTERIUM_PARTNER_TOOLS_TOKEN: s.single.token, ASTERIUM_PARTNER_TOOLS_FILE_ROOT: workspace },
+  });
+  const replies = createInterface({ input: child.stdout! })[Symbol.asyncIterator]();
+  let sequence = 0;
+  const rpc = async (method: string, params?: object) => {
+    const id = ++sequence;
+    child.stdin!.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+    const line = (await replies.next()).value;
+    if (typeof line !== 'string') throw new Error('Expected MCP helper response');
+    const reply = JSON.parse(line);
+    expect(reply.id).toBe(id);
+    return reply.result;
+  };
+  const deliver = (name: string, requestId: string) => rpc('tools/call', { name: 'deliver_file', arguments: { path: name, requestId } });
+  try {
+    expect((await rpc('tools/list')).tools.map((item: { name: string }) => item.name)).toEqual(['deliver_file', 'delegate_tasks']);
+    const image = (await deliver('合成图片.png', 'image')).structuredContent;
+    const archive = (await deliver('合成资料.zip', 'zip')).structuredContent;
+    expect((await deliver('合成资料.zip', 'zip')).structuredContent).toEqual(archive);
+    expect((await s.artifacts.read(image.id)).dataUrl).toBe('data:image/png;base64,' + png.toString('base64'));
+    expect(await readFile(await s.artifacts.pathFor(archive.id))).toEqual(zip);
+    const saved = await s.history.readConversation(s.conversationId);
+    expect(saved?.conversation.messages.flatMap(message => message.timeline ?? []).map(item => item.kind === 'file' && item.artifactId)).toEqual([image.id, archive.id]);
+    expect(s.emit).toHaveBeenCalledWith(expect.objectContaining({ conversationId: s.conversationId, threadId: s.threadId, file: image }));
+    const wrongScope = await fetch(s.origin + '/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + s.single.token } });
+    expect(wrongScope.status).toBe(401);
+    const wrongToken = await fetch(s.origin + '/partner-tools', { method: 'POST', headers: { Authorization: 'Bearer ' + s.group.token } });
+    expect(wrongToken.status).toBe(401);
+    s.changeThread();
+    expect((await deliver('合成资料.zip', 'stale')).content[0].text).toBe('PARTNER_TOOLS_BINDING_CHANGED');
+    await s.access.revoke(s.single.credential.credentialId);
+    expect((await deliver('合成资料.zip', 'revoked')).content[0].text).toBe('STUDIO_MCP_UNAUTHORIZED');
+  } finally {
+    child.stdin?.end();
+    await replies.return?.();
+    await s.close();
+  }
+});
+
+it('uses the bound user turn and existing queue to return scoped task results', async () => {
+  const s = await setup();
+  const command: SendMessageCommand = {
+    type: 'message.send', protocolVersion: AGENT_PROTOCOL_VERSION, commandId: 'fixture-turn', clientMessageId: 'fixture-turn',
+    conversationId: s.conversationId, partnerId: s.partnerId, sessionId: s.threadId, connectionSource: 'existing_thread',
+    content: { type: 'text', text: '请测试委派' },
+    sourceMessage: { messageId: 'user-message', authorType: 'user', authorId: ASTERIUM_USER_ID, content: '请测试委派', createdAt: '00:00' },
+  };
+  const call = (input: object) => fetch(s.origin + '/partner-tools', { method: 'POST',
+    headers: { Authorization: 'Bearer ' + s.single.token, 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+  const submit = { action: 'submit', requestId: 'one-task', tasks: [{ targetPartnerId: 'local-fixture', instruction: '合成只读任务' }] };
+  try {
+    expect(await (await call({ action: 'list' })).json()).toEqual({ partners: [{ id: 'local-fixture', name: '合成本机伙伴' }] });
+    expect((await call(submit)).status).toBe(409);
+    s.partnerTools.observeUserTurn(command, s.threadId, 'accepted');
+    const started = await (await call(submit)).json();
+    expect(started).toMatchObject({ tasks: [{ targetPartnerId: 'local-fixture' }] });
+    expect((await (await call(submit)).json()).id).toBe(started.id);
+    expect((await call({ ...submit, requestId: 'second-batch' })).status).toBe(409);
+    s.partnerTools.observeUserTurn(command, s.threadId, 'ended');
+    expect((await call({ ...submit, requestId: 'after-turn' })).status).toBe(409);
+    await vi.waitFor(async () => {
+      const result = await (await call({ action: 'result', batchId: started.id })).json();
+      expect(result).toMatchObject({ tasks: [{ status: 'succeeded', result: '合成任务结果' }] });
+    });
+    expect(s.execute).toHaveBeenCalledOnce();
+    expect((await s.delegation.list(s.conversationId))[0]).toMatchObject({ messageId: 'user-message', partnerId: s.partnerId });
+  } finally {
+    await s.close();
+  }
+});

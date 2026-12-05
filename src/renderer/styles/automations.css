@@ -1,4 +1,5 @@
-.automation-view { flex: 1; min-height: 0; overflow: auto; padding: 18px 8px; }
+.automation-view { flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; padding: 18px 8px; }
+.automation-view::-webkit-scrollbar { display: none; }
 .automation-view > * + * { margin-top: 16px; }
 .automation-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)); gap: 14px; }
 .automation-card { display: flex; flex-direction: column; gap: 10px; }

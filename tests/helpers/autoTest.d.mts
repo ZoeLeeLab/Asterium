@@ -12,3 +12,4 @@ export const testRm: typeof import('node:fs/promises').rm;
 export const testRmSync: typeof import('node:fs').rmSync;
 export function autoTestEvidence(label?: string, requested?: string): string;
 export function autoTestOutput(requested?: string): string;
+export const spawnTestProcess: typeof import('node:child_process').spawn;

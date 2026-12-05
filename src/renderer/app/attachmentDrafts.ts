@@ -5,7 +5,8 @@ import type { StudioMention } from '../../shared/studioRuntime';
 interface AttachmentDraft {
   text: { value: string; mentions: StudioMention[] };
   attachments: PendingMessageAttachment[];
-  operation?: { kind: 'stage' | 'send' };
+  operation?: { kind: 'stage' } | { kind: 'send'; clearOnSubmit: boolean };
+  postponedTexts?: AttachmentDraft['text'][];
 }
 
 const emptyText = { value: '', mentions: [] };
@@ -31,7 +32,7 @@ export function useAttachmentDraft(draftKey?: string) {
   const mounted = useRef(false);
   const get = useCallback(() => drafts.get(key) ?? emptyDraft, [key]);
   const set = (draft: AttachmentDraft) => {
-    if (draft.operation || draft.text.value || draft.attachments.length) drafts.set(key, draft);
+    if (draft.operation || draft.text.value || draft.attachments.length || draft.postponedTexts?.length) drafts.set(key, draft);
     else drafts.delete(key);
     listeners.get(key)?.forEach(listener => listener());
   };
@@ -70,21 +71,30 @@ export function useAttachmentDraft(draftKey?: string) {
     }
   }
 
-  async function send(task: () => Promise<void | boolean>) {
+  async function send(task: () => Promise<void | boolean>, clearOnSubmit = false) {
     const before = get();
     if (before.operation) return false;
-    const operation = { kind: 'send' } as const;
-    set({ ...before, operation });
+    const operation = { kind: 'send', clearOnSubmit } as const;
+    set({ ...before, operation, text: clearOnSubmit ? emptyText : before.text });
     let sent = false;
     try {
       sent = (await task()) !== false;
       return sent;
     } finally {
       const current = get();
-      if (current.operation === operation) set({
-        text: sent && current.text === before.text ? emptyText : current.text,
-        attachments: sent ? [] : current.attachments,
-      });
+      if (current.operation === operation) {
+        let { text, postponedTexts } = current;
+        if (clearOnSubmit && !sent) {
+          // Put the failed text back with its original attachments and keep any new text for the next draft.
+          if (text.value) postponedTexts = [...(postponedTexts ?? []), text];
+          text = before.text;
+        } else if (sent && (text === before.text || !text.value)) {
+          const [nextText, ...remainingTexts] = postponedTexts ?? [];
+          text = nextText ?? emptyText;
+          postponedTexts = remainingTexts;
+        }
+        set({ text, postponedTexts, attachments: sent ? [] : current.attachments });
+      }
     }
   }
 
@@ -96,5 +106,12 @@ export function useAttachmentDraft(draftKey?: string) {
     discardPendingAttachments(removed);
   }
 
-  return { ...draft, stage, send, remove, setText: (value: string, mentions: StudioMention[] = []) => set({ ...get(), text: { value, mentions } }), isMounted: () => mounted.current };
+  function restorePostponedText() {
+    const current = get();
+    const [nextText, ...remainingTexts] = current.postponedTexts ?? [];
+    if (!nextText || current.operation || current.text.value || current.attachments.length) return;
+    set({ ...current, text: nextText, postponedTexts: remainingTexts });
+  }
+
+  return { ...draft, stage, send, remove, restorePostponedText, setText: (value: string, mentions: StudioMention[] = []) => set({ ...get(), text: { value, mentions } }), isMounted: () => mounted.current };
 }

@@ -2,12 +2,16 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PrototypeProvider } from '../../src/renderer/app/PrototypeProvider';
+import { ApiModelAdvanced } from '../../src/renderer/components/settings/ApiAdvancedFields';
 import { savePrototypeState, STATE_KEY } from '../../src/renderer/app/persistence';
 import { createTestState } from '../fixtures/applicationState';
 import { SettingsPage } from '../../src/renderer/pages/SettingsPage';
 import { ChatPage } from '../../src/renderer/pages/ChatPage';
 import { StudioPage } from '../../src/renderer/pages/StudioPage';
 import type { MemoryArchiveQuery, MemoryRecord } from '../../src/shared/memoryArchive';
+import type { ApiModel } from '../../src/shared/apiConnections';
+import type { ExistingThreadPartner } from '../../src/renderer/types/domain';
+import type { ApiExtensionsSnapshot } from '../../src/shared/apiExtensions';
 
 function renderSettings(route = '/settings/partners') {
   return render(
@@ -35,16 +39,64 @@ function renderLifecycleApp() {
 }
 
 describe('SettingsPage partner workflows', () => {
-  afterEach(() => { window.asteriumAgents = undefined; window.asteriumMemory = undefined; window.asteriumStudio = undefined; window.asteriumExtensions = undefined; });
+  afterEach(() => {
+    window.asteriumAgents = undefined;
+    window.asteriumMemory = undefined;
+    window.asteriumStudio = undefined;
+    window.asteriumExtensions = undefined;
+    window.asteriumStudioMcp = undefined;
+    window.asteriumStudioWake = undefined;
+  });
+  it('previews a same-name partner bundle, restores a disconnected partner, and exports only selected skills', async () => {
+    const identity = { displayName: '测试伙伴 C', mentionName: '合成读者', introduction: '资料包简介', expertise: '整理资料' };
+    const restored = {
+      partnerId: 'partner-restored-fixture',
+      directoryName: 'fixture-directory',
+      publicIdentity: identity,
+      management: { userProfile: true, personality: true, memoryMode: 'asterium' as const },
+      personality: '合成人设',
+      systemPrompt: '合成稳定指令',
+      conversationModels: {},
+    };
+    const bundle = {
+      chooseImport: vi.fn(async () => ({ id: 'fixture-preview', identity, memoryCount: 2, skills: [{ name: '合成技能', enabled: true }] })),
+      confirmImport: vi.fn(async () => restored),
+      cancelImport: vi.fn(async () => undefined),
+      prepareExport: vi.fn(async () => ({
+        name: identity.displayName, hasAvatar: false, memoryManaged: true, memoryCount: 2,
+        skills: [{ id: 'selected', name: '合成技能', enabled: true, available: true }, { id: 'missing', name: '缺失技能', enabled: true, available: false }],
+      })),
+      export: vi.fn(async () => true),
+    };
+    window.asteriumAgents = { partnerBundle: bundle, onEvent: () => () => undefined } as unknown as Window['asteriumAgents'];
+    renderSettings();
+    fireEvent.click(screen.getByRole('button', { name: '导入资料包' }));
+    const importDialog = within(await screen.findByRole('dialog', { name: '导入伙伴资料包' }));
+    expect(importDialog.getByText(/已有同名伙伴/)).toBeInTheDocument();
+    expect(bundle.confirmImport).not.toHaveBeenCalled();
+    fireEvent.click(importDialog.getByRole('button', { name: '恢复伙伴' }));
+    expect(await screen.findByText('伙伴资料已恢复。请选择连接后开始聊天。')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: '性格与相处方式' })).toHaveValue('合成人设');
+    expect(screen.getAllByText('测试伙伴 C').length).toBeGreaterThan(1);
+    expect(bundle.confirmImport).toHaveBeenCalledWith('fixture-preview');
+
+    fireEvent.click(screen.getByRole('button', { name: '导出资料包' }));
+    const exportDialog = within(await screen.findByRole('dialog', { name: '导出伙伴资料包' }));
+    expect(exportDialog.getByRole('checkbox', { name: /缺失技能/ })).toBeDisabled();
+    fireEvent.click(exportDialog.getByRole('checkbox', { name: '合成技能' }));
+    fireEvent.click(exportDialog.getByRole('button', { name: '保存 ZIP' }));
+    expect(await screen.findByText('伙伴资料包已导出。')).toBeInTheDocument();
+    expect(bundle.export).toHaveBeenCalledWith(restored.partnerId, ['selected']);
+  });
   it('opens Skills settings and preserves dirty inputs when the current section is clicked', async () => {
     window.asteriumExtensions = { get: vi.fn(async () => ({ version: 0, extensions: [], bindings: [] })), mcpStatus: vi.fn(async () => []), upsert: vi.fn(), remove: vi.fn(), setTrust: vi.fn(), setBinding: vi.fn(), connectMcp: vi.fn(), disconnectMcp: vi.fn() };
     renderSettings('/settings/partners?section=skills');
     await screen.findByRole('heading', { name: 'Skills 管理' });
     fireEvent.click(await screen.findByRole('button', { name: '添加 Skill' }));
     fireEvent.change(screen.getByLabelText('Skill 名称'), { target: { value: 'Draft skill' } });
-    fireEvent.click(screen.getByRole('button', { name: 'SKILLS' }));
+    fireEvent.click(screen.getByRole('button', { name: '伙伴能力中心' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'MCP' }));
+    fireEvent.click(screen.getByRole('button', { name: '返回能力中心' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Skill 配置尚未保存');
     fireEvent.click(screen.getByRole('button', { name: '继续编辑' }));
     expect(screen.getByLabelText('Skill 名称')).toHaveValue('Draft skill');
@@ -55,7 +107,7 @@ describe('SettingsPage partner workflows', () => {
     await screen.findByRole('heading', { name: 'MCP 管理' });
     fireEvent.click(await screen.findByRole('button', { name: '添加 MCP' }));
     fireEvent.change(screen.getByLabelText('服务名称'), { target: { value: 'Unsaved MCP' } });
-    fireEvent.click(screen.getByRole('button', { name: 'MCP' }));
+    fireEvent.click(screen.getByRole('button', { name: '伙伴能力中心' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByLabelText('服务名称')).toHaveValue('Unsaved MCP');
     fireEvent.click(screen.getByRole('button', { name: '伙伴管理' }));
@@ -66,9 +118,126 @@ describe('SettingsPage partner workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: '放弃修改' }));
     await screen.findByRole('heading', { name: '伙伴管理' });
     expect(window.asteriumExtensions.upsert).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'MCP' }));
+    fireEvent.click(screen.getByRole('button', { name: '伙伴能力中心' }));
     await screen.findByRole('button', { name: '添加 MCP' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  it('lists read-only capabilities by source in a dedicated settings entry', () => {
+    const state = createTestState();
+    const connected: ExistingThreadPartner = {
+      ...state.partners[0],
+      id: 'fixture-connected-thread',
+      isPrototype: false,
+      publicIdentity: { ...state.partners[0].publicIdentity, displayName: '接回测试伙伴' },
+      sourceMode: 'existing_thread',
+      serviceType: 'cyberboss_server',
+      serviceUrl: 'https://bridge.example.test',
+      threadId: 'fixture-thread',
+      connectionLabel: '测试连接',
+      connectionStatus: 'connected',
+      configured: true,
+      capabilities: { streamingText: true, cancellation: false, toolEvents: false, fileEvents: false, reconnect: false },
+    };
+    state.partners.push(
+      connected,
+      { ...connected, id: 'fixture-unreported', serviceType: 'rikkahub', capabilities: { ...connected.capabilities!, reconnect: true } },
+      { ...connected, id: 'fixture-untested', connectionStatus: 'untested' },
+    );
+    savePrototypeState(state);
+    renderSettings();
+    const menu = within(screen.getByRole('navigation', { name: '设置菜单' }));
+    expect(menu.queryByRole('button', { name: /^(MCP|Skills|权限和安全)$/i })).not.toBeInTheDocument();
+    fireEvent.click(menu.getByRole('button', { name: '伙伴能力中心' }));
+    expect(menu.getByRole('button', { name: '伙伴能力中心' })).toHaveAttribute('aria-current', 'page');
+    const builtIn = within(screen.getByRole('region', { name: '内置能力' }));
+    const source = builtIn.getByRole('combobox', { name: '伙伴接入方式' });
+    expect(builtIn.getAllByText('本地通用').length).toBeGreaterThan(0);
+    expect(builtIn.getAllByText('来自 Codex').length).toBeGreaterThan(0);
+    expect(builtIn.getByText('来自 Antigravity')).toBeInTheDocument();
+    fireEvent.change(source, { target: { value: 'api_partner' } });
+    const delivery = builtIn.getByText('文件交付').closest('details')!;
+    expect(within(delivery).getByText('deliver_file')).toBeInTheDocument();
+    expect(builtIn.getByText('delegate_tasks', { selector: 'summary code' })).toBeInTheDocument();
+    const search = builtIn.getByText('联网搜索').closest('details')!;
+    fireEvent.click(within(search).getByText('联网搜索'));
+    const searchCard = within(search);
+    expect(searchCard.getByTitle('进行中')).toHaveTextContent('伙伴正在上网冲浪…');
+    expect(searchCard.getByTitle('已完成')).toHaveTextContent('伙伴冲浪回来了');
+    expect(searchCard.getByTitle('未完成')).toHaveTextContent('没有找到需要的资料');
+    expect(within(delivery).queryByTitle('进行中')).not.toBeInTheDocument();
+    expect(builtIn.queryByText('来自 Codex')).not.toBeInTheDocument();
+    fireEvent.change(source, { target: { value: 'existing_thread' } });
+    expect(builtIn.getByText('文字流式回复')).toBeInTheDocument();
+    expect(builtIn.getByText('来自 接回测试伙伴')).toBeInTheDocument();
+    expect(builtIn.queryByText('重新连接')).not.toBeInTheDocument();
+    expect(builtIn.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+  it('groups the group chat connection and wake controls in one MCP detail', async () => {
+    const mcpStatus = { running: false, configuration: { enabled: false, port: 17361, publicOrigin: '' }, credentials: [] };
+    window.asteriumStudioMcp = {
+      status: vi.fn(async () => mcpStatus), configure: vi.fn(),
+      issueCredential: vi.fn(), copyCredential: vi.fn(), revokeCredential: vi.fn(),
+    };
+    window.asteriumStudioWake = { status: vi.fn(async () => ({ entries: [] })), configure: vi.fn(), control: vi.fn() };
+    renderSettings('/settings?section=capabilities');
+    const mcp = within(screen.getByRole('region', { name: 'MCP' }));
+    const skills = within(screen.getByRole('region', { name: 'Skills' }));
+    expect(mcp.getByRole('button', { name: '添加 MCP' }).parentElement?.tagName).toBe('HEADER');
+    expect(skills.getByRole('button', { name: '添加 Skill' }).parentElement?.tagName).toBe('HEADER');
+    expect(mcp.queryByRole('button', { name: '群聊自动唤醒' })).not.toBeInTheDocument();
+    fireEvent.click(mcp.getByRole('button', { name: '群聊 MCP' }));
+    const detail = within(screen.getByRole('region', { name: '群聊 MCP' }));
+    await waitFor(() => expect(detail.getByRole('button', { name: '开启群聊接入' })).toBeEnabled());
+    fireEvent.click(detail.getByText(/群聊自动唤醒 ·/));
+    expect(detail.getByRole('combobox', { name: '群唤醒伙伴' })).toBeVisible();
+    expect(window.asteriumStudioMcp.configure).not.toHaveBeenCalled();
+    expect(window.asteriumStudioWake.control).not.toHaveBeenCalled();
+  });
+  it('opens an existing MCP and Skill from individual configuration cards', async () => {
+    const mcp = { id: 'mcp-fixture', kind: 'mcp' as const, name: '第一个 MCP', enabled: true, configuration: { type: 'mcp_http' as const, url: 'https://first.example.test/mcp' }, hasSecrets: false, secretNames: [], generation: 1, inventoryKnown: false, trust: 'untrusted' as const };
+    const snapshot: ApiExtensionsSnapshot = { version: 1, extensions: [
+      mcp,
+      { ...mcp, id: 'mcp-second-fixture', name: '第二个 MCP', configuration: { type: 'mcp_http', url: 'https://second.example.test/mcp' } },
+      { ...mcp, id: 'skill-fixture', kind: 'skill', name: '示例 Skill', configuration: { type: 'skill', directory: 'D:/synthetic/skill' } },
+    ], bindings: [] };
+    window.asteriumExtensions = { get: vi.fn(async () => snapshot), mcpStatus: vi.fn(async () => []), upsert: vi.fn(), remove: vi.fn(), setTrust: vi.fn(), setBinding: vi.fn(), connectMcp: vi.fn(), disconnectMcp: vi.fn() };
+    renderSettings('/settings?section=capabilities');
+    const mcpGroup = within(screen.getByRole('region', { name: 'MCP' }));
+    const skillGroup = within(screen.getByRole('region', { name: 'Skills' }));
+    expect(await skillGroup.findByRole('button', { name: '示例 Skill' })).toBeInTheDocument();
+    fireEvent.click(await mcpGroup.findByRole('button', { name: '第二个 MCP' }));
+    expect(await screen.findByText('https://second.example.test/mcp')).toBeInTheDocument();
+    expect(screen.queryByText('https://first.example.test/mcp')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('MCP 服务列表')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '返回能力中心' }));
+    fireEvent.click(await screen.findByRole('button', { name: '示例 Skill' }));
+    expect(await screen.findByText('D:/synthetic/skill')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Skills 列表')).not.toBeInTheDocument();
+  });
+  it('opens the Baidu search template from network configuration without saving or connecting', async () => {
+    const upsert = vi.fn(async () => ({ version: 1, extensions: [], bindings: [] }));
+    const connectMcp = vi.fn();
+    window.asteriumExtensions = { get: vi.fn(async () => ({ version: 0, extensions: [], bindings: [] })), mcpStatus: vi.fn(async () => []), upsert, remove: vi.fn(), setTrust: vi.fn(), setBinding: vi.fn(), connectMcp, disconnectMcp: vi.fn() };
+    renderSettings('/settings?section=capabilities');
+    const network = within(screen.getByRole('region', { name: '网络配置' }));
+    expect(network.getByRole('article', { name: 'DuckDuckGo Lite' })).toHaveTextContent('公开搜索页面 · 免 Key');
+    expect(network.getByRole('article', { name: 'Bing RSS' })).toHaveTextContent('公开 RSS 搜索 · 免 Key');
+    expect(network.queryByRole('button', { name: /DuckDuckGo Lite|Bing RSS/ })).not.toBeInTheDocument();
+    fireEvent.click(network.getByRole('button', { name: '百度搜索' }));
+    expect(await screen.findByLabelText('服务名称')).toHaveValue('百度搜索');
+    expect(screen.getByText(/搜索工具的 Streamable HTTP/)).toBeInTheDocument();
+    expect(screen.getByLabelText('服务地址')).toHaveValue('');
+    expect(screen.getByLabelText('千帆 API Key')).toHaveValue('');
+    expect(upsert).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('服务地址'), { target: { value: 'https://mcp.example.test/search' } });
+    fireEvent.change(screen.getByLabelText('千帆 API Key'), { target: { value: 'fixture-secret' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存 MCP' }));
+    await waitFor(() => expect(upsert).toHaveBeenCalledWith({
+      expectedVersion: 0, name: '百度搜索', enabled: true,
+      configuration: { type: 'mcp_http', url: 'https://mcp.example.test/search' },
+      secrets: { Authorization: 'Bearer fixture-secret' },
+    }));
+    expect(connectMcp).not.toHaveBeenCalled();
   });
   it('opens the protected profile directory through the desktop bridge', async () => {
     const openProfileDirectory = vi.fn(async () => undefined);
@@ -95,7 +264,7 @@ describe('SettingsPage partner workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: '邀请本地伙伴' }));
     expect(screen.getByText('本地 CLI')).toBeInTheDocument();
     expect(screen.getByText('伙伴配置来源与会话')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /向该伙伴提供用户资料/ })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: /向该伙伴提供用户资料/ })).not.toBeChecked();
     expect(screen.getByLabelText('记忆管理方式')).toHaveValue('self_managed');
     expect(screen.queryByLabelText(/认证信息/)).not.toBeInTheDocument();
     expect(screen.queryByText(/系统 Prompt/)).not.toBeInTheDocument();
@@ -177,10 +346,10 @@ describe('SettingsPage partner workflows', () => {
       onEvent: vi.fn(() => () => undefined),
     };
     renderSettings();
-    fireEvent.click(screen.getByRole('button', { name: '权限和安全' }));
+    fireEvent.click(screen.getByRole('button', { name: '伙伴能力中心' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Brave Search' }));
 
-    expect(await screen.findByText('免 Key 搜索默认可用')).toBeInTheDocument();
-    expect(screen.getByText('始终开启')).toBeInTheDocument();
+    expect(await screen.findByText(/启用后优先搜索 Brave/)).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     const input = screen.getByLabelText(/Brave Search API Key/);
     fireEvent.change(input, { target: { value: 'brave-secret-never-persist' } });
@@ -189,7 +358,10 @@ describe('SettingsPage partner workflows', () => {
     expect(await screen.findByText(/Brave Key 已安全保存/)).toBeInTheDocument();
     expect(saveWebSearchCredential).toHaveBeenCalledWith('brave-secret-never-persist');
     expect(localStorage.getItem(STATE_KEY) ?? '').not.toContain('brave-secret-never-persist');
-    expect(input).toHaveValue('');
+    expect(screen.queryByLabelText(/Brave Search API Key/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '更换 Key' }));
+    expect(screen.getByLabelText(/Brave Search API Key/)).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
 
     fireEvent.click(screen.getByRole('button', { name: '移除 Key' }));
     expect(await screen.findByText(/Brave Key 已移除/)).toBeInTheDocument();
@@ -224,9 +396,9 @@ describe('SettingsPage partner workflows', () => {
     renderSettings();
     fireEvent.click(screen.getByRole('button', { name: '新增伙伴' }));
     fireEvent.click(screen.getByRole('button', { name: '添加新伙伴' }));
-    fireEvent.change(screen.getByLabelText('API 站点'), { target: { value: 'preset-deepseek' } });
+    fireEvent.click(screen.getByRole('button', { name: /^DeepSeek/ }));
     fireEvent.change(screen.getByRole('combobox', { name: '模型' }), { target: { value: 'deepseek-v4-flash' } });
-    fireEvent.change(screen.getByLabelText(/API Key/), { target: { value: 'secret-must-not-persist' } });
+    fireEvent.change(screen.getByLabelText('API Key'), { target: { value: 'secret-must-not-persist' } });
     fireEvent.change(screen.getByLabelText(/显示名称/), { target: { value: '本地新伙伴' } });
     fireEvent.change(screen.getByLabelText('称呼或 @ 名称'), { target: { value: '新伙伴' } });
     fireEvent.click(screen.getByRole('button', { name: '添加 API 伙伴' }));
@@ -240,6 +412,33 @@ describe('SettingsPage partner workflows', () => {
     expect(unload.defaultPrevented).toBe(false);
   });
 
+  it('keeps saved temperature precision and can return the slider to the model default', () => {
+    const model: ApiModel = {
+      id: 'test-model', serviceId: 'test-service', model: 'test-model', name: '测试模型',
+      tools: true, images: true, settings: { autoCompact: false, temperature: 0.125, topP: 0.8 },
+    };
+    const onChange = vi.fn<(value: ApiModel) => void>();
+    const onError = vi.fn();
+    const view = render(<ApiModelAdvanced value={model} onChange={onChange} onError={onError} />);
+
+    fireEvent.click(screen.getByText('高级模型设置'));
+    const slider = screen.getByRole('slider', { name: '温度' });
+    expect(slider).toHaveValue('0.125');
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.change(slider, { target: { value: '1.376' } });
+    const adjusted = onChange.mock.calls[0][0];
+    expect(adjusted.settings).toEqual({ autoCompact: false, temperature: 1.38, topP: 0.8 });
+    view.rerender(<ApiModelAdvanced value={adjusted} onChange={onChange} onError={onError} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '恢复默认' }));
+    const cleared = onChange.mock.calls[1][0];
+    expect(cleared.settings).toEqual({ autoCompact: false, temperature: undefined, topP: 0.8 });
+    view.rerender(<ApiModelAdvanced value={cleared} onChange={onChange} onError={onError} />);
+    expect(slider).toHaveAttribute('aria-valuetext', '使用模型默认');
+    expect(screen.getByRole('button', { name: '恢复默认' })).toBeDisabled();
+  });
+
   it('persists DeepSeek thinking controls, default-on image input and the authorized Agent workspace', async () => {
     const selectWorkspace = vi.fn(async () => ({ grantId: 'api-workspace-grant', displayPath: 'K:\\API Agent 工作区' }));
     window.asteriumAgents = {
@@ -251,15 +450,15 @@ describe('SettingsPage partner workflows', () => {
     renderSettings();
     fireEvent.click(screen.getByRole('button', { name: '新增伙伴' }));
     fireEvent.click(screen.getByRole('button', { name: '添加新伙伴' }));
-    fireEvent.change(screen.getByLabelText('API 站点'), { target: { value: 'preset-deepseek' } });
+    fireEvent.click(screen.getByRole('button', { name: /^DeepSeek/ }));
     fireEvent.change(screen.getByRole('combobox', { name: '模型' }), { target: { value: 'deepseek-v4-flash' } });
-    fireEvent.change(screen.getByLabelText(/API Key/), { target: { value: 'temporary-secret' } });
+    fireEvent.change(screen.getByLabelText('API Key'), { target: { value: 'temporary-secret' } });
     fireEvent.change(screen.getByLabelText(/显示名称/), { target: { value: 'Agent 测试伙伴' } });
     fireEvent.change(screen.getByLabelText('称呼或 @ 名称'), { target: { value: '测试伙伴' } });
     fireEvent.change(screen.getByLabelText('思考模式'), { target: { value: 'enabled' } });
     fireEvent.change(screen.getByLabelText('思考强度'), { target: { value: 'max' } });
     fireEvent.click(screen.getByText('高级模型设置'));
-    expect(screen.getByRole('checkbox', { name: '启用聊天图片输入' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: '启用聊天图片输入' })).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: '添加工作目录' }));
     expect(await screen.findByText('K:\\API Agent 工作区')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '添加 API 伙伴' }));
@@ -362,9 +561,9 @@ describe('SettingsPage partner workflows', () => {
     renderSettings();
     fireEvent.click(screen.getByRole('button', { name: '新增伙伴' }));
     fireEvent.click(screen.getByRole('button', { name: '添加新伙伴' }));
-    fireEvent.change(screen.getByLabelText('API 站点'), { target: { value: 'preset-deepseek' } });
+    fireEvent.click(screen.getByRole('button', { name: /^DeepSeek/ }));
     fireEvent.change(screen.getByRole('combobox', { name: '模型' }), { target: { value: 'deepseek-v4-flash' } });
-    fireEvent.change(screen.getByLabelText(/API Key/), { target: { value: 'temporary-key' } });
+    fireEvent.change(screen.getByLabelText('API Key'), { target: { value: 'temporary-key' } });
     const modelInput = screen.getByRole('combobox', { name: /^模型/ });
     fireEvent.focus(modelInput);
     expect(listApiModels).not.toHaveBeenCalled();
@@ -889,9 +1088,9 @@ describe('SettingsPage partner workflows', () => {
     renderSettings();
     fireEvent.click(screen.getByRole('button', { name: /测试伙伴 C的头像/ }));
     fireEvent.click(screen.getByRole('button', { name: '编辑' }));
-    fireEvent.change(screen.getByLabelText('API 站点'), { target: { value: 'preset-deepseek' } });
+    fireEvent.click(screen.getByRole('button', { name: /^DeepSeek/ }));
     fireEvent.change(screen.getByRole('combobox', { name: '模型' }), { target: { value: 'deepseek-v4-flash' } });
-    fireEvent.change(screen.getByLabelText(/API Key/), { target: { value: 'replacement-secret' } });
+    fireEvent.change(screen.getByLabelText('API Key'), { target: { value: 'replacement-secret' } });
     fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
 
     const dialog = screen.getByRole('dialog', { name: '确认更新敏感配置？' });

@@ -329,8 +329,7 @@ async function lifecycleEvents() { return (await readFile(lifecycle, 'utf8').cat
 async function calls() { return (await lifecycleEvents()).filter(e => e.event === 'call'); }
 
 async function openManager() {
-  await page.getByRole('button', { name: '插件', exact: true }).click();
-  await page.getByRole('button', { name: '管理 MCP', exact: true }).click();
+  await page.evaluate(() => { globalThis.location.hash = '#/settings/partners?section=mcp'; });
   await page.getByRole('heading', { name: 'MCP 管理', exact: true }).waitFor();
   await page.getByRole('button', { name: '添加 MCP', exact: true }).waitFor();
 }

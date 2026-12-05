@@ -45,7 +45,7 @@ function installWorkspaceMismatch() {
 
 function installAgentBridge() {
   const sendLocalCliMessage = vi.fn(async (
-    _adapterType: 'claude_code' | 'codex_cli',
+    _adapterType: import('../../src/shared/agentProtocol').LocalCliAdapterType,
     _partnerId: string,
     _partnerRootGrantId: string | undefined,
     _grantIds: string[],

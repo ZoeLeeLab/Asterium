@@ -1,4 +1,5 @@
 import type { ProjectRunChange, ProjectRunChangeRead, ProjectRunChangeContent } from './projectRunChanges';
+import type { PartnerBundleApi } from './partnerBundle';
 import type { ProjectBrowseRequest, ProjectBrowseResult } from './projectBrowser';
 import type {
   ApiModelSummary,
@@ -129,6 +130,8 @@ export interface AsteriumAgentsApi {
   getSessionStatus?: (target: import('./sessionCommands').SessionCommandTarget) => Promise<import('./sessionCommands').SessionStatus>;
   executeSessionCommand?: (request: import('./sessionCommands').SessionCommandRequest) => Promise<import('./sessionCommands').SessionCommandResult>;
   compactSession?: (request: import('./sessionCompaction').SessionCompactRequest) => Promise<import('./sessionCompaction').SessionCompactResult>;
+  detectAntigravity?: () => Promise<import('./agentProtocol').AntigravityDetectionResult>;
+  chooseAntigravity?: () => Promise<import('./agentProtocol').AntigravityDetectionResult | undefined>;
   detectClaude: () => Promise<ClaudeDetectionResult>;
   detectCodex?: () => Promise<CodexDetectionResult>;
   listCodexModels?: (request: import('./codexModels').CodexModelListRequest) => Promise<import('./codexModels').CodexModelOption[]>;
@@ -148,7 +151,7 @@ export interface AsteriumAgentsApi {
   getPartnerWorkspace?: (partnerId: string) => Promise<PartnerWorkspaceState>;
   onPartnerWorkspaceChanged?: (listener: (state: PartnerWorkspaceState) => void) => () => void;
   sendClaudeMessage: (partnerId: string, partnerRootGrantId: string | undefined, workspaceGrantIds: string[], command: SendMessageCommand) => Promise<SendMessageReceipt>;
-  sendLocalCliMessage?: (adapterType: 'claude_code' | 'codex_cli', partnerId: string, partnerRootGrantId: string | undefined, workspaceGrantIds: string[], command: SendMessageCommand, codexRuntimeId?: string, codexRuntimeEnvironment?: CodexRuntimeInfo['environment']) => Promise<SendMessageReceipt>;
+  sendLocalCliMessage?: (adapterType: import('./agentProtocol').LocalCliAdapterType, partnerId: string, partnerRootGrantId: string | undefined, workspaceGrantIds: string[], command: SendMessageCommand, codexRuntimeId?: string, codexRuntimeEnvironment?: CodexRuntimeInfo['environment']) => Promise<SendMessageReceipt>;
   cancelRun: (command: CancelRunCommand) => Promise<void>;
   sendGuidance?: (command: SendGuidanceCommand) => Promise<SendGuidanceResult>;
   resumeSession: (command: ResumeSessionCommand) => Promise<void>;
@@ -165,6 +168,7 @@ export interface AsteriumAgentsApi {
     trashPartnerProfile?: (partnerId: string) => Promise<boolean>;
   saveUserProfile?: (profile: { displayName: string; introduction: string; updatedAt: string; revision?: string }) => Promise<{ displayName: string; introduction: string; updatedAt: string; revision?: string }>;
   openProfileDirectory?: () => Promise<void>;
+  partnerBundle?: PartnerBundleApi;
   onPartnerProfilesChanged?: (listener: (profiles: PartnerProfilesSyncResult) => void) => () => void;
   apiCredentialStatus?: (credentialRef: string) => Promise<CredentialStatus>;
   deleteApiCredential?: (credentialRef: string) => Promise<void>;
@@ -179,6 +183,9 @@ export interface AsteriumAgentsApi {
   deleteBridgeCredential?: (credentialRef: string) => Promise<void>;
   testExistingThread?: (connection: ExistingThreadConnection) => Promise<ExistingThreadConnectionStatus>;
   watchExistingThread?: (partnerId: string, connection: ExistingThreadConnection) => Promise<ExistingThreadConnectionStatus>;
+  externalThreadList?: (site: import('./externalThreads').ExternalThreadSite) => Promise<import('./externalThreads').ExternalThreadSummary[]>;
+  externalThreadRead?: (connection: import('./externalThreads').ExternalThreadConnection) => Promise<import('./externalThreads').ExternalThreadSnapshot>;
+  externalThreadSend?: (connection: import('./externalThreads').ExternalThreadConnection, command: SendMessageCommand) => Promise<SendMessageReceipt>;
   stopExistingThreadWatch?: (partnerId: string) => Promise<void>;
   getExistingThreadFileCapabilities?: (connection: ExistingThreadConnection) => Promise<import('./cyberBossChatAttachments').CyberBossChatFileCapabilities | undefined>;
   sendExistingThreadMessage?: (connection: ExistingThreadConnection, command: SendMessageCommand) => Promise<SendMessageReceipt>;

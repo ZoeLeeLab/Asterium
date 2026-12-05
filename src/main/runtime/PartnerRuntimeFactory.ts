@@ -14,6 +14,7 @@ import { executionGatewayFor, nativeExecutionGateway } from '../execution/Execut
 import type { ApiProviderRegistry } from '../api/ApiProviderRegistry';
 import { ApiWebTools } from '../api/ApiWebTools';
 import { ApiPartnerAdapter } from '../adapters/ApiPartnerAdapter';
+import { AntigravityAdapter } from '../adapters/AntigravityAdapter';
 import { ClaudeCodeAdapter } from '../adapters/ClaudeCodeAdapter';
 import { CodexCliAdapter } from '../adapters/CodexCliAdapter';
 import { CyberBossBridgeClient } from '../adapters/CyberBossBridgeClient';
@@ -50,7 +51,8 @@ export interface ExistingThreadRuntimeRequest {
 }
 
 export interface LocalRuntimeRequest {
-  adapterType: 'claude_code' | 'codex_cli';
+  adapterType: import('../../shared/agentProtocol').LocalCliAdapterType;
+  antigravityData?: { directory: string; proxy?: string };
   adapterKey: string;
   executablePath: string;
   partnerRoot: string;
@@ -119,7 +121,7 @@ export class PartnerRuntimeFactory {
     });
   }
 
-  async getExisting(request: ExistingThreadRuntimeRequest, onReply?: ConstructorParameters<typeof ExistingThreadAdapter>[2]) {
+  async getExisting(request: ExistingThreadRuntimeRequest, onReply?: ConstructorParameters<typeof ExistingThreadAdapter>[2], onUserTurn?: ConstructorParameters<typeof ExistingThreadAdapter>[4]) {
     const adapterKey = `existing_thread:${request.partnerId}:${request.credentialRef}:${request.threadId}`;
     let adapter = this.options.host.get(adapterKey);
     if (adapter) return adapter;
@@ -140,7 +142,7 @@ export class PartnerRuntimeFactory {
       } catch {
         throw new Error('CYBERBOSS_CHAT_ATTACHMENT_UNAVAILABLE');
       }
-    });
+    }, onUserTurn);
     return this.options.host.set(adapterKey, adapter);
   }
 
@@ -152,6 +154,12 @@ export class PartnerRuntimeFactory {
         adapter.replaceRuntimeWorkspaceRoots?.(request.additionalDirectories);
       }
       return adapter;
+    }
+    if (request.adapterType === 'antigravity_acp') {
+      if (!request.antigravityData) throw new Error('ANTIGRAVITY_CONFIGURATION_REQUIRED');
+      return this.options.host.set(request.adapterKey, new AntigravityAdapter(
+        request.executablePath, request.partnerRoot, request.antigravityData.directory, request.antigravityData.proxy,
+      ));
     }
     const resolveAttachment = (attachmentId: string, conversationId: string) => this.options.attachments.pathFor(attachmentId, conversationId);
     adapter = request.adapterType === 'codex_cli'

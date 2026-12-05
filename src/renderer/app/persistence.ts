@@ -1,3 +1,4 @@
+import { isExternalThreadProvider } from '../../shared/externalThreads';
 import { createInitialState } from '../data/initialState';
 import { COMMON_IMAGE_MIME_TYPES, type AttachmentCapabilities, type MemoryManagementMode, type MessageAttachment, type PermissionMode, type RuntimeModelObservation } from '../../shared/agentProtocol';
 import type { MessageQuote, Partner, ProjectFile, PrototypeState, PublicIdentity, TaskItem, ThemeMode, UserProfile } from '../types/domain';
@@ -178,11 +179,11 @@ function normalizePartner(value: unknown): Partner | null {
     return {
     ...common,
     sourceMode: 'local_cli',
-    adapterType: value.adapterType === 'codex_cli' ? 'codex_cli' : 'claude_code',
+    adapterType: value.adapterType === 'antigravity_acp' ? 'antigravity_acp' : value.adapterType === 'codex_cli' ? 'codex_cli' : 'claude_code',
     location: value.location === 'remote' ? 'remote' : 'local',
     sessionMode: value.sessionMode === 'resume' ? 'resume' : 'new',
     connectionLabel: text(value.connectionLabel, '本机 CLI'),
-    connectionKind: value.connectionKind === 'local_codex' ? 'local_codex' : value.connectionKind === 'local_claude' ? 'local_claude' : 'mock',
+    connectionKind: value.adapterType === 'antigravity_acp' && value.connectionKind === 'local_antigravity' ? 'local_antigravity' : value.connectionKind === 'local_codex' ? 'local_codex' : value.connectionKind === 'local_claude' ? 'local_claude' : 'mock',
     ...(text(value.cliVersion) ? { cliVersion: text(value.cliVersion) } : {}),
     ...(text(value.claudeVersion) ? { claudeVersion: text(value.claudeVersion) } : {}),
     ...(text(value.executableLabel) ? { executableLabel: text(value.executableLabel) } : {}),
@@ -206,8 +207,8 @@ function normalizePartner(value: unknown): Partner | null {
     return {
     ...common,
     sourceMode: 'existing_thread',
-    serviceType: value.serviceType === 'custom' ? 'custom'
-      : value.serviceType === 'cyberboss_local' ? 'cyberboss_local' : 'cyberboss_server',
+    serviceType: value.serviceType === 'custom' || value.serviceType === 'cyberboss_local' || isExternalThreadProvider(value.serviceType)
+      ? value.serviceType : 'cyberboss_server',
     serviceUrl: text(value.serviceUrl),
     threadId: text(value.threadId),
     ...(text(value.workspaceRoot) ? { workspaceRoot: text(value.workspaceRoot) } : {}),

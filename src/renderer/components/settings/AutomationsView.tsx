@@ -73,7 +73,7 @@ export function AutomationsView() {
   const runs = (view?.runs ?? []).filter(r => !selected || r.automationId === selected).slice().reverse();
   return <>
     <header className="settings-heading"><div><span><Clock3 size={24} /></span><div><h1>自动化</h1><p>安排伙伴定时工作，结果回到原对话。</p></div></div><button className="secondary-button" type="button" disabled={!view || busy} onClick={() => begin()}><Plus size={15} />新建自动化</button></header>
-    <div className="automation-view scroll-region">
+    <div className="automation-view">
       {!window.asteriumAutomations && <p className="appearance-notice">请在星丛桌面程序中使用自动化。</p>}
       {error && <p role="alert" className="appearance-notice">{error}</p>}
       {runNowNotice && <p role="status" className="appearance-notice">{runNowNotice}</p>}

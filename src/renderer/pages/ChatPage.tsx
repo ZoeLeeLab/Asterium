@@ -1,7 +1,8 @@
+import { isExternalThreadProvider } from '../../shared/externalThreads';
 import { useImportedCodexWorkspace } from '../app/useImportedCodexWorkspace';
 import { useNativeCodexHistory } from '../app/nativeCodexHistory';
 import { useSingleChatTimeline } from '../app/useSingleChatTimeline';
-import { canRetryCodexMessage, supportsContextHandoff } from '../app/singleChatRuntime';
+import { canRetryCodexMessage, createSingleChatMessage, supportsContextHandoff } from '../app/singleChatRuntime';
 import { ContextHandoffDialog, ContextHandoffDraftCard } from '../components/chat/ContextHandoffDialog';
 import type { CyberBossChatFileCapabilities } from '../../shared/cyberBossChatAttachments';
 import { MessageAttachmentCards } from '../components/chat/MessageAttachmentCards';
@@ -138,7 +139,8 @@ export function ChatPage() {
   const [conversationSearchOpen, setConversationSearchOpen] = useState(false);
   const stopFollowingLatest = useCallback(() => { followLatestMessageRef.current = false; }, []);
   const deferredGuidanceSendingRef = useRef(new Set<string>());
-  const pendingSendRef = useRef<{ key: string; messageId: string; attachments?: MessageAttachment[] } | undefined>(undefined);
+  const pendingSendsRef = useRef(new Map<string, { key: string; messageId: string; attachments?: MessageAttachment[] }>());
+  const [preparingMessages, setPreparingMessages] = useState<Record<string, ChatMessageRow>>({});
   const cancelWorkspaceSendRef = useRef<(() => void) | undefined>(undefined);
   const [overlay, setOverlay] = useState<ChatOverlay>(null);
   const [query, setQuery] = useState('');
@@ -212,6 +214,9 @@ export function ChatPage() {
   const delegationBatches = delegationSnapshot && delegationSnapshot.conversationId === activeConversationId ? delegationSnapshot.batches : emptyDelegationBatches;
   const [delegationError, setDelegationError] = useState('');
   const chatRows = useMemo(() => buildChatRows(activeConversation, delegationBatches), [activeConversation, delegationBatches]);
+  const preparingMessage = activeConversationId ? preparingMessages[activeConversationId] : undefined;
+  const displayedRows = preparingMessage && !chatRows.some(row => row.message.id === preparingMessage.message.id)
+    ? [...chatRows, preparingMessage] : chatRows;
   useEffect(() => {
     const bridge = window.asteriumDelegation;
     if (!activeConversationId || !bridge) return;
@@ -334,9 +339,10 @@ export function ChatPage() {
     && canRetryCodexMessage(activePartner, storedConversation, lastStoredMessage) ? lastStoredMessage : undefined;
   const nativeThreadUnavailable = activeConversation?.nativeThreadState === 'unavailable' || activeConversation?.nativeThreadState === 'deleted';
   const canRegenerate = !activeConversation?.importedCodexThread && !historyDetached && !chatHistoryLoading && activePartner?.sourceMode !== 'existing_thread'
+    && !(activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'antigravity_acp')
     && !compacting && !retryableCodexMessage
     && !activeConversation?.activeRun && !activeConversation?.isDisabled && !workspaceMismatch && !latestUserMessage?.isGuidance;
-  const cyberBossChat = activePartner?.sourceMode === 'existing_thread';
+  const cyberBossChat = activePartner?.sourceMode === 'existing_thread' && !isExternalThreadProvider(activePartner.serviceType);
   const cyberBossConnected = cyberBossChat && !activePartner.isPrototype && activePartner.configured && activePartner.connectionStatus === 'connected';
   const cyberBossPartnerId = cyberBossConnected ? activePartner.id : undefined;
   const cyberBossServiceUrl = cyberBossConnected ? activePartner.serviceUrl : undefined;
@@ -384,29 +390,47 @@ export function ChatPage() {
 
   const commitAndSend = async (content: string, pending: PendingMessageAttachment[], quote?: MessageQuote, workspaceDecision?: WorkspaceSwitchDecision) => {
     if (!activeConversation || (pending.length > 0 && !attachmentsEnabled)) return false;
+    const { id: conversationId } = activeConversation;
+    const selections = pending.map(item => item.selectionId);
+    const key = JSON.stringify([content, selections, quote]);
+    const cached = pendingSendsRef.current.get(conversationId);
+    let prepared = cached?.key === key ? cached : undefined;
+    const message = createSingleChatMessage(content, undefined, prepared?.messageId, quote);
+    // This row stays in the view while the regular send path saves the message and opens the run.
+    const preview: ChatMessageRow = {
+      key: message.id, message: { ...message, status: 'sending' }, batches: [],
+      preparingAttachments: pending.map(item => item.name),
+    };
+    followLatestMessageRef.current = true;
+    historyWindow.returnToLatest();
+    returnToLatestNative();
+    setPreparingMessages(current => ({ ...current, [conversationId]: preview }));
     try {
-      followLatestMessageRef.current = true;
-      const selections = pending.map(item => item.selectionId);
-      const key = JSON.stringify([activeConversation.id, content, selections, quote]);
-      let prepared = pendingSendRef.current;
-      if (prepared?.key !== key) {
-        const messageId = `message-${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`;
-        const attachments = selections.length ? await window.asteriumAttachments?.commit(activeConversation.id, selections, messageId) : undefined;
+      if (activeConversation.importedCodexThread && !await importedWorkspace.check()) return false;
+      if (!prepared) {
+        const attachments = selections.length ? await window.asteriumAttachments?.commit(conversationId, selections, message.id) : undefined;
         if (selections.length && !attachments) return false;
-        prepared = { key, messageId, attachments };
-        pendingSendRef.current = prepared;
+        prepared = { key, messageId: message.id, attachments };
+        if (attachments?.length) pendingSendsRef.current.set(conversationId, prepared);
       }
-      const sent = await sendChatMessage(activeConversation.id, content, prepared.attachments, prepared.messageId, workspaceDecision, quote, activeHandoff);
+      const sent = await sendChatMessage(conversationId, content, prepared.attachments, prepared.messageId, workspaceDecision, quote, activeHandoff);
       if (!sent) return false;
-      pendingSendRef.current = undefined;
+      pendingSendsRef.current.delete(conversationId);
       if (selections.length) void window.asteriumAttachments?.discard(selections).catch(() => undefined);
-      historyWindow.returnToLatest();
-      returnToLatestNative();
-      setPendingQuote(undefined);
-      void window.asteriumAttachments?.list(activeConversation.id).then(setUserAttachments);
+      setPendingQuote(current => current === quote ? undefined : current);
+      void window.asteriumAttachments?.list(conversationId).then(items => {
+        if (previousConversationIdRef.current === conversationId) setUserAttachments(items);
+      }).catch(() => undefined);
       return true;
     } catch {
       return false;
+    } finally {
+      setPreparingMessages(current => {
+        if (current[conversationId] !== preview) return current;
+        const next = { ...current };
+        delete next[conversationId];
+        return next;
+      });
     }
   };
 
@@ -426,10 +450,7 @@ export function ChatPage() {
       setPendingQuote(undefined);
       return true;
     }
-    if (activeConversation?.importedCodexThread) {
-      return importedWorkspace.check().then(available => available && commitAndSend(content, pending, quote));
-    }
-    if (!workspaceMismatch || !activeConversation) return commitAndSend(content, pending, quote);
+    if (!workspaceMismatch || !activeConversation || activeConversation.importedCodexThread) return commitAndSend(content, pending, quote);
     return new Promise<boolean>((resolve) => {
       cancelWorkspaceSendRef.current = () => resolve(false);
       setWorkspaceSendRequest({ conversationId: activeConversation.id, content, pending: [...pending], ...(quote ? { quote } : {}), resolve });
@@ -564,7 +585,7 @@ export function ChatPage() {
     if (!switchedConversation && activeConversation?.activeRun && observer && !observer.takeRecords().length) return;
     root.scrollTop = root.scrollHeight;
     followLatestMessageRef.current = true;
-  }, [activeConversation, activeConversationId]);
+  }, [activeConversation, activeConversationId, preparingMessage]);
 
   useLayoutEffect(() => {
     const list = messageListRef.current;
@@ -1242,7 +1263,7 @@ export function ChatPage() {
               streaming={Boolean(activeConversation.activeRun)} onJump={stopFollowingLatest} />}
             <div className="message-list" ref={messageListRef} onScroll={trackMessageScroll}
               onWheel={event => pageHistoryAtEdge(event.currentTarget, event.deltaY)}>
-              {chatRows.map(({ message, key, batches, receiptOnly }) => {
+              {displayedRows.map(({ message, key, batches, receiptOnly, preparingAttachments }) => {
                 const mine = isAsteriumUser(message.authorId);
                 const author = mine ? undefined : state.partners.find((partner) => partner.id === message.authorId);
                 const isLatestUser = message.id === latestUserMessage?.id;
@@ -1258,7 +1279,7 @@ export function ChatPage() {
                   && (message.runState === undefined || message.runState === 'completed')
                   && (!activeConversation.activeRun || activeConversation.activeRun.runId !== message.runId);
                 const favoriteText = mine ? message.content : quoteText;
-                const canFavorite = Boolean(featherBox.bridge && favoriteText.trim() && !receiptOnly && !message.isStreaming
+                const canFavorite = Boolean(featherBox.bridge && favoriteText.trim() && !receiptOnly && !preparingAttachments && !message.isStreaming
                   && message.runState !== 'running' && editingMessageId !== message.id);
                 const favoriteAuthor = canFavorite ? {
                   id: mine ? userProfile.id : message.authorId,
@@ -1330,6 +1351,7 @@ export function ChatPage() {
                             {message.content && <SelectableMessageText onSelection={favoriteAuthor ? (text, x, y) => openTextSelectionMenu(text, x, y, favoriteAuthor) : undefined}>
                               <MarkdownContent className="message-content--user" onLocalArtifactLink={openLocalArtifactLink}>{message.content}</MarkdownContent>
                             </SelectableMessageText>}
+                            {preparingAttachments?.map((name, index) => <div className="pending-attachment" key={index}><Paperclip size={14} aria-hidden="true" /><span>{name}</span></div>)}
                             <MessageAttachmentCards attachments={message.attachments} conversationId={activeConversation.id} onPreview={(attachment) => void openUserAttachment(attachment.id)} onContextMenu={(attachment, x, y) => { setArtifactMenu(null); setQuoteMenu(null); setAttachmentMenu({ id: attachment.id, x, y }); }} />
                           </> : <TurnTimeline message={message} delegationReceipts={delegationReceipts} partnerName={author?.publicIdentity.displayName ?? '伙伴'} pendingAuthorization={activeConversation.pendingAuthorization} pendingUserInput={activeConversation.pendingUserInput} onResolveAuthorization={(decision, persist) => resolveChatAuthorization(activeConversation.id, decision, persist)} onResolveUserInput={(answers, custom, requestId) => resolveChatUserInput(activeConversation.id, answers, custom, requestId)} onOpenArtifact={openArtifact} onLocalArtifactLink={openLocalArtifactLink} onArtifactContextMenu={openArtifactMenu} onLocalArtifactContextMenu={openLocalArtifactMenu} onQuoteSelection={canQuote || favoriteAuthor ? (text, x, y) => openTextSelectionMenu(text, x, y, favoriteAuthor, canQuote ? message : undefined) : undefined} />}
                         </div>
@@ -1340,7 +1362,7 @@ export function ChatPage() {
                         <button className="text-button" type="button" disabled={chatHistorySaving} onClick={() => void retryCodexMessage(activeConversation.id, message.id)}>重试</button>
                       </div>}
                       {showStreamTail && <span className="stream-tail" role="status" aria-label={`${author?.publicIdentity.displayName ?? '伙伴'}仍在工作`}><i /><i /><i /></span>}
-                      {!receiptOnly && <div className="message-actions">
+                      {!receiptOnly && !preparingAttachments && <div className="message-actions">
                         <button className={copiedMessageId === message.id ? 'copied' : ''} type="button" onClick={() => void copyMessage(message)} title="复制本段对话">{copiedMessageId === message.id ? <Check size={14} /> : <Copy size={14} />}<span>{copiedMessageId === message.id ? '已复制' : '复制'}</span></button>
                         {favoriteAuthor && <button type="button" onClick={() => void featherBox.save({ text: favoriteText, author: favoriteAuthor })} title="收藏到片羽匣"><Feather size={14} /><span>收藏</span></button>}
                         {canQuote && <button type="button" onClick={() => quoteWholeMessage(message)} title="引用这段回复"><Quote size={14} /><span>引用</span></button>}
@@ -1403,6 +1425,7 @@ export function ChatPage() {
           draftKey={activeConversation ? `chat:${activeConversation.id}` : undefined}
           placeholder={canStageGuidance ? `输入补充要求，Enter 后暂存…` : importedDirectoryUnavailable ? '请先重新选择工作目录' : nativeThreadUnavailable ? '原生线程暂不可用，请先查看上方提示' : workspaceMismatch ? '发送时将确认切换到当前工作区的新 session' : activeConversation?.isDisabled ? '这条会话已停用' : activeConversation ? `给 ${activePartner?.publicIdentity.displayName ?? '伙伴'} 发送消息…` : '请先新建一段对话'}
           onSend={sendWithAttachments}
+          clearOnSubmit={(!workspaceMismatch || Boolean(activeConversation?.importedCodexThread)) && !activeConversation?.activeRun}
           busy={Boolean(activeConversation?.activeRun) || compacting}
           allowBusySend={canStageGuidance && !compacting}
           pendingGuidance={pendingGuidance}
@@ -1724,6 +1747,7 @@ interface ChatMessageRow {
   message: Message;
   batches: DelegationBatchView[];
   receiptOnly?: true;
+  preparingAttachments?: string[];
 }
 
 function buildChatRows(conversation: Conversation | undefined, batches: DelegationBatchView[]): ChatMessageRow[] {

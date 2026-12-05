@@ -18,6 +18,8 @@ const blockedNames = new Set([
 
 // Public documentation references, protocol endpoints and standard XML namespaces used by contract tests.
 const publicHosts = new Set([
+  'aca.bce.baidu.com',
+  'antigravity.google',
   'api-docs.deepseek.com', 'api.anthropic.com', 'api.deepseek.com', 'api.github.com',
   'api.moonshot.cn', 'api.openai.com', 'api.search.brave.com', 'api.siliconflow.cn',
   'code.claude.com', 'developers.openai.com', 'docs.github.com', 'docs.siliconflow.cn',

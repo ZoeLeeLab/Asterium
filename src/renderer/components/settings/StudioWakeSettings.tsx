@@ -1,10 +1,11 @@
+import { SwitchInput } from '../ui/SwitchInput';
 import { useEffect, useRef, useState } from 'react';
 import type { StudioWakeAction, StudioWakeEntry, StudioWakeStatus } from '../../../shared/studioWakeControl';
 import type { Partner } from '../../types/domain';
 
 const labels = { waiting: '等待接入就绪', requesting: '正在请求服务器', unknown: '请求结果未确认', unavailable: '服务器尚未支持', stopped: '连接已停止', connecting: '正在建立连接', connected: '已连接' };
 
-export function StudioWakeSettings({ partners }: { partners: Partner[] }) {
+export function StudioWakeSettings({ partners, initiallyOpen }: { partners: Partner[]; initiallyOpen?: boolean }) {
   const api = window.asteriumStudioWake;
   const [status, setStatus] = useState<StudioWakeStatus>();
   const [partnerId, setPartnerId] = useState('');
@@ -31,7 +32,7 @@ export function StudioWakeSettings({ partners }: { partners: Partner[] }) {
     } finally { locked.current = false; setBusy(false); }
   }
   const control = (action: StudioWakeAction, triggerId?: string) => void perform(() => api.control(selectedId, action, triggerId));
-  return <details className="form-section studio-wake-settings">
+  return <details className="form-section studio-wake-settings" open={initiallyOpen}>
     <summary>群聊自动唤醒 · {entry ? labels[entry.state] : '尚未配置'}</summary>
     <p>让群消息提醒伙伴回到原线程。需要服务器安装群唤醒接口，沿用现有小门登录。</p>
     <label>唤醒伙伴<select aria-label="群唤醒伙伴" value={selectedId} disabled={busy || !candidates.length} onChange={(event) => setPartnerId(event.target.value)}>
@@ -69,7 +70,7 @@ function WakeBindingForm({ entry, busy, onSave }: { entry?: StudioWakeEntry; bus
   const [connect, setConnect] = useState(entry?.connectOnLaunch ?? true);
   return <div>
     <label>服务器连接绑定 ID<input value={id} maxLength={200} disabled={busy} placeholder="由服务器侧配置提供" onChange={(event) => setId(event.target.value)} /></label>
-    <label className="studio-wake-launch"><input type="checkbox" checked={connect} disabled={busy} onChange={(event) => setConnect(event.target.checked)} />星丛启动后连接一次</label>
+    <label className="studio-wake-launch"><SwitchInput checked={connect} disabled={busy} onChange={(event) => setConnect(event.target.checked)} />星丛启动后连接一次</label>
     <button type="button" className="secondary-button" disabled={busy || !id.trim()} onClick={() => onSave(id.trim(), connect)}>保存唤醒绑定</button>
   </div>;
 }

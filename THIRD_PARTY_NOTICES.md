@@ -27,6 +27,14 @@ The collected texts cover React and React DOM, React Router, React Markdown, rem
 - The local `khroma` license text is MIT despite missing license metadata. `duck`'s local two-condition BSD text is retained without relying only on its generic metadata label.
 - `isarray` supplies its MIT text in its README. `standardwebhooks`' JavaScript library MIT notice is obtained from the `libraries/LICENSE` at its verified published source revision, not the different license at the repository root. Evidence is recorded with the collection.
 
+### API site icons
+
+The bundled website icons identify their respective API presets in the site picker. The marks and artwork belong to their respective owners.
+
+- [DeepSeek API documentation favicon](https://api-docs.deepseek.com/img/favicon.svg)
+- [OpenAI favicon](https://openai.com/favicon.svg) and [OpenAI design guidelines](https://openai.com/brand/)
+- [SiliconFlow website favicon](https://framerusercontent.com/images/zeLtigS2vdf9RnjlY87AvwUBckM.png) and [SiliconFlow brand resources](https://www.siliconflow.com/about)
+
 ### ELK layout code
 
 Mermaid includes `elkjs` 0.9.3, licensed under EPL-2.0. Its upstream release identifies ELK 0.9.1 plus the port-placement change in ELK PR 955. Fixed wrapper, Java baseline, patch and preferred-source references are listed in SOURCES.md; no byte-identical rebuild is claimed. ELK is not relicensed as Asterium code.
