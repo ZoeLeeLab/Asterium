@@ -4,7 +4,9 @@
 >
 > 保留关系与记忆，也让 Codex、Claude Code 和不同模型一起把想法做出来。
 
-[下载 Beta.10](https://github.com/ZoeLeeLab/Asterium/releases/tag/v0.1.0-beta.10) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
+[下载已发布版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
+
+`main` 当前包含待发布的 Beta.10 更新，公开安装包以发行页为准。
 
 星丛是一款面向长期 AI 伙伴与多 Agent 协作的 Windows 桌面应用。
 
@@ -100,7 +102,7 @@
 
 ### 1. 下载并安装
 
-前往 [Beta.10 发行页](https://github.com/ZoeLeeLab/Asterium/releases/tag/v0.1.0-beta.10)，下载 Windows x64 安装包。已安装 Beta.8 或更早版本的用户可在「关于」中开启「接收测试版更新」，再点击「检查更新」。发行页也提供对应源码包和 SHA-256 校验文件。
+前往 [发行页](https://github.com/ZoeLeeLab/Asterium/releases)，下载已发布版本的 Windows x64 安装包。已有 Beta 用户可在「关于」中开启「接收测试版更新」，再点击「检查更新」。发行页也提供对应源码包和 SHA-256 校验文件。
 
 当前安装包尚未进行代码签名，Windows 或浏览器可能提示“未知发布者”或“下载不常见”。请从本仓库的 Releases 下载，并核对发行页提供的哈希。
 
