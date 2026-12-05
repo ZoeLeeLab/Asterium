@@ -1,5 +1,7 @@
 {
   "docs/images/single-chat-rainy-study-dark.jpg": "68d59b4f1b10815af1bbe99da15a00eb5a00bd07534dec914455c7ebc7b31a3e",
   "docs/images/studio-rainy-study-light.jpg": "ec032fdc97852965c776742a6b259116d44a9cc0a76974bdc84fbec534d2656a",
-  "src/renderer/assets/api-site-logos/siliconflow.png": "05cccf1df0b982b3cae5cc56e57116e98b700befcd32afc7d61bfb7651ebaee8"
+  "src/renderer/assets/api-site-logos/siliconflow.png": "05cccf1df0b982b3cae5cc56e57116e98b700befcd32afc7d61bfb7651ebaee8",
+  "docs/images/partner-capabilities-beta10.png": "4a64663827a28850b45394f8966dcd3b20d47d6a8edb606246e055fc90ea2108",
+  "docs/images/desktop-reminder-cards-beta10.png": "d3489443a2b4a2283cbe13d9203ccab428acd39ed7a3d4440362e50aa430cd21"
 }
