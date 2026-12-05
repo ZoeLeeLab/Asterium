@@ -68,7 +68,21 @@
     "src/preload/startupPreload.ts",
     "src/renderer/startup.html",
     "src/renderer/startup.tsx",
-    "src/renderer/app/App.tsx"
+    "src/renderer/app/App.tsx",
+    "src/main/settings/DesktopNotificationCards.ts",
+    "src/main/settings/notificationCardWindow.ts",
+    "src/shared/notificationCards.ts",
+    "src/preload/notificationPreload.ts",
+    "src/renderer/notification.html",
+    "src/renderer/notification.tsx",
+    "src/renderer/components/notifications/NotificationCards.tsx",
+    "src/renderer/components/notifications/useNotificationAppearance.ts",
+    "src/renderer/components/ui/SegmentedControl.tsx",
+    "src/renderer/components/settings/PartnerCapabilitiesView.tsx",
+    "src/renderer/components/settings/CapabilityConfigurationCards.tsx",
+    "src/renderer/components/settings/CapabilityConfigurationDetail.tsx",
+    "src/renderer/components/settings/partnerBuiltInCapabilities.ts",
+    "src/renderer/components/layout/WorkspaceShortcuts.tsx"
   ],
   "tests": [
     "tests/unit/generalSettings.test.ts",
@@ -108,7 +122,12 @@
     "tests/renderer/StartupStatus.test.tsx",
     "tests/startup-responsiveness-smoke.mjs",
     "tests/unit/startupWindowService.test.ts",
-    "tests/startup-window-electron.mjs"
+    "tests/startup-window-electron.mjs",
+    "tests/unit/desktopNotificationCards.test.ts",
+    "tests/renderer/WorkspaceShortcuts.test.tsx",
+    "tests/renderer/SettingsPage.test.tsx",
+    "tests/renderer/McpSettingsView.test.tsx",
+    "tests/renderer/SkillSettingsView.test.tsx"
   ],
   "docs": [
     "docs/release-status.md",
@@ -131,9 +150,11 @@
     "docs/development-data-isolation-progress.md",
     "docs/development-data-isolation-s5.md",
     "docs/startup-responsiveness.md",
-    "docs/startup-window-handoff.md"
+    "docs/startup-window-handoff.md",
+    "docs/ui-guidelines.md",
+    "docs/releases/0.1.0-beta.10.md"
   ],
-  "lastVerifiedCommit": "3c73e73644e5e9b98b3010140b7994f69c20508b"
+  "lastVerifiedCommit": "8d2d72855667772921c0d60877f5a2f64efc5cb5"
 }
 ---
 
@@ -249,10 +270,12 @@ lastVerifiedCommit 保留原已提交基线，不代表本轮未提交实现已�
 
 可配置能力分为 MCP、Skills 和网络配置。群聊 MCP 接入和群聊自动唤醒共用一张卡，扩展详情可返回总览。DuckDuckGo Lite 和 Bing RSS 的连接说明直接显示在卡片上。API 工具的运行中和结束提示按实际出现的文案同一行展示。
 
-开发中的入口为 [伙伴能力中心](../../../src/renderer/components/settings/PartnerCapabilitiesView.tsx) 和 [能力展示规则](../../../src/renderer/components/settings/partnerBuiltInCapabilities.ts)，提交代码基线后再更新上方已验证提交的索引。
+入口为 [伙伴能力中心](../../../src/renderer/components/settings/PartnerCapabilitiesView.tsx) 和 [能力展示规则](../../../src/renderer/components/settings/partnerBuiltInCapabilities.ts)。
 
 ## 桌面卡片提醒与共用控件
 
 通用设置的“桌面提醒”提供桌面卡片与系统通知两种呈现方式，保留任务完成、等待审批及自动化失败的分类设置，并提供预览按钮。默认卡片由独立窗口显示，跟随主题和文字偏好，点击后使用原有通知导航返回对应目标。普通卡片约八秒收起，悬停时暂停，审批处理或对应运行结束后收起。窗口延迟创建，队列有界，退出时统一清理。
 
-界面采用共用滑动开关与分段选择。内置能力类别、显示模式、思考模式及通用设置中的少量固定选项使用分段选择。MCP 和 Skill 的伙伴绑定使用开关，每周日期使用多选按钮。批量操作保留复选框。设置分区同步路由，单聊与群聊入口统一命名为“伙伴能力中心”，群聊 MCP 保留独立配置入口。规范与验收范围见 [UI 规范](../../ui-guidelines.md)。本段的新代码索引在代码提交存在并完成检查后追加绑定。
+界面采用共用滑动开关与分段选择。内置能力类别、显示模式、思考模式及通用设置中的少量固定选项使用分段选择。MCP 和 Skill 的伙伴绑定使用开关，每周日期使用多选按钮。批量操作保留复选框。设置分区同步路由，单聊与群聊入口统一命名为“伙伴能力中心”，群聊 MCP 保留独立配置入口。规范与验收范围见 [UI 规范](../../ui-guidelines.md)。
+
+桌面卡片与共用控件核验绑定代码提交 `8d2d72855667772921c0d60877f5a2f64efc5cb5`：完整自动测试 307 个文件、2206 项通过，另有 2 项既有待办。隔离打包窗口验证通用设置保存重载、卡片专用桥接、不抢焦点、关闭及回到主窗口、托盘与二次启动恢复，未调用真实模型。浏览器界面检查覆盖单聊与群聊入口、API 表单、通用与外观设置、五套主题、2K 常用可用宽度及 1280px 大字号。普通账户覆盖安装与真实业务通知继续人工观察，冻结候选的打包验收另记。
