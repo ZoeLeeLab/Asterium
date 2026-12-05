@@ -52,7 +52,7 @@
 
 按接入方式查看内置能力，在同一处配置 MCP、Skills 与联网方式。
 
-![Beta.10 雨窗书房主题下的伙伴能力中心](docs/images/partner-capabilities-beta10.png)
+![Beta.10 爱丽丝梦游仙境深色主题下的伙伴能力中心](docs/images/partner-capabilities-beta10.png)
 
 ### 桌面提醒
 
@@ -60,7 +60,7 @@
 
 ![Beta.10 桌面提醒卡片示例](docs/images/desktop-reminder-cards-beta10.png)
 
-截图为雨窗书房主题界面示例，新增的能力中心与提醒截图使用合成资料。首次启动时为默认主题，工作台为空。
+截图展示雨窗书房与爱丽丝梦游仙境主题，能力中心与提醒截图使用合成资料。首次启动时为默认主题，工作台为空。
 
 ## 你可以用星丛做什么
 
