@@ -18,7 +18,7 @@ it('notifies once in the background, consumes foreground or disabled events and 
   t.settings.notifications.completed = false; t.service.agent(event({ runId: 'disabled' })); t.settings.notifications.completed = true; t.service.agent(event({ runId: 'disabled' }));
   t.service.agent(event({ runId: 'old', occurredAt: new Date(now - 1).toISOString() })); expect(t.show).not.toHaveBeenCalled();
   t.service.agent(event({ runId: 'new' })); t.service.agent(event({ runId: 'new' })); expect(t.show).toHaveBeenCalledOnce();
-  expect(t.show.mock.calls[0][0]).toEqual({ title: '星丛 · 任务完成', body: '伙伴已完成本次回复。' });
+  expect(t.show.mock.calls[0][0]).toMatchObject({ kind: 'completed', title: '星丛 · 任务完成', body: '伙伴已完成本次回复。' });
 });
 it('keeps notification failures outside task execution', () => {
   const t = setup(); t.supported.mockReturnValue(false); expect(() => t.service.agent(event())).not.toThrow(); expect(t.show).not.toHaveBeenCalled();
@@ -52,4 +52,22 @@ it('deduplicates approval IDs and queues click navigation until the renderer tak
   t.show.mock.calls[0][1](); expect(t.restore).toHaveBeenCalledOnce(); expect(t.navigationReady).toHaveBeenCalledOnce();
   expect(t.service.takeNavigation()).toEqual({ kind: 'conversation', conversationId: 'c' }); expect(t.service.takeNavigation()).toBeUndefined();
   t.service.dispose(); t.show.mock.calls[0][1](); expect(t.restore).toHaveBeenCalledOnce();
+});
+
+it('dismisses approvals after their resolution, run termination and automation confirmation removal', () => {
+  const dismiss = vi.fn();
+  const service = new DesktopNotifications({
+    settings: () => structuredClone(DEFAULT_GENERAL_SETTINGS), background: () => true, supported: () => true,
+    show: vi.fn(), restore: vi.fn(), navigationReady: vi.fn(), dismiss, now: () => now,
+  });
+  service.agent(event({ type: 'authorization.requested', authorizationId: 'first' }));
+  service.agent(event({ type: 'authorization.resolved', authorizationId: 'first' }));
+  expect(dismiss).toHaveBeenCalledWith('approval:p:r:first');
+  service.agent(event({ type: 'authorization.requested', authorizationId: 'second' }));
+  service.agent(event({ type: 'run.cancelled' }));
+  expect(dismiss).toHaveBeenCalledWith('approval:p:r:second');
+  service.confirmations([{ id: 'synthetic-confirmation' } as import('../../src/shared/automations').AutomationConfirmation]);
+  service.confirmations([]);
+  expect(dismiss).toHaveBeenCalledWith('automation-approval:synthetic-confirmation');
+  service.dispose();
 });

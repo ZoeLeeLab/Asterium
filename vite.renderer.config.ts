@@ -22,7 +22,7 @@ export default defineConfig(({ command }) => ({
   build: {
     outDir: '../../.vite/renderer/main_window',
     rollupOptions: {
-      input: { main: 'index.html', startup: 'startup.html', delegationExtraction: 'delegation-extraction.html' },
+      input: { main: 'index.html', startup: 'startup.html', notification: 'notification.html', delegationExtraction: 'delegation-extraction.html' },
     },
   },
 }));

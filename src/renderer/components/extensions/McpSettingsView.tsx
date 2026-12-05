@@ -5,8 +5,6 @@ import type { ApiExtensionSummary, ApiExtensionsSnapshot, McpConnectionStatus } 
 import type { Partner } from '../../types/domain';
 import { Modal } from '../ui/Modal';
 import { mcpDraft, mcpRequest, mcpSettingsError, type McpDraft } from './mcpSettingsForm';
-import { StudioMcpSettings } from '../settings/StudioMcpSettings';
-import { StudioWakeSettings } from '../settings/StudioWakeSettings';
 
 const trustLabels = { untrusted: '未信任', pending: '待首次确认', trusted: '已信任' };
 const connectionLabels = { connecting: '正在连接', ready: '测试连接已就绪', refreshing: '正在刷新目录', closed: '测试连接已关闭', failed: '测试连接失败' };
@@ -112,8 +110,6 @@ export function McpSettingsView({ partners, onDirtyChange, initialSelection }: {
     {(initialSelection !== 'baidu' || !draft) && <header className="settings-heading"><div><span><PlugZap size={24} /></span><div><h3>MCP 管理</h3><p>为 API 伙伴配置扩展服务，并管理共享信任。</p></div></div><button className="secondary-button" type="button" disabled={busy || !api} onClick={() => { setError(''); void refresh(true); }}><RefreshCw size={14} />刷新</button></header>}
     <section className="mcp-settings-view">
       {!initialSelection && <>
-        <StudioMcpSettings partners={partners} />
-        <StudioWakeSettings partners={partners} />
         <p className="mcp-intro">下方 MCP 服务供 API 伙伴绑定。管理测试与伙伴会话分别建立连接，本地测试使用全局沙箱设置和单独授权的工作区。</p>
       </>}
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -150,7 +146,7 @@ export function McpSettingsView({ partners, onDirtyChange, initialSelection }: {
               </section>
               <section className="mcp-card"><h3>可用 API 伙伴</h3><p>为伙伴开启绑定后，才会在允许的模式下提供此服务；共享信任不会自动添加绑定。</p>
                 {!eligible.length && <p className="mcp-empty">暂无可绑定的 API 伙伴。请先在伙伴管理中添加并配置 API 伙伴。</p>}
-                {eligible.map((partner) => <label className="mcp-partner" key={partner.id}><input type="checkbox" disabled={busy} checked={bound.some((binding) => binding.partnerId === partner.id)} onChange={(event) => {
+                {eligible.map((partner) => <label className="mcp-partner" key={partner.id}><SwitchInput disabled={busy} checked={bound.some((binding) => binding.partnerId === partner.id)} onChange={(event) => {
                   const enabled = event.target.checked;
                   void run(async () => {
                     const ids = snapshot.bindings.find((binding) => binding.partnerId === partner.id)?.extensionIds ?? [];

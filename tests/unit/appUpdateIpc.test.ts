@@ -47,6 +47,7 @@ vi.mock('electron', () => ({
   nativeImage: { createFromDataURL: vi.fn() },
   Menu: {},
   Notification: { isSupported: () => false },
+  screen: { on: vi.fn(), removeListener: vi.fn() },
   safeStorage: {},
   shell: {},
   Tray: class {},

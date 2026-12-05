@@ -57,8 +57,8 @@ describe('API MCP settings', () => {
     const s = setup(); await ready();
     expect(s.api.connectMcp).not.toHaveBeenCalled(); expect(s.api.setTrust).not.toHaveBeenCalled();
     expect(screen.getByText('已安全保存：TOKEN')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'API 一' })).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: /已移除|演示/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'API 一' })).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /已移除|演示/ })).not.toBeInTheDocument();
     expect(screen.getByText(/只读、Plan 和工作区限制仍然生效/)).toBeInTheDocument();
   });
 
@@ -105,12 +105,12 @@ describe('API MCP settings', () => {
 
   it('binds/unbinds one MCP without discarding other MCP or future skill bindings', async () => {
     const s = setup([entry], [{ partnerId: apiPartner.id, extensionIds: [skillId] }]); await ready();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'API 一' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'API 一' }));
     await waitFor(() => expect(s.api.setBinding).toHaveBeenCalledWith({ expectedVersion: 1, partnerId: 'api-one', extensionIds: [skillId, id] }));
     s.setState({ version: 2, extensions: [entry], bindings: [{ partnerId: 'api-one', extensionIds: [skillId, id] }] });
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
-    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'API 一' })).toBeChecked());
-    fireEvent.click(screen.getByRole('checkbox', { name: 'API 一' }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'API 一' })).toBeChecked());
+    fireEvent.click(screen.getByRole('switch', { name: 'API 一' }));
     await waitFor(() => expect(s.api.setBinding).toHaveBeenLastCalledWith({ expectedVersion: 2, partnerId: 'api-one', extensionIds: [skillId] }));
   });
 

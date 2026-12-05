@@ -11,6 +11,7 @@ export const generalSettingsSchema = z.object({
   launchAtLogin: z.boolean(), closeAction: z.enum(['tray', 'quit']), sendShortcut: z.enum(['enter', 'ctrl_enter']),
   screenshotShortcut: legacyScreenshotShortcut.default('system'),
   notifications, language: z.literal('zh-CN'),
+  notificationPresentation: z.enum(['card', 'system']).default('card'),
   sandboxEnabled: z.boolean().default(false), sandboxAllowNetwork: z.boolean().default(false),
   checkUpdatesAtStartup: z.boolean().default(true), includePrereleaseUpdates: z.boolean().default(true),
   defaultProjectRoot: z.string().min(1).optional(),
@@ -21,6 +22,7 @@ export type GeneralSettingsUpdate = z.infer<typeof generalSettingsUpdateSchema>;
 export const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
   launchAtLogin: false, closeAction: 'tray', sendShortcut: 'enter', screenshotShortcut: 'system',
   notifications: { completed: true, approval: true, automationFailed: true }, language: 'zh-CN',
+  notificationPresentation: 'card',
   sandboxEnabled: false, sandboxAllowNetwork: false,
   checkUpdatesAtStartup: true, includePrereleaseUpdates: true,
 };
@@ -33,6 +35,7 @@ export interface AsteriumGeneralSettingsApi {
   get: () => Promise<GeneralSettingsSnapshot>;
   update: (patch: GeneralSettingsUpdate) => Promise<GeneralSettingsSnapshot>;
   onChanged: (listener: (snapshot: GeneralSettingsSnapshot) => void) => () => void;
+  previewNotification?: () => Promise<void>;
 }
 
 export interface StorageLocations {

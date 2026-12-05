@@ -45,6 +45,7 @@ contextBridge.exposeInMainWorld('asteriumDesktopNavigation', {
 contextBridge.exposeInMainWorld('asteriumGeneralSettings', {
   get: () => ipcRenderer.invoke(AGENT_IPC.generalSettingsGet),
   update: patch => ipcRenderer.invoke(AGENT_IPC.generalSettingsUpdate, patch),
+  previewNotification: () => ipcRenderer.invoke(AGENT_IPC.notificationPreview),
   onChanged: listener => { const handler = (_event: Electron.IpcRendererEvent, snapshot: import('../shared/generalSettings').GeneralSettingsSnapshot) => listener(snapshot); ipcRenderer.on(AGENT_IPC.generalSettingsChanged, handler); return () => { ipcRenderer.removeListener(AGENT_IPC.generalSettingsChanged, handler); }; },
 } satisfies import('../shared/generalSettings').AsteriumGeneralSettingsApi);
 

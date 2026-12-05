@@ -1,9 +1,10 @@
 import { AppearanceCustomizationView } from './AppearanceCustomizationView';
-import { Check, Monitor, Moon, Palette, RotateCcw, Sun, Type } from 'lucide-react';
+import { Check, Palette, RotateCcw, Sun, Type } from 'lucide-react';
 import { usePrototype } from '../../app/PrototypeProvider';
 import { CODE_FONTS, COLOR_THEMES, DEFAULT_APPEARANCE, SIZE_LIMITS, TEXT_FONTS, type AppearanceSettings } from '../../app/appearance';
+import { SegmentedControl } from '../ui/SegmentedControl';
 
-const modes = [{ id: 'light', name: '浅色', Icon: Sun }, { id: 'dark', name: '深色', Icon: Moon }, { id: 'system', name: '随系统变化', Icon: Monitor }] as const;
+const modes = [{ value: 'light', label: '浅色' }, { value: 'dark', label: '深色' }, { value: 'system', label: '随系统' }] as const;
 const sizes = [{ id: 'uiSize', label: '界面字号', description: '导航、按钮、卡片与设置' }, { id: 'contentSize', label: '内容字体大小', description: '聊天正文、输入框与文档预览' }, { id: 'codeSize', label: '代码字体大小', description: '代码块、源码与 diff 预览' }] as const;
 
 export function AppearanceSettingsView() {
@@ -14,7 +15,7 @@ export function AppearanceSettingsView() {
     <div className="appearance-settings">
       <div className="appearance-options">
         <section className="appearance-card"><h2><Sun size={18} />显示模式</h2>
-          <div className="appearance-modes" role="radiogroup" aria-label="显示模式">{modes.map(({ id, name, Icon }) => <button key={id} type="button" role="radio" aria-checked={appearance.mode === id} onClick={() => updateAppearance({ mode: id })}><Icon size={21} /><span>{name}</span>{appearance.mode === id && <Check size={14} />}</button>)}</div>
+          <SegmentedControl label="显示模式" value={appearance.mode} options={modes} onChange={mode => updateAppearance({ mode })} />
           <p className="appearance-hint">{appearance.mode === 'system' ? `当前跟随系统使用${theme === 'dark' ? '深色' : '浅色'}模式。` : '固定使用所选模式。'}</p>
         </section>
         <section className="appearance-card"><h2><Palette size={18} />主题选择</h2><div className="appearance-themes">{COLOR_THEMES.map(({ id, name, colors }) => <button key={id} type="button" aria-pressed={appearance.theme === id} onClick={() => updateAppearance({ theme: id })}><span className={`appearance-swatches${id !== 'asterium' ? ` appearance-swatches--${id}` : ''}`} aria-hidden="true">{colors.map((color) => <i key={color} style={{ backgroundColor: color }} />)}</span><span>{name}{appearance.theme === id && <Check size={14} />}</span></button>)}</div>{themeHint && <p className="appearance-hint">{themeHint}</p>}</section>

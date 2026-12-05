@@ -317,7 +317,7 @@ try {
   const fontFamilies = await page.locator('.appearance-preview').evaluate((preview) => [globalThis.getComputedStyle(preview.querySelector('.message-bubble')).fontFamily, globalThis.getComputedStyle(preview.querySelector('code')).fontFamily]);
   assert.match(fontFamilies[0], /Microsoft YaHei/); assert.match(fontFamilies[1], /Courier New/);
   result.cases.push('appearance-independent-font-sizes-and-font-families');
-  await page.getByRole('radio', { name: '随系统变化', exact: true }).click();
+  await page.getByRole('radio', { name: '随系统', exact: true }).click();
   for (const scheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: scheme });
     await until(() => page.evaluate((scheme) => globalThis.document.documentElement.dataset.theme === scheme, scheme), `system ${scheme}`);
@@ -434,7 +434,7 @@ try {
       await page.getByRole('heading', { name: '外观', exact: true }).waitFor();
     }
     result.cases.push(id + '-local-wallpapers-chat-studio-code-and-readable-palette');
-    await page.getByRole('radio', { name: '随系统变化', exact: true }).click();
+    await page.getByRole('radio', { name: '随系统', exact: true }).click();
     for (const mode of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: mode });
       await until(() => page.evaluate(mode => globalThis.document.documentElement.dataset.theme === mode, mode), 'scene system display mode');
@@ -765,13 +765,13 @@ try {
   await chatMenu.getByRole('button', { name: '自动化', exact: true }).click(); await page.getByRole('heading', { name: '自动化', exact: true }).waitFor();
   assert.ok(page.url().includes('conversation='));
   await page.evaluate(() => { globalThis.location.hash = '#/chat'; });
-  await chatMenu.getByRole('button', { name: '插件', exact: true }).click();
+  await chatMenu.getByRole('button', { name: '伙伴能力中心', exact: true }).click();
   await page.getByRole('heading', { name: '伙伴能力中心', exact: true }).waitFor();
   assert.ok(page.url().includes('section=capabilities'));
   await page.evaluate(() => { globalThis.location.hash = '#/studio/discussion'; });
   const studioMenu = page.getByRole('navigation', { name: '工作室菜单', exact: true });
-  assert.deepEqual(await studioMenu.getByRole('button').allTextContents(), ['新建项目', '插件', '自动化']);
-  await studioMenu.getByRole('button', { name: '插件', exact: true }).click();
+  assert.deepEqual(await studioMenu.getByRole('button').allTextContents(), ['新建项目', '伙伴能力中心', '自动化']);
+  await studioMenu.getByRole('button', { name: '伙伴能力中心', exact: true }).click();
   await page.getByRole('heading', { name: '伙伴能力中心', exact: true }).waitFor();
   assert.ok(page.url().includes('section=capabilities'));
   await page.evaluate(() => { globalThis.location.hash = '#/studio/discussion'; });

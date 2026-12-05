@@ -11,16 +11,18 @@
   --space-6: 24px;
   --space-8: 32px;
   --radius-sm: 8px;
-  --radius-md: 8px;
-  --radius-lg: 8px;
-  --radius-xl: 8px;
-  --form-label-size: calc(12px * var(--ui-font-scale,1));
-  --form-input-size: calc(13px * var(--ui-font-scale,1));
-  --form-help-size: calc(11px * var(--ui-font-scale,1));
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --form-label-size: calc(14px * var(--ui-font-scale,1));
+  --form-input-size: calc(14px * var(--ui-font-scale,1));
+  --form-help-size: calc(12px * var(--ui-font-scale,1));
+  --section-title-size: calc(18px * var(--ui-font-scale,1));
+  --card-title-size: calc(15px * var(--ui-font-scale,1));
   --form-control-height: 40px;
   --compact-control-height: 36px;
   --compact-action-height: 32px;
-  --compact-icon-size: 28px;
+  --compact-icon-size: 32px;
   --motion-fast: 160ms;
   --motion-base: 220ms;
 }

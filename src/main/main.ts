@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, screen, shell, Tray } from 'electron';
 import { DESKTOP_IPC } from '../shared/desktopIpc';
 import { DesktopNotifications } from './settings/DesktopNotifications';
 import { GeneralSettingsStore } from './settings/GeneralSettingsStore';
@@ -20,6 +20,9 @@ import { BETA_APP_NAME } from '../shared/appRelease';
 import { activateRuntimeEnvironment } from './settings/runtimeEnvironment';
 import { StartupWindowService } from './settings/StartupWindowService';
 import { createDelegationDocumentHost } from './runtime/DelegationDocumentHost';
+import { DesktopNotificationCards } from './settings/DesktopNotificationCards';
+import type { DesktopNotificationMessage } from '../shared/notificationCards';
+import { createNotificationCardWindow } from './settings/notificationCardWindow';
 
 app.setName(BETA_APP_NAME);
 const environment = (() => {
@@ -49,6 +52,7 @@ let mainWindow: BrowserWindow | null = null;
 const generalSettings = new GeneralSettingsStore(() => path.join(app.getPath('userData'), 'general-settings.v1.json'),
   environment.allowStartup && process.platform === 'win32' ? windowsStartupRegistration(app, process.execPath) : undefined);
 let disposeAgentIpc: () => Promise<void> = async () => undefined;
+let disposeDisplayListeners = () => {};
 const lifecycle: DesktopLifecycle = new DesktopLifecycle({
   getWindow: () => startupWindows.restoreTarget ?? mainWindow, closeAction: () => generalSettings.current().closeAction,
   createTray: (restore, quit) => {
@@ -64,12 +68,36 @@ const lifecycle: DesktopLifecycle = new DesktopLifecycle({
   dispose: async () => {
     startupWindows.dispose();
     notifications.dispose();
-    for (const notification of activeNotifications) { try { notification.close(); } catch { /* OS state must not prevent runtime cleanup. */ } }
+    notificationCards.dispose();
+    unsubscribeNotificationSettings();
+    disposeDisplayListeners();
+    for (const notification of activeNotifications.values()) { try { notification.close(); } catch { /* OS state must not prevent runtime cleanup. */ } }
     activeNotifications.clear(); await disposeAgentIpc();
   }, exit: () => app.quit(),
 });
 
-const activeNotifications = new Set<Notification>();
+const activeNotifications = new Map<string, Notification>();
+const notificationCards = new DesktopNotificationCards({
+  createWindow: () => createNotificationCardWindow(path.join(__dirname, 'notificationPreload.js')),
+  loadWindow: window => MAIN_WINDOW_VITE_DEV_SERVER_URL
+    ? window.loadURL(new URL('notification.html', MAIN_WINDOW_VITE_DEV_SERVER_URL).href)
+    : window.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/notification.html`)),
+  workArea: () => mainWindow && !mainWindow.isDestroyed()
+    ? screen.getDisplayMatching(mainWindow.getNormalBounds()).workArea : screen.getPrimaryDisplay().workArea,
+});
+const unsubscribeNotificationSettings = generalSettings.subscribe(() => notificationCards.clear());
+
+function showDesktopNotification(message: DesktopNotificationMessage, click: () => void) {
+  if (generalSettings.current().notificationPresentation === 'card') { notificationCards.show(message, click); return; }
+  const notification = new Notification({ title: message.title, body: message.body, icon: nativeImage.createFromDataURL(appIcon) });
+  activeNotifications.get(message.id)?.close();
+  activeNotifications.set(message.id, notification);
+  const release = () => { if (activeNotifications.get(message.id) === notification) activeNotifications.delete(message.id); };
+  notification.once('click', click);
+  notification.once('close', release);
+  notification.once('failed', release);
+  try { notification.show(); } catch (error) { release(); throw error; }
+}
 const updates = new AppUpdateService({
   repository: PUBLIC_UPDATE_REPOSITORY, version: APP_VERSION,
   directory: path.join(app.getPath('userData'), 'updates'),
@@ -87,14 +115,12 @@ const updates = new AppUpdateService({
 const notifications = new DesktopNotifications({
   settings: () => generalSettings.current(),
   background: () => !mainWindow || !mainWindow.isVisible() || mainWindow.isMinimized() || !mainWindow.isFocused(),
-  supported: () => Notification.isSupported(),
-  show: (message, click) => {
-    const notification = new Notification({ ...message, icon: nativeImage.createFromDataURL(appIcon) });
-    activeNotifications.add(notification);
-    notification.once('click', click);
-    notification.once('close', () => activeNotifications.delete(notification));
-    notification.once('failed', () => activeNotifications.delete(notification));
-    try { notification.show(); } catch (error) { activeNotifications.delete(notification); throw error; }
+  supported: () => generalSettings.current().notificationPresentation === 'card' ? app.isReady() : Notification.isSupported(),
+  show: showDesktopNotification,
+  dismiss: id => {
+    notificationCards.dismiss(id);
+    activeNotifications.get(id)?.close();
+    activeNotifications.delete(id);
   },
   restore: () => { if (!mainWindow) createWindow(); else lifecycle.restore(); },
   navigationReady: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(DESKTOP_IPC.desktopNavigationReady); },
@@ -141,6 +167,7 @@ function createWindow() {
 
   installAppearanceRecovery(mainWindow);
   installWindowsScreenshotShortcut(mainWindow);
+  mainWindow.on('focus', () => notificationCards.clear());
   mainWindow.on('page-title-updated', event => { event.preventDefault(); mainWindow?.setTitle(environment.label); });
   startupWindows.attach(mainWindow);
 
@@ -170,9 +197,11 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
 startupWindows.register(ipcMain);
+notificationCards.register(ipcMain);
 registerTitlebarThemeChannel(ipcMain, () => mainWindow);
 disposeAgentIpc = registerAgentIpc(ipcMain, () => mainWindow, {
   generalSettings, notifications, updates, environment,
+  previewNotification: () => showDesktopNotification({ id: 'preview', kind: 'completed', title: '星丛 · 提醒预览', body: '伙伴完成任务或等待审批时，会在这里提醒你。' }, () => lifecycle.restore()),
   extractDelegationDocument: createDelegationDocumentHost(window => MAIN_WINDOW_VITE_DEV_SERVER_URL
     ? window.loadURL(new URL('delegation-extraction.html', MAIN_WINDOW_VITE_DEV_SERVER_URL).href)
     : window.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/delegation-extraction.html`))),
@@ -193,10 +222,20 @@ app.whenReady().then(async () => {
   }
   if (!mainWindow) createWindow();
 
+  const reposition = () => notificationCards.reposition();
+  screen.on('display-added', reposition);
+  screen.on('display-removed', reposition);
+  screen.on('display-metrics-changed', reposition);
+  disposeDisplayListeners = () => {
+    screen.removeListener('display-added', reposition);
+    screen.removeListener('display-removed', reposition);
+    screen.removeListener('display-metrics-changed', reposition);
+  };
+
   if (environment.allowUpdates && generalSettings.current().checkUpdatesAtStartup) void updates.check();
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (!mainWindow) createWindow(); else lifecycle.restore();
   });
 }).catch((error) => {
   console.error('ASTERIUM_STARTUP_FAILED', error);

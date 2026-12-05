@@ -178,7 +178,7 @@ export { AGENT_IPC };
 
 const BRAVE_SEARCH_CREDENTIAL_REF = 'asterium-web-search-brave';
 
-export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindow | null, options: { generalSettings?: GeneralSettingsStore; notifications?: DesktopNotifications; updates?: AppUpdateService; environment?: import('../shared/runtimeEnvironment').RuntimeEnvironment; extractDelegationDocument?: ExtractDelegationDocument } = {}) {
+export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindow | null, options: { generalSettings?: GeneralSettingsStore; notifications?: DesktopNotifications; previewNotification?: () => void; updates?: AppUpdateService; environment?: import('../shared/runtimeEnvironment').RuntimeEnvironment; extractDelegationDocument?: ExtractDelegationDocument } = {}) {
   const useLegacyRunPath = process.env.ASTERIUM_USE_LEGACY_RUN_PATH === '1';
   const restoreBackgroundServices = options.environment?.restoreBackgroundServices ?? true;
   const notifications = options.notifications;
@@ -514,7 +514,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   registerStorageIpc(ipcMain, generalSettings, options, protectedRoots, requireSender);
   registerAppUpdateIpc(ipcMain, options, requireSender);
   const unsubscribeUpdates = options.updates?.subscribe(snapshot => { const window = getWindow(); if (window && !window.isDestroyed()) window.webContents.send(AGENT_IPC.updatesChanged, snapshot); });
-  registerGeneralSettingsIpc(ipcMain, generalSettings, requireSender);
+  registerGeneralSettingsIpc(ipcMain, generalSettings, requireSender, options.previewNotification);
   const unsubscribeGeneralSettings = generalSettings.subscribe(snapshot => { const window = getWindow(); if (window && !window.isDestroyed()) window.webContents.send(AGENT_IPC.generalSettingsChanged, snapshot); });
   const projectTaskRuntimeRef: { current?: ProjectTaskRuntime } = {};
   const { sendEvent, transformRuntimeEvent, delivery, notifyHandoffDelivered } = createRuntimeEventBridge({

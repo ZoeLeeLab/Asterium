@@ -12,9 +12,8 @@
 .automation-form :is(input,select,textarea) { min-width: 0; width: 100%; padding: 9px; color: var(--text-strong); background: var(--popover-bg); border: 1px solid var(--border-strong); border-radius: 7px; }
 .automation-form textarea { min-height: 160px; resize: vertical; font: var(--content-font-size)/1.7 var(--app-font-family); }
 .automation-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.automation-weekdays { display: flex; flex-wrap: wrap; gap: 12px; border: 1px solid var(--border-strong); border-radius: 7px; padding: 12px; }
-.automation-weekdays label { display: flex; align-items: center; gap: 5px; }
-.automation-weekdays input { width: auto; }
+.automation-weekdays { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; }
+.automation-weekdays legend { margin-bottom: 8px; font-size: var(--form-label-size); font-weight: 600; }
 .automation-runs article { padding: 14px 0; border-top: 1px solid var(--border-strong); }
 .automation-runs article header { display: flex; flex-wrap: wrap; gap: 12px; color: var(--text-strong); }
 .automation-runs article time { margin-left: auto; color: var(--muted); }

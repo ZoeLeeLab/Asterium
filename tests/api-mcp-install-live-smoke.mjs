@@ -170,11 +170,11 @@ try {
   assert.equal((await page.evaluate(() => globalThis.asteriumExtensions.get())).extensions.length, 1);
   result.cases.reuseOnSubsequentRun = true;
 
-  await page.getByRole('button', { name: '插件', exact: true }).click();
+  await page.getByRole('button', { name: '伙伴能力中心', exact: true }).click();
   await page.getByRole('button', { name: 'INSTALL Installed Fixture', exact: true }).click();
   await page.getByRole('heading', { name: 'MCP 管理', exact: true }).waitFor();
   await page.getByRole('heading', { name: 'INSTALL Installed Fixture', exact: true }).waitFor();
-  assert.ok(await page.getByRole('checkbox', { name: partnerName, exact: true }).isChecked());
+  assert.ok(await page.getByRole('switch', { name: partnerName, exact: true }).isChecked());
   await page.getByRole('button', { name: '申请持续信任', exact: true }).waitFor();
   await page.screenshot({ path: path.join(evidenceDirectory, 'installed-in-settings.png') });
   result.cases.visibleInSettingsWithOwnBinding = true;

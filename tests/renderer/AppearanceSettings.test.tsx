@@ -142,7 +142,7 @@ describe('appearance settings page', () => {
     fireEvent.click(screen.getByRole('button', { name: /^外观/ }));
     expect(screen.getByRole('heading', { name: '外观' })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe(mode);
-    expect(screen.getByRole('radio', { name: '随系统变化' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: '随系统' })).toBeChecked();
     fireEvent.click(screen.getByRole('radio', { name: '深色' }));
     fireEvent.click(screen.getByRole('button', { name: '海风来信' }));
     fireEvent.change(screen.getByRole('slider', { name: '内容字体大小' }), { target: { value: '22' } });

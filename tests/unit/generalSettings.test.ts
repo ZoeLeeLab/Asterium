@@ -49,6 +49,16 @@ it('adds update preferences to old settings and persists explicit opt-out', asyn
   await store.update({ checkUpdatesAtStartup: false, includePrereleaseUpdates: false });
   expect((await new GeneralSettingsStore(file).get()).settings).toMatchObject({ checkUpdatesAtStartup: false, includePrereleaseUpdates: false });
 });
+
+it('defaults existing profiles to desktop cards while preserving each notification preference', async () => {
+  const { store, file } = await setup();
+  const { notificationPresentation, ...old } = (await store.get()).settings;
+  expect(notificationPresentation).toBe('card');
+  await writeFile(file, JSON.stringify({ version: 1, revision: 0, settings: { ...old, notifications: { ...old.notifications, approval: false } } }));
+  expect((await store.get()).settings).toMatchObject({ notificationPresentation: 'card', notifications: { approval: false } });
+  await store.update({ notificationPresentation: 'system' });
+  expect((await new GeneralSettingsStore(file).get()).settings).toMatchObject({ notificationPresentation: 'system', notifications: { approval: false } });
+});
 it('preserves an old screenshot preference across unrelated updates without accepting new edits to it', async () => {
   const { store, file } = await setup();
   const legacy = { ...(await store.get()).settings, screenshotShortcut: undefined };
