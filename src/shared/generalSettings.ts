@@ -7,16 +7,18 @@ const legacyScreenshotShortcuts = Array.from('ABDEFGHKLMNOPQRSTUWXY0123456789', 
 const legacyScreenshotShortcut = z.enum(['system', ...legacyScreenshotShortcuts] as const);
 
 const notifications = z.object({ completed: z.boolean(), approval: z.boolean(), automationFailed: z.boolean() }).strict();
+const notificationPresentation = z.enum(['card', 'system']);
 export const generalSettingsSchema = z.object({
   launchAtLogin: z.boolean(), closeAction: z.enum(['tray', 'quit']), sendShortcut: z.enum(['enter', 'ctrl_enter']),
   screenshotShortcut: legacyScreenshotShortcut.default('system'),
   notifications, language: z.literal('zh-CN'),
-  notificationPresentation: z.enum(['card', 'system']).default('card'),
+  notificationPresentation: notificationPresentation.default('card'),
   sandboxEnabled: z.boolean().default(false), sandboxAllowNetwork: z.boolean().default(false),
   checkUpdatesAtStartup: z.boolean().default(true), includePrereleaseUpdates: z.boolean().default(true),
   defaultProjectRoot: z.string().min(1).optional(),
 }).strict();
-export const generalSettingsUpdateSchema = generalSettingsSchema.omit({ notifications: true, screenshotShortcut: true }).partial().extend({ notifications: notifications.partial().optional(), sandboxEnabled: z.boolean().optional(), sandboxAllowNetwork: z.boolean().optional(), defaultProjectRoot: z.string().min(1).nullable().optional() }).strict();
+// Defaults migrate stored files. Partial edits must only contain explicitly changed values.
+export const generalSettingsUpdateSchema = generalSettingsSchema.omit({ notifications: true, screenshotShortcut: true }).partial().extend({ notifications: notifications.partial().optional(), notificationPresentation: notificationPresentation.optional(), checkUpdatesAtStartup: z.boolean().optional(), includePrereleaseUpdates: z.boolean().optional(), sandboxEnabled: z.boolean().optional(), sandboxAllowNetwork: z.boolean().optional(), defaultProjectRoot: z.string().min(1).nullable().optional() }).strict();
 export type GeneralSettings = z.infer<typeof generalSettingsSchema>;
 export type GeneralSettingsUpdate = z.infer<typeof generalSettingsUpdateSchema>;
 export const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {

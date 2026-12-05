@@ -85,6 +85,15 @@ it('adds disabled sandbox defaults to old files and preserves enabled sandbox on
   await store.update({ sendShortcut: 'ctrl_enter' });
   expect((await store.get()).settings).toMatchObject({ sandboxEnabled: true, sandboxAllowNetwork: true });
 });
+
+it('preserves the selected system notification presentation when changing other preferences and reopening storage', async () => {
+  const { store, file } = await setup();
+  await store.update({ notificationPresentation: 'system', checkUpdatesAtStartup: false, includePrereleaseUpdates: false });
+  await store.update({ notifications: { approval: false } });
+  await store.update({ sendShortcut: 'ctrl_enter' });
+  const reopened = await new GeneralSettingsStore(file).get();
+  expect(reopened.settings).toMatchObject({ notificationPresentation: 'system', checkUpdatesAtStartup: false, includePrereleaseUpdates: false, sendShortcut: 'ctrl_enter', notifications: { approval: false } });
+});
 it('does not commit sandbox settings when affected resources cannot be closed', async () => {
   const { store } = await setup();
   store.setSandboxTransition(async () => { throw new Error('cleanup failed'); });
