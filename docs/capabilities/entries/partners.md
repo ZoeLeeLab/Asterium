@@ -34,6 +34,9 @@
     "src/main/diary/DiaryGenerators.ts",
     "src/main/adapters/AntigravityAdapter.ts",
     "src/main/adapters/AntigravityTurnStream.ts",
+    "src/main/adapters/AntigravityAcpClient.ts",
+    "src/main/adapters/AntigravityPermissions.ts",
+    "src/main/adapters/AntigravityNativeEvents.ts",
     "src/main/runtime/AntigravityModelService.ts",
     "src/renderer/components/ui/AntigravityModelPicker.tsx"
   ],
@@ -58,7 +61,12 @@
     "tests/unit/antigravityTurnStream.test.ts",
     "tests/unit/antigravityIpc.test.ts",
     "tests/renderer/AntigravityModelPicker.test.tsx",
-    "tests/antigravity-runtime-acceptance.mjs"
+    "tests/antigravity-runtime-acceptance.mjs",
+    "tests/unit/antigravityAcpClient.test.ts",
+    "tests/unit/antigravityPermissions.test.ts",
+    "tests/unit/antigravityNativeEvents.test.ts",
+    "tests/antigravity-native-acceptance.mjs",
+    "tests/antigravity-native-electron.mjs"
   ],
   "docs": [
     "docs/capabilities/schema.md",
@@ -72,7 +80,7 @@
     "docs/antigravity-model-selection.md",
     "docs/antigravity-runtime.md"
   ],
-  "lastVerifiedCommit": "50a114b778aadaae4e1620d69f8664afc85ebdec"
+  "lastVerifiedCommit": "6742dcf2c5cd40c3349f42a5e1fdbb83c6c2c42e"
 }
 ---
 
@@ -176,4 +184,4 @@ Antigravity Runtime 第一阶段现支持公开思考片段、思考结束／中
 本轮纯文档核验绑定已存在代码提交 `50a114b778aadaae4e1620d69f8664afc85ebdec`。OAuth、模型选择、公开 Runtime 及相关页面的专项测试、类型检查与隐私扫描已完成，具体真实连接与性能边界见对应文档。完整回归、安装包构建及安装验收分别以本轮候选收据和用户反馈为准。
 
 
-开发中：Antigravity 原生 ACP 阶段 0–1 增加逐连接协商、原生审批选项与工具状态，并统一沿用官方 CLI 的账号与原生配置；界面只选择主工作目录，不提供隔离资料兼容选项。仅该连接确认协议与审批映射后解除其额外限制；元数据连接、未知请求和其他伙伴保留原策略。此阶段尚未形成已提交核验基线，`lastVerifiedCommit` 仍对应上次发布代码；新模块将在阶段代码提交并核验后绑定，不代表原生能力已全部接通。实施边界、真实测试与剩余项见 [原生 ACP 记录](../../antigravity-native-acp.md)。
+开发中：Antigravity 原生 ACP 阶段 0–1 增加逐连接协商、原生审批选项与工具状态，并统一沿用官方 CLI 的账号与原生配置；界面只选择主工作目录，不提供隔离资料兼容选项。仅该连接确认协议与审批映射后解除其额外限制；元数据连接、未知请求和其他伙伴保留原策略。阶段 0–1 代码基线为 `6742dcf2c5cd40c3349f42a5e1fdbb83c6c2c42e`，已通过源码、独立窗口与用户验收；能力引用绑定该提交，不代表原生能力已全部接通。实施边界、真实测试与剩余项见 [原生 ACP 记录](../../antigravity-native-acp.md)。
