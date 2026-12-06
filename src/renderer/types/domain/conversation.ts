@@ -136,6 +136,7 @@ export interface Conversation {
     risk: 'low' | 'medium' | 'high';
     summary: string;
     targets: string[];
+    nativeOptions?: import('../../../shared/agentProtocol').AuthorizationRequestedEvent['nativeOptions'];
     extensionTrust?: { extensionId: string; name: string; generation: number; kind?: 'mcp' | 'skill' };
     resolution?: 'interactive' | 'display_only';
     purpose?: AuthorizationPurpose;

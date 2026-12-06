@@ -741,7 +741,6 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
       if ((binding?.nativeThreadId || undefined) !== command.sessionId) throw new Error('ANTIGRAVITY_SESSION_MISMATCH');
       return {
         executablePath: await antigravityInstallation.executable(),
-        directory: antigravityInstallation.dataDirectory,
         proxy: await antigravityProxy(),
       };
     },
@@ -817,7 +816,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     const rootId = grants?.cwdGrantId;
     const cwd = rootId && await resolveWorkspaceGrant(rootId);
     if (!cwd) throw new Error('PARTNER_ROOT_GRANT_REQUIRED');
-    return antigravityModels.list(await antigravityInstallation.executable(), cwd, antigravityInstallation.dataDirectory, await antigravityProxy());
+    return antigravityModels.list(await antigravityInstallation.executable(), cwd, undefined, await antigravityProxy());
   });
   registerLocalRuntimeDetectionIpc(
     ipcMain,

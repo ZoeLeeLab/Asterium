@@ -5,6 +5,17 @@ import type { PartnerEvent } from '../../src/shared/agentProtocol';
 import { ASTERIUM_USER_ID } from '../../src/shared/identity';
 
 describe('assistant turn timeline reducer', () => {
+  it.each([true, false])('keeps a specific Antigravity startup failure only for its own connection (native: %s)', native => {
+    const state = createTestState();
+    const partner = state.partners[0];
+    if (native && partner.sourceMode === 'local_cli') { partner.adapterType = 'antigravity_acp'; partner.connectionKind = 'local_antigravity'; }
+    const specific = { code: 'ANTIGRAVITY_LOGIN_REQUIRED', message: '请在官方 CLI 登录。', stage: 'authorization' as const, retryable: true };
+    state.conversations[0].messages = [{ id: 'synthetic-user', authorId: ASTERIUM_USER_ID, content: '合成消息', createdAt: '12:00', clientMessageId: 'synthetic-start', error: specific }];
+    const fallback = { code: 'LOCAL_CLI_SEND_FAILED', message: 'Generic transport error', stage: 'transport' as const, retryable: true };
+    const updated = prototypeReducer(state, { type: 'messageSendFailed', conversationId: state.conversations[0].id, clientMessageId: 'synthetic-start', error: fallback }).conversations[0];
+    expect(updated.messages[0].error).toEqual(native ? specific : fallback);
+    expect(updated.runNotice?.message).toBe(native ? specific.message : fallback.message);
+  });
   it('merges streamed reasoning by id and keeps it separate from answer text', () => {
     let state = createTestState();
     const conversation = state.conversations[0];

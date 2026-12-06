@@ -15,6 +15,30 @@ const baseMessage: Message = {
 };
 
 describe('user-facing runtime presentation', () => {
+  it.each([
+    ['ANTIGRAVITY_LOGIN_REQUIRED', '需要登录官方 Antigravity'],
+    ['ANTIGRAVITY_VERIFICATION_REQUIRED', '需要验证 Google 账号'],
+    ['ANTIGRAVITY_QUOTA_UNAVAILABLE', '官方额度暂不可用'],
+    ['ANTIGRAVITY_PERMISSION_DENIED', '操作未获授权'],
+    ['ANTIGRAVITY_ACP_EMPTY', '本轮没有返回文字'],
+  ])('shows the actual Antigravity failure category: %s', (code, label) => {
+    render(<TurnTimeline message={{ ...baseMessage, error: { code, message: 'Synthetic native failure', stage: 'adapter', retryable: true },
+      timeline: [{ id: 'failure', sequence: 1, kind: 'error', state: 'failure', summary: 'Synthetic native failure' }] }}
+      partnerName="测试伙伴" onResolveAuthorization={vi.fn()} onResolveUserInput={vi.fn()} onOpenArtifact={vi.fn()} />);
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.queryByText('测试伙伴连接中断')).not.toBeInTheDocument();
+  });
+  it('renders only native ACP choices and returns their exact identity', () => {
+    const resolve = vi.fn();
+    render(<TurnTimeline message={{ ...baseMessage, timeline: [{ id: 'acp', sequence: 1, kind: 'authorization', authorizationId: 'acp-auth', action: 'run_command', risk: 'high', state: 'running', summary: 'Native directory check' }] }}
+      pendingAuthorization={{ authorizationId: 'acp-auth', action: 'run_command', risk: 'high', summary: 'Native directory check', targets: [], nativeOptions: [
+        { optionId: 'original-once', name: 'Official allow once', kind: 'allow_once' },
+        { optionId: 'original-reject', name: 'Official deny', kind: 'reject_once' },
+      ] }} partnerName="测试伙伴" onResolveAuthorization={resolve} onResolveUserInput={vi.fn()} onOpenArtifact={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: '允许一次' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Official allow once' }));
+    expect(resolve).toHaveBeenCalledWith('allow_once', false, 'original-once');
+  });
   it.each([false, true])('routes a local file link to its own context menu (timeline: %s)', (timeline) => {
     const context = vi.fn();
     const quote = vi.fn();

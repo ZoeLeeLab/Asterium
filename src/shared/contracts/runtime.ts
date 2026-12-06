@@ -197,6 +197,8 @@ export interface ResolveAuthorizationCommand extends CommandBase {
   decision: 'allow_once' | 'deny';
   /** API-only, explicit opt-in for a Main-offered pending extension approval. */
   persistExtensionTrust?: boolean;
+  /** Exact option offered by the active native ACP request. */
+  nativeOptionId?: string;
   message?: string;
 }
 
@@ -347,6 +349,7 @@ export interface AuthorizationRequestedEvent extends AdapterEventBase {
   /** Distinguishes one operation from a persistent partner-workspace change. */
   purpose?: AuthorizationPurpose;
   extensionTrust?: { extensionId: string; name: string; generation: number; kind?: 'mcp' | 'skill' };
+  nativeOptions?: Array<{ optionId: string; name: string; kind: 'allow_once' | 'allow_always' | 'reject_once' | 'reject_always' }>;
 }
 
 export interface AuthorizationResolvedEvent extends AdapterEventBase {

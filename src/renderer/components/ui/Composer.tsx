@@ -31,6 +31,7 @@ interface ComposerProps {
   attachmentCapabilities?: AttachmentCapabilities;
   permissionMode?: PermissionMode;
   permissionDisabledReason?: string;
+  permissionLabelOverride?: string;
   automaticPermissionAvailable?: boolean;
   automaticPermissionDisabledReason?: string;
   onPermissionModeChange?: (mode: PermissionMode) => void;
@@ -55,7 +56,7 @@ const permissionOptions: Array<{ mode: PermissionMode; label: string; descriptio
   { mode: 'full', label: '完整权限', description: '使用伙伴可提供的最高权限', icon: Flame },
 ];
 
-export function Composer({ placeholder, onSend, draftKey, compact = false, busy = false, allowBusySend = false, pendingGuidance, onSendPendingGuidance, onDiscardPendingGuidance, pendingGuidanceSendDisabled = false, disabled = false, onCancel, attachmentsEnabled = false, allowLocalReferences, cyberBossChat = false, cyberBossFileCapabilities, attachmentDisabledReason = '当前伙伴暂不支持附件', attachmentCapabilities, permissionMode = 'manual', permissionDisabledReason, automaticPermissionAvailable = true, automaticPermissionDisabledReason = '当前伙伴不支持自动审批', onPermissionModeChange, planMode = 'default', planAvailable = false, planDisabledReason = '当前伙伴暂不支持计划模式', onPlanModeChange, onSessionCommand, onCompactSession, compactDisabledReason, reloadDisabledReason, focusRequestKey = 0, pendingQuote, onRemovePendingQuote, clearOnSubmit = false }: ComposerProps) {
+export function Composer({ placeholder, onSend, draftKey, compact = false, busy = false, allowBusySend = false, pendingGuidance, onSendPendingGuidance, onDiscardPendingGuidance, pendingGuidanceSendDisabled = false, disabled = false, onCancel, attachmentsEnabled = false, allowLocalReferences, cyberBossChat = false, cyberBossFileCapabilities, attachmentDisabledReason = '当前伙伴暂不支持附件', attachmentCapabilities, permissionMode = 'manual', permissionDisabledReason, permissionLabelOverride, automaticPermissionAvailable = true, automaticPermissionDisabledReason = '当前伙伴不支持自动审批', onPermissionModeChange, planMode = 'default', planAvailable = false, planDisabledReason = '当前伙伴暂不支持计划模式', onPlanModeChange, onSessionCommand, onCompactSession, compactDisabledReason, reloadDisabledReason, focusRequestKey = 0, pendingQuote, onRemovePendingQuote, clearOnSubmit = false }: ComposerProps) {
   const { settings: { sendShortcut }, available: sendShortcutReady } = useGeneralSettings();
   const draft = useAttachmentDraft(draftKey);
   const { text: { value }, attachments, operation } = draft;
@@ -65,7 +66,7 @@ export function Composer({ placeholder, onSend, draftKey, compact = false, busy 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [openMenu, setOpenMenu] = useState<'permission' | 'commands' | null>(null);
   const PermissionIcon = permissionOptions.find((item) => item.mode === permissionMode)?.icon ?? Hand;
-  const permissionLabel = permissionOptions.find((item) => item.mode === permissionMode)?.label ?? '手动审批';
+  const permissionLabel = permissionLabelOverride ?? permissionOptions.find((item) => item.mode === permissionMode)?.label ?? '手动审批';
 
   useEffect(() => {
     const input = inputRef.current;

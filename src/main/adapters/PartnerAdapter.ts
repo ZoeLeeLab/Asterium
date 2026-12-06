@@ -29,6 +29,10 @@ export interface PartnerAdapterCapabilities {
   toolEvents: boolean;
   fileEvents: boolean;
   authorizationBridge: boolean;
+  /** Exact provider choices, validated by that adapter's live pending request. */
+  nativeAuthorizationOptions?: boolean;
+  /** Preserve validated startup failures before session binding (opt-in adapters only). */
+  startFailureEvents?: boolean;
   userInputBridge?: boolean;
   nativePlan?: boolean;
   guidance?: 'native' | 'runtime' | 'deferred';

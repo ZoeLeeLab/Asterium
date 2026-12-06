@@ -19,7 +19,7 @@ const localCapabilities: BuiltInCapability[] = [
   { id: 'codex-threads', title: '接回 Codex 线程', summary: '导入并续聊本机已有的 Codex 线程。', origin: '来自 Codex', detail: '选择已有线程后按其原生会话标识续聊。星丛可在已连接的线程历史中搜索。' },
   { id: 'codex-model', title: '单聊模型与思考强度', summary: '在伙伴卡里按对话调整模型和思考强度。', origin: '来自 Codex', detail: '模型选项由当前绑定的 Codex 运行时提供。更新后从下一轮开始使用。' },
   { id: 'claude-session', title: '导入 Claude Code 会话', summary: '选择本机的一条已有会话继续。', origin: '来自 Claude Code', detail: '从已授权的会话文件导入，后续对话继续交给同一个原生会话。' },
-  { id: 'antigravity-acp', title: 'Antigravity 文字会话', summary: '通过官方 ACP 接入开始文字对话。', origin: '来自 Antigravity', detail: '登录由官方 agy 管理。支持文字对话、停止回复和按对话选择官方模型，并同步右侧当前模型。官方返回思考片段时显示思考状态，详情默认折叠、展开后解析。此接入暂未开放工具执行。' },
+  { id: 'antigravity-acp', title: 'Antigravity 文字会话', summary: '通过官方 ACP 接入开始文字对话。', origin: '来自 Antigravity', detail: '登录由官方 agy 管理。支持文字对话、停止回复和按对话选择官方模型，并同步右侧当前模型。官方返回思考片段时显示思考状态，详情默认折叠、展开后解析。原生 ACP 协商通过后，承接官方工具状态和原生审批选项；沿用官方权限规则、原生 MCP 与 Skills。直接沿用官方 CLI 的账号与原生资料，界面只选择工作目录。星丛只读 / Full 档位尚未映射，附件与完整会话交互后续接入。' },
 ];
 
 const reportedCapabilities = [

@@ -341,7 +341,7 @@ function applyAgentEventToConversation(conversation: Conversation, event: Partne
     return { ...next, messages, awaitingFirstResponse: { clientMessageId: guidance.clientMessageId!, startedAt: event.occurredAt }, workStatus: undefined };
   }
   if (event.type === 'work.status') next = { ...next, workStatus: event.state === 'idle' ? undefined : event.summary };
-  if (event.type === 'authorization.requested') next = { ...next, pendingAuthorization: { authorizationId: event.authorizationId, toolCallId: event.toolCallId, action: event.action, risk: event.risk, summary: event.summary, targets: event.targets, resolution: event.resolution, purpose: event.purpose, extensionTrust: event.extensionTrust } };
+  if (event.type === 'authorization.requested') next = { ...next, pendingAuthorization: { authorizationId: event.authorizationId, toolCallId: event.toolCallId, action: event.action, risk: event.risk, summary: event.summary, targets: event.targets, resolution: event.resolution, purpose: event.purpose, extensionTrust: event.extensionTrust, nativeOptions: event.nativeOptions } };
   if (event.type === 'authorization.resolved') next = { ...next, pendingAuthorization: undefined };
   if (event.type === 'user_input.requested') next = { ...next, pendingUserInput: { requestId: event.requestId, questions: event.questions }, planStatus: next.planMode === 'plan' ? 'waiting_user' : next.planStatus };
   if (event.type === 'user_input.resolved') next = { ...next, pendingUserInput: undefined, planStatus: next.planMode === 'plan' ? 'planning' : next.planStatus };
@@ -1215,13 +1215,18 @@ export function prototypeReducer(state: PrototypeState, action: PrototypeAction)
       return updateConversation(state, action.conversationId, (conversation) => {
         if (action.error.code === CODEX_THREAD_IN_USE && (hasCodexConflict(conversation, action.clientMessageId)
           || !conversation.messages.some(message => message.clientMessageId === action.clientMessageId))) return conversation;
+        const partner = state.partners.find(partner => partner.id === conversation.partnerId);
+        const nativeError = partner?.sourceMode === 'local_cli' && partner.adapterType === 'antigravity_acp'
+          && action.error.code === 'LOCAL_CLI_SEND_FAILED'
+          ? conversation.messages.find(message => message.clientMessageId === action.clientMessageId && message.error?.code.startsWith('ANTIGRAVITY_'))?.error : undefined;
+        const failure = nativeError ?? action.error;
         return {
           ...conversation,
           activeRun: undefined,
           awaitingFirstResponse: undefined,
-          runNotice: { state: 'failed', message: friendlyRuntimeErrorMessage(action.error.message), ...(conversation.regenerationBackup ? { restored: true } : {}) },
+          runNotice: { state: 'failed', message: friendlyRuntimeErrorMessage(failure.message), ...(conversation.regenerationBackup ? { restored: true } : {}) },
           messages: conversation.regenerationBackup?.messages ?? conversation.messages.map((message) => message.clientMessageId === action.clientMessageId
-            ? { ...message, status: 'failed', error: action.error }
+            ? { ...message, status: 'failed', error: failure }
             : message),
           ...(conversation.regenerationBackup ? { sessionId: conversation.regenerationBackup.sessionId, regenerationBackup: undefined } : {}),
         };
@@ -1257,6 +1262,7 @@ interface PrototypeContextValue {
   selectConversation: (conversationId: string) => void;
   chatHistoryPage?: import('../../shared/singleChatHistory').SingleChatPageBounds;
   chatHistoryLoading?: boolean;
+  chatHistoryReady: boolean;
   chatHistorySaving: boolean;
   selectProject: (projectId: string) => void;
   refreshProfiles: () => Promise<import('../../shared/agentProtocol').PartnerProfilesSyncResult | undefined>;
@@ -1306,7 +1312,7 @@ interface PrototypeContextValue {
   removeConversationArtifact: (conversationId: string, artifactId: string) => void;
   regenerateChatTurn: (conversationId: string, content?: string) => void;
   cancelChatRun: (conversationId: string) => void;
-  resolveChatAuthorization: (conversationId: string, decision: 'allow_once' | 'deny', persistExtensionTrust?: boolean) => void;
+  resolveChatAuthorization: (conversationId: string, decision: 'allow_once' | 'deny', persistExtensionTrust?: boolean, nativeOptionId?: string) => void;
   resolveChatUserInput: (conversationId: string, answers: Record<string, string[]>, customAnswers?: Record<string, string>, requestId?: string) => Promise<void>;
   updatePartnerWorkspaceGrants: (partnerId: string, grants: WorkspaceGrant[], preferredGrantId?: string) => void;
   rebindPartnerRoot: (partner: Extract<Partner, { sourceMode: 'local_cli' }>) => void;
@@ -2029,6 +2035,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
     selectConversation: (conversationId) => dispatch({ type: 'selectConversation', conversationId }),
     chatHistoryPage: chatHistory.selectedPage,
     chatHistoryLoading: chatHistory.needsRecent,
+    chatHistoryReady: chatHistory.ready && !chatHistory.needsRecent && !chatHistory.writeFailed,
     chatHistorySaving: historyPending,
     selectProject: (projectId) => dispatch({ type: 'selectProject', projectId }),
     addPartner: (partner, alreadySaved = false) => {
@@ -2430,7 +2437,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
       readEarlierHistory: conversationId === state.activeConversationId && chatHistory.selectedPage?.hasOlder
         ? window.asteriumConversations?.readHistoryPage : undefined,
     }),
-    resolveChatAuthorization: (conversationId, decision, persistExtensionTrust) => {
+    resolveChatAuthorization: (conversationId, decision, persistExtensionTrust, nativeOptionId) => {
       const conversation = state.conversations.find((item) => item.id === conversationId);
       const partner = state.partners.find((item) => item.id === conversation?.partnerId);
       const authorization = conversation?.pendingAuthorization;
@@ -2446,6 +2453,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
         runId: conversation.activeRun.runId,
         sessionId: conversation.sessionId,
         authorizationId: authorization.authorizationId,
+        ...(nativeOptionId ? { nativeOptionId } : {}),
         decision,
         ...(persistExtensionTrust ? { persistExtensionTrust: true } : {}),
       });
@@ -2600,7 +2608,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
       });
     },
     addProjectMember: (projectId, partnerId) => dispatch({ type: 'addProjectMember', projectId, partnerId }),
-  }), [chatHistory.needsRecent, chatHistory.selectedPage, historyPending, submitChatMessage, confirmProjectLocation, contextHandoffDraft, changeConversationLifecycle, dispatch, refreshProfiles, refreshConversationArtifacts, replaceConversationArtifacts, dismissChatCommandResult, dismissChatCompaction, chatMaintenanceRunning, chatCommandResults, chatCompactions, state, studioInteractions, studioRooms, theme, appearanceError, appearance, updateAppearance, setTheme, toggleTheme]);
+  }), [chatHistory.ready, chatHistory.writeFailed, chatHistory.needsRecent, chatHistory.selectedPage, historyPending, submitChatMessage, confirmProjectLocation, contextHandoffDraft, changeConversationLifecycle, dispatch, refreshProfiles, refreshConversationArtifacts, replaceConversationArtifacts, dismissChatCommandResult, dismissChatCompaction, chatMaintenanceRunning, chatCommandResults, chatCompactions, state, studioInteractions, studioRooms, theme, appearanceError, appearance, updateAppearance, setTheme, toggleTheme]);
 
   return <PrototypeContext.Provider value={value}>
     {conversationAuthorityReady ? children : window.asteriumStartup ? null : <StartupStatus failed={chatHistory.startupFailed} onRetry={chatHistory.retryStartup} />}

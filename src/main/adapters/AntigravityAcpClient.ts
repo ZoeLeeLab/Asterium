@@ -23,19 +23,24 @@ export class AntigravityAcpClient {
   private readonly pending = new Map<number, PendingRequest>();
   private nextId = 0;
   private failure?: Error;
+  private readonly incoming = new Set<string>();
+  private readonly seenRequests = new Set<string>();
   onUpdate?: (params: RecordValue) => void;
+  onRequest?: (method: string, params: RecordValue) => Promise<RecordValue>;
+  onClose?: () => void;
 
-  constructor(executable: string, cwd: string, dataDirectory: string, proxy?: string) {
-    const settings = {
-      useG1Credits: false,
-      permissions: { deny: [
-        'command(*)', 'unsandboxed(*)', 'read_file(*)', 'write_file(*)',
-        'read_url(*)', 'execute_url(*)', 'download_url(*)', 'mcp(*)',
-      ] },
-    };
+  constructor(executable: string, cwd: string, dataDirectory?: string, proxy?: string, private readonly nativeApproval = false) {
+    // Default/probe/metadata connections retain their existing restrictive policy.
+    // Only a negotiated conversation with a live permission owner opts in.
+    const settings = { useG1Credits: false, ...(!nativeApproval ? { permissions: { deny: [
+      'command(*)', 'unsandboxed(*)', 'read_file(*)', 'write_file(*)',
+      'read_url(*)', 'execute_url(*)', 'download_url(*)', 'mcp(*)',
+    ] } } : {}) };
     this.child = spawn(executable, [
-      '--settings', JSON.stringify(settings), 'acp', '--gemini-dir', dataDirectory,
-      '--include-default-customizations=false', '--sandbox',
+      '--settings', JSON.stringify(settings), 'acp',
+      // Product connections use the official default. Explicit directory is for isolated harnesses only.
+      ...(dataDirectory ? ['--gemini-dir', dataDirectory] : []),
+      ...(!nativeApproval ? ['--include-default-customizations=false', '--sandbox'] : []),
     ], { cwd, windowsHide: true, env: antigravityEnvironment(proxy) });
     this.child.stderr.resume();
     const lines = createInterface({ input: this.child.stdout, crlfDelay: Infinity });
@@ -58,7 +63,8 @@ export class AntigravityAcpClient {
     if (this.failure) return Promise.reject(this.failure);
     const id = ++this.nextId;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => this.close(new Error('ANTIGRAVITY_ACP_TIMEOUT')), timeout);
+      // A prompt is owned by cancellation/process lifetime, not the handshake deadline.
+      const timer = timeout > 0 ? setTimeout(() => this.close(new Error('ANTIGRAVITY_ACP_TIMEOUT')), timeout) : undefined;
       this.pending.set(id, {
         resolve: value => { clearTimeout(timer); resolve(value); },
         reject: error => { clearTimeout(timer); reject(error); },
@@ -74,6 +80,9 @@ export class AntigravityAcpClient {
   close(error = new Error('ANTIGRAVITY_ACP_CLOSED')) {
     if (this.failure) return;
     this.failure = error;
+    this.incoming.clear();
+    this.seenRequests.clear();
+    this.onClose?.();
     this.child.stdin.destroy();
     this.child.kill();
     for (const request of this.pending.values()) request.reject(error);
@@ -88,16 +97,24 @@ export class AntigravityAcpClient {
       if (message.method === 'session/update' && message.id === undefined && params) {
         this.onUpdate?.(params);
       } else if (typeof message.id === 'number' || typeof message.id === 'string') {
-        if (message.method === 'session/request_permission') {
-          const reject = Array.isArray(params?.options)
-            ? params.options.map(record).find(option => option?.kind === 'reject_once' && typeof option.optionId === 'string')
-            : undefined;
-          this.write({ id: message.id, result: { outcome: reject
-            ? { outcome: 'selected', optionId: reject.optionId }
-            : { outcome: 'cancelled' } } });
-        } else {
-          this.write({ id: message.id, error: { code: -32601, message: 'Method unavailable' } });
-        }
+        const id = message.id;
+        const key = `${typeof id}:${id}`;
+        if (this.seenRequests.has(key) || this.incoming.size >= 128 || this.seenRequests.size >= 4096) throw new Error('ANTIGRAVITY_ACP_INVALID');
+        this.seenRequests.add(key);
+        this.incoming.add(key);
+        const handler = this.onRequest;
+        void Promise.resolve().then(() => {
+          if (this.nativeApproval && handler && params) return handler(message.method as string, params);
+          if (message.method === 'session/request_permission') {
+            const reject = Array.isArray(params?.options) ? params.options.map(record).find(option => option?.kind === 'reject_once' && typeof option.optionId === 'string') : undefined;
+            return { outcome: reject ? { outcome: 'selected', optionId: reject.optionId } : { outcome: 'cancelled' } };
+          }
+          throw new Error('METHOD_UNAVAILABLE');
+        }).then(result => {
+          if (!this.closed && this.incoming.delete(key)) this.write({ id, result });
+        }, () => {
+          if (!this.closed && this.incoming.delete(key)) this.write({ id, error: { code: -32601, message: 'Method unavailable' } });
+        });
       }
       return;
     }
@@ -111,7 +128,8 @@ export class AntigravityAcpClient {
       const code = /validation_required|verification required|verify your account/i.test(detail) ? 'ANTIGRAVITY_VERIFICATION_REQUIRED'
         : /auth|login|sign.in/i.test(detail) ? 'ANTIGRAVITY_LOGIN_REQUIRED'
         : /quota|rate.limit|resource.exhaust/i.test(detail) ? 'ANTIGRAVITY_QUOTA_UNAVAILABLE'
-          : 'ANTIGRAVITY_ACP_REQUEST_FAILED';
+          : /permission|user denied|not allowed/i.test(detail) ? 'ANTIGRAVITY_PERMISSION_DENIED'
+            : 'ANTIGRAVITY_ACP_REQUEST_FAILED';
       request.reject(new Error(code));
     } else {
       const result = record(message.result);

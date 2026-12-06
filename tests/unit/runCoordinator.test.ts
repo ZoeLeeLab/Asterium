@@ -73,6 +73,19 @@ function gatedAdapter(command: SendMessageCommand, gate: Promise<void>, started 
 }
 
 describe('RunCoordinator', () => {
+  it('preserves a negotiated adapter startup failure without changing other adapters startup behavior', async () => {
+    const current = command('native-first');
+    const adapter = adapterFor(current);
+    const failure = { code: 'ANTIGRAVITY_LOGIN_REQUIRED', message: 'Official login required', stage: 'authorization' as const, retryable: true };
+    adapter.sendMessage = async function* () { yield { ...event(current, 'run.completed', 1), type: 'run.failed', error: failure } as PartnerEvent; };
+    const deliver = vi.fn();
+    const coordinator = new RunCoordinator(new AdapterHost(), { deliver, emit: vi.fn(), observe: async () => undefined });
+    await expect(coordinator.start(adapter, current)).rejects.toThrow('ADAPTER_SESSION_NOT_BOUND');
+    expect(deliver).toHaveBeenLastCalledWith(current, 'failed', expect.objectContaining({ code: 'ADAPTER_START_FAILED' }));
+    adapter.capabilities.startFailureEvents = true;
+    await expect(coordinator.start(adapter, current)).rejects.toThrow('ADAPTER_START_FAILED');
+    expect(deliver).toHaveBeenLastCalledWith(current, 'failed', failure);
+  });
   it('does not queue or submit background input when a real writer owns the thread', async () => {
     const current = command('fixture-background');
     const leases = new WriterLeaseCoordinator();

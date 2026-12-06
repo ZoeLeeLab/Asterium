@@ -71,7 +71,7 @@ it('queries Antigravity metadata only with an existing local partner and its aut
     expect(list).not.toHaveBeenCalled();
     await invoke('asterium:agent:sync-partner-workspace', { partnerId: 'fixture-antigravity', cwdGrantId: grant.grantId, workspaceGrantIds: [] });
     await expect(invoke(query, { partnerId: 'fixture-antigravity', cwd: 'untrusted-path' })).resolves.toMatchObject({ models: [{ model: 'fixture-model' }] });
-    expect(list).toHaveBeenCalledWith('fixture-agy', cwd, path.join(fixture.userData, 'antigravity-acp'), undefined);
+    expect(list).toHaveBeenCalledWith('fixture-agy', cwd, undefined, undefined);
   } finally { await dispose(); executable.mockRestore(); list.mockRestore(); await testRm(root, { recursive: true, force: true }); }
   expect(handlers.has(query)).toBe(false);
 });

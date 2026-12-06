@@ -1276,11 +1276,11 @@ function LocalFields({ value, onAdapter, cli, antigravity, onDetectAntigravity, 
       </div> : value.adapterType === 'codex_cli' && currentCodexRuntime ? <div className="workspace-regrant"><strong>上次选择：{currentCodexRuntime.environmentLabel} · {currentCodexRuntime.version}</strong>{currentCodexRuntime.executablePath && <small>{currentCodexRuntime.executablePath}</small>}<small>发送时会自动重新核验这个运行时；也可以手动重新检测并更换。</small></div> : null}
     </fieldset>
     <fieldset className="form-section">
-      <legend>伙伴配置来源与会话</legend>
-      <p>{isAntigravity ? '选择 Antigravity 的工作目录。当前接入支持新建文字对话。' : '请选择本地伙伴唯一的主工作区（cwd）。伙伴会从这里启动，并继续使用目录中原有的 Claude / Codex 配置、Skills 与 MCP；星丛不会自动创建替代目录。'}</p>
+      <legend>{isAntigravity ? '工作目录与会话' : '伙伴配置来源与会话'}</legend>
+      <p>{isAntigravity ? '沿用官方 CLI 的账号与个人配置。选择主工作目录后，伙伴从这里启动，读取项目规则、Skills 与原生配置；需要确认的操作在对话中审批。' : '请选择本地伙伴唯一的主工作区（cwd）。伙伴会从这里启动，并继续使用目录中原有的 Claude / Codex 配置、Skills 与 MCP；星丛不会自动创建替代目录。'}</p>
       <div className="partner-root-field">
         <span><strong>{partnerRootGrant ? partnerRootGrant.displayPath : '尚未选择主工作区'}</strong><small>{partnerRootGrant ? '固定作为 cwd；创建与恢复会话都从这里启动。' : '保存伙伴前必须选择。'}</small></span>
-        <div><button className="secondary-button" type="button" onClick={onPartnerRoot}>{partnerRootGrant ? '更改来源' : '导入配置来源'}</button>{partnerRootGrant && <button className="text-button" type="button" onClick={onClearPartnerRoot}>清除选择</button>}</div>
+        <div><button className="secondary-button" type="button" onClick={onPartnerRoot}>{isAntigravity ? partnerRootGrant ? '更改工作目录' : '选择工作目录' : partnerRootGrant ? '更改来源' : '导入配置来源'}</button>{partnerRootGrant && <button className="text-button" type="button" onClick={onClearPartnerRoot}>清除选择</button>}</div>
       </div>
       <div className="choice-row">
         <Choice active={value.sessionMode === 'new'} icon={<Plus />} title={value.adapterType === 'codex_cli' ? '开启新线程' : '开启新会话'} onClick={() => onSessionMode('new')} />

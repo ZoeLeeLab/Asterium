@@ -54,7 +54,7 @@ export interface ExistingThreadRuntimeRequest {
 
 export interface LocalRuntimeRequest {
   adapterType: import('../../shared/agentProtocol').LocalCliAdapterType;
-  antigravityData?: { directory: string; proxy?: string };
+  antigravityData?: { proxy?: string };
   adapterKey: string;
   executablePath: string;
   partnerRoot: string;
@@ -162,7 +162,7 @@ export class PartnerRuntimeFactory {
     if (request.adapterType === 'antigravity_acp') {
       if (!request.antigravityData) throw new Error('ANTIGRAVITY_CONFIGURATION_REQUIRED');
       return this.options.host.set(request.adapterKey, new AntigravityAdapter(
-        request.executablePath, request.partnerRoot, request.antigravityData.directory, request.antigravityData.proxy,
+        request.executablePath, request.partnerRoot, undefined, request.antigravityData.proxy,
       ));
     }
     const resolveAttachment = (attachmentId: string, conversationId: string) => this.options.attachments.pathFor(attachmentId, conversationId);

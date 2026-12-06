@@ -92,6 +92,7 @@ export function ChatPage() {
     selectConversation,
     chatHistoryPage,
     chatHistoryLoading,
+    chatHistoryReady,
     chatHistorySaving,
     selectProject,
     createConversation,
@@ -370,11 +371,14 @@ export function ChatPage() {
     || (activePartner.sourceMode === 'local_cli' && (activePartner.connectionKind === 'local_claude' || activePartner.connectionKind === 'local_codex'))
   ));
   const localNativeControls = activePartner?.sourceMode === 'local_cli' && (activePartner.connectionKind === 'local_claude' || activePartner.connectionKind === 'local_codex');
+  const antigravityPreparing = activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'antigravity_acp' && chatHistoryReady === false;
   const apiRuntimeControls = Boolean(activePartner?.sourceMode === 'api_partner' && !activePartner.isPrototype && activePartner.configured);
   const runtimeControls = localNativeControls || apiRuntimeControls;
   const permissionDisabledReason = runtimeControls ? undefined : activePartner?.sourceMode === 'api_partner'
     ? '请先完成直连伙伴配置'
-    : '接回伙伴只展示对方实际提供的审批事件';
+    : activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'antigravity_acp'
+      ? '沿用官方 Antigravity 权限规则；需要确认时在对话里处理原生审批。星丛权限档位尚未映射。'
+      : '接回伙伴只展示对方实际提供的审批事件';
   const automaticPermissionAvailable = Boolean(apiRuntimeControls || (localNativeControls && activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'codex_cli'));
   const planAvailable = Boolean(runtimeControls);
   const compactDisabledReason = !runtimeControls ? '当前伙伴不提供可控制的会话压缩'
@@ -1356,7 +1360,7 @@ export function ChatPage() {
                             </SelectableMessageText>}
                             {preparingAttachments?.map((name, index) => <div className="pending-attachment" key={index}><Paperclip size={14} aria-hidden="true" /><span>{name}</span></div>)}
                             <MessageAttachmentCards attachments={message.attachments} conversationId={activeConversation.id} onPreview={(attachment) => void openUserAttachment(attachment.id)} onContextMenu={(attachment, x, y) => { setArtifactMenu(null); setQuoteMenu(null); setAttachmentMenu({ id: attachment.id, x, y }); }} />
-                          </> : <TurnTimeline message={message} delegationReceipts={delegationReceipts} partnerName={author?.publicIdentity.displayName ?? '伙伴'} pendingAuthorization={activeConversation.pendingAuthorization} pendingUserInput={activeConversation.pendingUserInput} onResolveAuthorization={(decision, persist) => resolveChatAuthorization(activeConversation.id, decision, persist)} onResolveUserInput={(answers, custom, requestId) => resolveChatUserInput(activeConversation.id, answers, custom, requestId)} onOpenArtifact={openArtifact} onLocalArtifactLink={openLocalArtifactLink} onArtifactContextMenu={openArtifactMenu} onLocalArtifactContextMenu={openLocalArtifactMenu} onQuoteSelection={canQuote || favoriteAuthor ? (text, x, y) => openTextSelectionMenu(text, x, y, favoriteAuthor, canQuote ? message : undefined) : undefined} />}
+                          </> : <TurnTimeline message={message} delegationReceipts={delegationReceipts} partnerName={author?.publicIdentity.displayName ?? '伙伴'} pendingAuthorization={activeConversation.pendingAuthorization} pendingUserInput={activeConversation.pendingUserInput} onResolveAuthorization={(decision, persist, nativeOptionId) => resolveChatAuthorization(activeConversation.id, decision, persist, nativeOptionId)} onResolveUserInput={(answers, custom, requestId) => resolveChatUserInput(activeConversation.id, answers, custom, requestId)} onOpenArtifact={openArtifact} onLocalArtifactLink={openLocalArtifactLink} onArtifactContextMenu={openArtifactMenu} onLocalArtifactContextMenu={openLocalArtifactMenu} onQuoteSelection={canQuote || favoriteAuthor ? (text, x, y) => openTextSelectionMenu(text, x, y, favoriteAuthor, canQuote ? message : undefined) : undefined} />}
                         </div>
                       </div>
                       {retryableCodexMessage?.id === message.id && <div className="run-notice message-retry">
@@ -1410,6 +1414,10 @@ export function ChatPage() {
           <button className="text-button" type="button" disabled={importedWorkspace.choosing} onClick={() => void importedWorkspace.choose()}>重新选择目录</button>
           {importedWorkspace.error && <span>{importedWorkspace.error}</span>}
         </div>}
+        {activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'antigravity_acp'
+          && activeConversation?.runNotice?.state === 'failed' && !activeConversation.runNotice.restored
+          && isAsteriumUser(activeConversation.messages.at(-1)?.authorId ?? '')
+          && <div className="run-notice run-notice--failed" role="status"><CircleAlert size={15} /><span>{activeConversation.runNotice.message}</span></div>}
         {activeConversation?.nativeThreadNotice && <div className={`run-notice run-notice--${activeConversation.nativeThreadNotice.state === 'error' ? 'failed' : 'cancelled'}`} role="status"><CircleAlert size={15} /><span>{activeConversation.nativeThreadNotice.message}</span></div>}
         {commandResult && <SessionCommandNotice result={commandResult} onDismiss={dismissCommandResult} />}
         {compaction && <SessionCommandNotice result={compaction} onDismiss={dismissCompaction} label="会话压缩状态" />}
@@ -1426,7 +1434,7 @@ export function ChatPage() {
         <Composer
           key={cyberBossChat ? `${activeConversation?.id}:${cyberBossThreadId}` : activeConversation?.id ?? 'no-conversation'}
           draftKey={activeConversation ? `chat:${activeConversation.id}` : undefined}
-          placeholder={canStageGuidance ? `输入补充要求，Enter 后暂存…` : importedDirectoryUnavailable ? '请先重新选择工作目录' : nativeThreadUnavailable ? '原生线程暂不可用，请先查看上方提示' : workspaceMismatch ? '发送时将确认切换到当前工作区的新 session' : activeConversation?.isDisabled ? '这条会话已停用' : activeConversation ? `给 ${activePartner?.publicIdentity.displayName ?? '伙伴'} 发送消息…` : '请先新建一段对话'}
+          placeholder={antigravityPreparing ? '正在准备这段对话，稍候即可发送…' : canStageGuidance ? `输入补充要求，Enter 后暂存…` : importedDirectoryUnavailable ? '请先重新选择工作目录' : nativeThreadUnavailable ? '原生线程暂不可用，请先查看上方提示' : workspaceMismatch ? '发送时将确认切换到当前工作区的新 session' : activeConversation?.isDisabled ? '这条会话已停用' : activeConversation ? `给 ${activePartner?.publicIdentity.displayName ?? '伙伴'} 发送消息…` : '请先新建一段对话'}
           onSend={sendWithAttachments}
           clearOnSubmit={(!workspaceMismatch || Boolean(activeConversation?.importedCodexThread)) && !activeConversation?.activeRun}
           busy={Boolean(activeConversation?.activeRun) || compacting}
@@ -1437,7 +1445,7 @@ export function ChatPage() {
           onSendPendingGuidance={() => void sendPendingGuidance()}
           onDiscardPendingGuidance={discardPendingGuidance}
           pendingGuidanceSendDisabled={Boolean(activeConversation?.activeRun && (activeConversation.pendingAuthorization || activeConversation.pendingUserInput))}
-          disabled={partnerRemoved || !activeConversation || activeConversation.isDisabled || nativeThreadUnavailable || importedDirectoryUnavailable || compacting}
+          disabled={partnerRemoved || !activeConversation || activeConversation.isDisabled || nativeThreadUnavailable || importedDirectoryUnavailable || compacting || antigravityPreparing}
           attachmentsEnabled={attachmentsEnabled}
           allowLocalReferences={attachmentsEnabled ? true : undefined}
           attachmentCapabilities={activePartner?.attachmentCapabilities}
@@ -1446,6 +1454,7 @@ export function ChatPage() {
           attachmentDisabledReason="请先完成伙伴连接"
           permissionMode={activeConversation?.permissionMode ?? activePartner?.defaultPermissionMode ?? 'manual'}
           permissionDisabledReason={permissionDisabledReason}
+          permissionLabelOverride={activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'antigravity_acp' ? '原生权限' : undefined}
           automaticPermissionAvailable={automaticPermissionAvailable}
           automaticPermissionDisabledReason={activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'claude_code' ? '尚未确认当前 Claude 账号与模型支持 auto' : '当前伙伴不支持自动审批'}
           onPermissionModeChange={runtimeControls && activeConversation ? (mode) => setConversationPermissionMode(activeConversation.id, mode) : undefined}
@@ -1494,6 +1503,7 @@ export function ChatPage() {
               && window.asteriumAgents?.listAntigravityModels ? <AntigravityModelPicker
                 key={`${activePartner.id}:${activeConversation.id}`}
                 partnerId={activePartner.id} selection={activeConversation.antigravityModel}
+                currentModel={activeConversation.runtimeModel?.model}
                 disabled={Boolean(partnerRemoved || activeConversation.isDisabled || activeConversation.activeRun)}
                 onChange={selection => setConversationAntigravityModel(activeConversation.id, selection)}
               /> : undefined}

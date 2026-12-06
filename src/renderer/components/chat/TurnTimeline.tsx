@@ -39,7 +39,7 @@ interface TurnTimelineProps {
   partnerName: string;
   pendingAuthorization?: Conversation['pendingAuthorization'];
   pendingUserInput?: Conversation['pendingUserInput'];
-  onResolveAuthorization: (decision: 'allow_once' | 'deny', persistExtensionTrust?: boolean) => void;
+  onResolveAuthorization: (decision: 'allow_once' | 'deny', persistExtensionTrust?: boolean, nativeOptionId?: string) => void;
   onResolveUserInput: (answers: Record<string, string[]>, customAnswers?: Record<string, string>, requestId?: string) => void | Promise<void>;
   onOpenArtifact: (artifactId: string) => void;
   onLocalArtifactLink?: (href: string) => void;
@@ -79,7 +79,7 @@ export function TurnTimeline({ message, delegationReceipts, partnerName, pending
     {receipts.map(receipt => <Fragment key={receipt.id}>{receipt.card}</Fragment>)}
     {visibleAssistantText(message.content) && <SelectableMessageText className="assistant-quote-source" onSelection={onQuoteSelection}><MarkdownContent cacheParse={cacheParse} streaming={message.isStreaming} onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{visibleAssistantText(message.content)}</MarkdownContent></SelectableMessageText>}
     {message.toolNote && <details className="timeline-entry state-success"><summary><Check size={15} /><span>{message.toolNote}</span></summary></details>}
-    {message.error && <div className="timeline-entry timeline-entry--error state-failure"><CircleAlert size={15} /><span>{friendlyErrorLabel(message.error.message, partnerName)}</span></div>}
+    {message.error && <div className="timeline-entry timeline-entry--error state-failure"><CircleAlert size={15} /><span>{friendlyErrorLabel(message.error.message, partnerName, message.error)}</span></div>}
   </div>;
 
   return <div className="turn-timeline" onContextMenu={onArtifactContextMenu && ((event) => {
@@ -95,7 +95,7 @@ export function TurnTimeline({ message, delegationReceipts, partnerName, pending
       if (block.kind === 'reasoning') return <ReasoningRow key={block.id} row={block.row} partnerName={partnerName} />;
       if (block.kind === 'delegation') return <Fragment key={block.receipt.id}>{block.receipt.card}</Fragment>;
       if (block.kind === 'actions') return <ActionGroup key={block.id} rows={block.rows} partnerName={partnerName} onOpenArtifact={onOpenArtifact} />;
-      return <TimelineRow key={block.id} row={block.row} partnerName={partnerName} pendingAuthorization={pendingAuthorization} pendingUserInput={pendingUserInput} onResolveAuthorization={onResolveAuthorization} onResolveUserInput={onResolveUserInput} onOpenArtifact={onOpenArtifact} />;
+      return <TimelineRow key={block.id} row={block.row} partnerName={partnerName} messageError={message.error} pendingAuthorization={pendingAuthorization} pendingUserInput={pendingUserInput} onResolveAuthorization={onResolveAuthorization} onResolveUserInput={onResolveUserInput} onOpenArtifact={onOpenArtifact} />;
     })}
   </div>;
 }
@@ -177,35 +177,37 @@ function OutcomeIcon({ state }: { state: 'running' | 'success' | 'failure' }) {
   return <Check className="timeline-outcome" size={15} />;
 }
 
-function TimelineRow({ row, partnerName = '伙伴', pendingAuthorization, pendingUserInput, onResolveAuthorization, onResolveUserInput, onOpenArtifact }: {
+function TimelineRow({ row, partnerName = '伙伴', messageError, pendingAuthorization, pendingUserInput, onResolveAuthorization, onResolveUserInput, onOpenArtifact }: {
   row: ProcessRow;
   partnerName?: string;
+  messageError?: Message['error'];
   pendingAuthorization?: Conversation['pendingAuthorization'];
   pendingUserInput?: Conversation['pendingUserInput'];
-  onResolveAuthorization: (decision: 'allow_once' | 'deny', persistExtensionTrust?: boolean) => void;
+  onResolveAuthorization: (decision: 'allow_once' | 'deny', persistExtensionTrust?: boolean, nativeOptionId?: string) => void;
   onResolveUserInput: (answers: Record<string, string[]>, customAnswers?: Record<string, string>, requestId?: string) => void | Promise<void>;
   onOpenArtifact: (artifactId: string) => void;
 }) {
   if (row.kind === 'file') return <button className="timeline-file" type="button" data-artifact-id={row.artifactId} onClick={() => onOpenArtifact(row.artifactId)}><FileCheck2 size={15} /><span><strong>{row.name}</strong><small>文件送到了</small></span><em>预览</em></button>;
   if (row.kind === 'authorization') {
     const active = pendingAuthorization?.authorizationId === row.authorizationId;
-    return <AuthorizationRow row={{ ...row, summary: partnerStatusLabel(row.summary, partnerName) }} active={active} interactive={pendingAuthorization?.resolution !== 'display_only'} targets={active ? pendingAuthorization?.targets : undefined} extensionTrust={active ? pendingAuthorization?.extensionTrust : undefined} onResolveAuthorization={onResolveAuthorization} />;
+    return <AuthorizationRow row={{ ...row, summary: partnerStatusLabel(row.summary, partnerName) }} active={active} interactive={pendingAuthorization?.resolution !== 'display_only'} targets={active ? pendingAuthorization?.targets : undefined} extensionTrust={active ? pendingAuthorization?.extensionTrust : undefined} nativeOptions={active ? pendingAuthorization?.nativeOptions : undefined} onResolveAuthorization={onResolveAuthorization} />;
   }
   if (row.kind === 'user_input') return <UserInputRow key={row.requestId} row={row} active={pendingUserInput?.requestId === row.requestId} onResolve={(answers, customAnswers) => onResolveUserInput(answers, customAnswers, row.requestId)} />;
   if (row.kind === 'plan') return <details className={`timeline-entry timeline-entry--plan state-${row.state}`} open={row.state === 'running'}><summary><ListTodo size={15} /><span>{row.summary}</span>{row.detail && <ChevronDown size={13} />}</summary>{row.detail && <pre>{row.detail}</pre>}</details>;
   if (row.kind === 'reasoning') return <ReasoningRow row={row} partnerName={partnerName} />;
   if (row.kind === 'tool' || row.kind === 'computer') return <OperationRow row={row} partnerName={partnerName} onOpenArtifact={onOpenArtifact} />;
-  if (row.kind === 'error') return <div className="timeline-entry timeline-entry--error state-failure"><CircleAlert size={15} /><span>{friendlyErrorLabel(row.summary, partnerName)}</span></div>;
+  if (row.kind === 'error') return <div className="timeline-entry timeline-entry--error state-failure"><CircleAlert size={15} /><span>{friendlyErrorLabel(row.summary, partnerName, messageError)}</span></div>;
   return <div className={`timeline-entry timeline-entry--status state-${row.state}`}><OutcomeIcon state={row.state} /><span>{friendlyStatusLabel(row.summary, row.state, partnerName)}</span></div>;
 }
 
-function AuthorizationRow({ row, active, interactive, targets, extensionTrust, onResolveAuthorization }: {
+function AuthorizationRow({ row, active, interactive, targets, extensionTrust, nativeOptions, onResolveAuthorization }: {
   row: Extract<ProcessRow, { kind: 'authorization' }>;
   active: boolean;
   interactive: boolean;
   targets?: string[];
+  nativeOptions?: NonNullable<Conversation['pendingAuthorization']>['nativeOptions'];
   extensionTrust?: NonNullable<Conversation['pendingAuthorization']>['extensionTrust'];
-  onResolveAuthorization: (decision: 'allow_once' | 'deny', persistExtensionTrust?: boolean) => void;
+  onResolveAuthorization: (decision: 'allow_once' | 'deny', persistExtensionTrust?: boolean, nativeOptionId?: string) => void;
 }) {
   const nativeCommand = row.purpose === 'command_native';
   const action = nativeCommand ? '本次 Native（无沙箱）命令' : row.purpose === 'workspace_add' ? '持久加入工作区' : row.purpose === 'workspace_remove' ? '移除持久工作区' : authorizationActionLabel(row.action);
@@ -229,7 +231,7 @@ function AuthorizationRow({ row, active, interactive, targets, extensionTrust, o
     {extensionTrust && <small className="timeline-authorization-scope">持续信任「{extensionTrust.name}」后，{extensionTrust.kind === 'skill' ? '仅此技能包的脚本' : '此 MCP 的工具'}在已绑定 API 伙伴的普通模式免逐次确认；只读和 Plan 仍禁止执行。信任可撤销，配置或内容变更后需重新确认。</small>}
     {workspaceChange && <small className="timeline-authorization-scope">这会持续改变该伙伴的工作区，并同步到设置页；移除授权不会删除文件。</small>}
     {locations.length > 0 && <details className="timeline-authorization-targets" open={nativeCommand}><summary>{nativeCommand ? '查看命令与工作目录' : '查看请求位置'}<ChevronDown size={12} /></summary><pre>{locations.join('\n')}</pre></details>}
-    {interactive ? <footer><button type="button" onClick={() => onResolveAuthorization('deny')}>拒绝</button><button type="button" onClick={() => onResolveAuthorization('allow_once')}>{allowLabel}</button>{extensionTrust && <button type="button" onClick={() => onResolveAuthorization('allow_once', true)}>允许并持续信任此 {extensionTrust.kind === 'skill' ? 'Skill' : 'MCP'}</button>}</footer> : <small>此接回伙伴只提供事件展示，请在原伙伴端处理。</small>}
+    {interactive && nativeOptions?.length ? <footer>{nativeOptions.map(option => <button key={option.optionId} type="button" data-native-option-kind={option.kind} onClick={() => onResolveAuthorization(option.kind.startsWith('allow') ? 'allow_once' : 'deny', false, option.optionId)}>{option.name}</button>)}</footer> : interactive ? <footer><button type="button" onClick={() => onResolveAuthorization('deny')}>拒绝</button><button type="button" onClick={() => onResolveAuthorization('allow_once')}>{allowLabel}</button>{extensionTrust && <button type="button" onClick={() => onResolveAuthorization('allow_once', true)}>允许并持续信任此 {extensionTrust.kind === 'skill' ? 'Skill' : 'MCP'}</button>}</footer> : <small>此接回伙伴只提供事件展示，请在原伙伴端处理。</small>}
   </section>;
 }
 
@@ -543,7 +545,19 @@ function authorizationLocations(detail?: string, targets?: string[]) {
   return [...new Set(locations.map((item) => item.trim()).filter(Boolean))];
 }
 
-function friendlyErrorLabel(summary: string, partnerName: string) {
+function friendlyErrorLabel(summary: string, partnerName: string, error?: Message['error']) {
+  if (error?.message === summary && error.code.startsWith('ANTIGRAVITY_')) {
+    const labels: Record<string, string> = {
+      ANTIGRAVITY_VERIFICATION_REQUIRED: '需要验证 Google 账号',
+      ANTIGRAVITY_LOGIN_REQUIRED: '需要登录官方 Antigravity',
+      ANTIGRAVITY_QUOTA_UNAVAILABLE: '官方额度暂不可用',
+      ANTIGRAVITY_PERMISSION_DENIED: '操作未获授权',
+      ANTIGRAVITY_ACP_EMPTY: '本轮没有返回文字',
+    };
+    if (labels[error.code]) return labels[error.code];
+    if (error.technicalDetail?.includes('ANTIGRAVITY_ACP_TIMEOUT')) return '原生会话等待超时';
+    if (error.technicalDetail?.includes('ANTIGRAVITY_ACP_CLOSED')) return partnerName + '连接中断';
+  }
   const friendly = friendlyRuntimeErrorMessage(summary);
   if (friendly !== summary) return friendly;
   if (summary === 'DeepSeek API Key 无效或没有访问权限。') return 'API 密钥无效';

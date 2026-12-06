@@ -33,10 +33,6 @@ export class AntigravityInstallation {
     });
   }
 
-  get dataDirectory() {
-    return path.join(this.appData(), 'antigravity-acp');
-  }
-
   async executable() {
     const candidates = new Set([await this.selection.read(), defaultInstallation(), ...installationsOnPath()]);
     for (const candidate of candidates) {
@@ -69,7 +65,7 @@ export class AntigravityInstallation {
     const quote = (value: string) => process.platform === 'win32'
       ? "'" + value.replaceAll("'", "''") + "'"
       : "'" + value.replaceAll("'", "'\"'\"'") + "'";
-    const invoke = `${quote(executable)} acp --gemini-dir ${quote(this.dataDirectory)} --login`;
+    const invoke = `${quote(executable)} acp --login`;
     const loginCommand = process.platform === 'win32'
       ? `${proxy ? `$env:HTTPS_PROXY = ${quote(proxy)}\n` : ''}& ${invoke}`
       : `${proxy ? `HTTPS_PROXY=${quote(proxy)} ` : ''}${invoke}`;

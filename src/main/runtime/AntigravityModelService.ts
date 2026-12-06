@@ -8,7 +8,7 @@ export class AntigravityModelService {
   private readonly pending = new Map<string, Promise<AntigravityModelCatalog>>();
   private disposed = false;
 
-  list(executable: string, cwd: string, dataDirectory: string, proxy?: string) {
+  list(executable: string, cwd: string, dataDirectory?: string, proxy?: string) {
     if (this.disposed) return Promise.reject(new Error('ANTIGRAVITY_ACP_CLOSED'));
     const key = JSON.stringify([executable, cwd, dataDirectory, proxy]);
     const existing = this.pending.get(key);
@@ -18,7 +18,7 @@ export class AntigravityModelService {
     return work;
   }
 
-  private async query(executable: string, cwd: string, dataDirectory: string, proxy?: string) {
+  private async query(executable: string, cwd: string, dataDirectory?: string, proxy?: string) {
     const client = new AntigravityAcpClient(executable, cwd, dataDirectory, proxy);
     this.clients.add(client);
     try {

@@ -43,7 +43,9 @@ describe('local Codex renderer flow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Google Antigravity（ACP）' }));
     fireEvent.click(screen.getByRole('button', { name: '检测 Antigravity' }));
     expect(await screen.findByText('Antigravity 1.5.24')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '导入配置来源' }));
+    expect(screen.queryByRole('radiogroup', { name: 'Antigravity 资料来源' })).not.toBeInTheDocument();
+    expect(screen.getByText('工作目录与会话')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '选择工作目录' }));
     expect(await screen.findByText('K:\\qa\\acp-text')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/显示名称/), { target: { value: '测试伙伴' } });
     fireEvent.change(screen.getByLabelText('称呼或 @ 名称'), { target: { value: '测试伙伴' } });

@@ -135,7 +135,8 @@ it('saves an Antigravity model from the real chat card and forwards it through t
   await mount(fixture);
   await screen.findByTestId('recent-history-ready');
   expect(list).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: '拉取模型' }));
+  expect(screen.queryByRole('button', { name: '拉取模型' })).not.toBeInTheDocument();
+  fireEvent.focus(screen.getByRole('combobox', { name: '选择 Antigravity 模型' }));
   await screen.findByRole('option', { name: 'Fixture Low' });
   fireEvent.change(screen.getByRole('combobox', { name: '选择 Antigravity 模型' }), { target: { value: 'fixture-low' } });
   await sendPrompt('合成模型验收', /发送消息/);

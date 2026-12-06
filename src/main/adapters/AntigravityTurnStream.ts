@@ -1,9 +1,11 @@
+import type { AntigravityEventPayload } from './AntigravityNativeEvents';
+
 export interface AntigravityChunk { kind: 'text' | 'thought'; text: string; truncated?: boolean }
 export type AntigravityTurnEnd = { stopReason: unknown } | { error: unknown };
 
 /** One foreground turn only. Adjacent chunks coalesce before IPC or React see them. */
 export class AntigravityTurnStream {
-  private chunks: AntigravityChunk[] = [];
+  private chunks: Array<AntigravityChunk | { kind: 'event'; event: AntigravityEventPayload }> = [];
   private textLength = 0;
   private thoughtLength = 0;
   private timer?: ReturnType<typeof setTimeout>;
@@ -41,6 +43,23 @@ export class AntigravityTurnStream {
     }, this.interval);
   }
 
+  control(event: AntigravityEventPayload) {
+    if (this.end || this.suppressed) return;
+    const last = this.chunks.at(-1);
+    if (event.type === 'tool.progress' && last?.kind === 'event' && last.event.type === 'tool.progress'
+      && last.event.toolCallId === event.toolCallId) last.event = event;
+    else {
+      if (this.chunks.length >= 512) return this.overflow();
+      this.chunks.push({ kind: 'event', event });
+    }
+    if (event.type === 'tool.progress') {
+      if (!this.ready && !this.timer) this.timer = setTimeout(() => { this.timer = undefined; this.signal(); }, this.interval);
+      return;
+    }
+    clearTimeout(this.timer); this.timer = undefined;
+    this.signal();
+  }
+
   finish(end: AntigravityTurnEnd) {
     if (this.end) return;
     this.end = end;
@@ -56,7 +75,7 @@ export class AntigravityTurnStream {
     if (!this.end) this.ready = false;
   }
 
-  async read(): Promise<{ chunks: AntigravityChunk[]; end?: AntigravityTurnEnd }> {
+  async read(): Promise<{ chunks: Array<AntigravityChunk | { kind: 'event'; event: AntigravityEventPayload }>; end?: AntigravityTurnEnd }> {
     if (!this.ready) await new Promise<void>(resolve => { this.wake = resolve; });
     this.wake = undefined;
     this.ready = false;

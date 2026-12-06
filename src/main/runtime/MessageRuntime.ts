@@ -21,7 +21,7 @@ interface Dependencies {
   attachAutomationCommand: (command: SendMessageCommand) => Promise<void>;
   availableImportedDirectory: ReturnType<typeof createLocalRuntimeResolver>['availableImportedDirectory'];
   configuredApiOptions: ReturnType<typeof createApiRuntimeConfiguration>;
-  antigravityRuntime: (command: SendMessageCommand) => Promise<{ executablePath: string; directory: string; proxy?: string }>;
+  antigravityRuntime: (command: SendMessageCommand) => Promise<{ executablePath: string; proxy?: string }>;
   ensureClaudeInstallation: ReturnType<typeof createLocalRuntimeResolver>['ensureClaudeInstallation'];
   hydrateManagedRuntimeProfile: SessionBootstrapService['prepare'];
   importedCodexBinding: ReturnType<typeof createLocalRuntimeResolver>['importedCodexBinding'];

@@ -94,6 +94,7 @@ export function isAgentCommand(value: unknown): value is AgentCommand {
         && hasString(value, 'sessionId')
         && hasString(value, 'authorizationId')
         && (value.decision === 'allow_once' || value.decision === 'deny')
+        && (value.nativeOptionId === undefined || (value.connectionSource === 'local_cli' && typeof value.nativeOptionId === 'string' && value.nativeOptionId.length > 0 && value.nativeOptionId.length <= 512))
         && (value.persistExtensionTrust === undefined || value.persistExtensionTrust === false
           || (value.persistExtensionTrust === true && value.connectionSource === 'api_partner' && value.decision === 'allow_once'));
     case 'user_input.resolve':
@@ -233,6 +234,7 @@ export function isPartnerEvent(value: unknown): value is PartnerEvent {
       && (value.changeKind === undefined || value.changeKind === 'create' || value.changeKind === 'modify');
     case 'authorization.requested': return hasString(value, 'authorizationId') && hasString(value, 'summary') && Array.isArray(value.targets) && value.targets.every((target) => typeof target === 'string')
       && (value.purpose === undefined || ['operation', 'workspace_add', 'workspace_remove', 'command_native'].includes(String(value.purpose)))
+      && (value.nativeOptions === undefined || (value.connectionSource === 'local_cli' && Array.isArray(value.nativeOptions) && value.nativeOptions.length > 0 && value.nativeOptions.length <= 16 && value.nativeOptions.every(option => isRecord(option) && hasString(option, 'optionId') && hasString(option, 'name') && ['allow_once', 'allow_always', 'reject_once', 'reject_always'].includes(String(option.kind)))))
       && (value.extensionTrust === undefined || (value.connectionSource === 'api_partner' && isRecord(value.extensionTrust)
         && hasString(value.extensionTrust, 'extensionId') && hasString(value.extensionTrust, 'name') && Number.isSafeInteger(value.extensionTrust.generation) && Number(value.extensionTrust.generation) >= 0
         && (value.extensionTrust.kind === undefined || value.extensionTrust.kind === 'mcp' || value.extensionTrust.kind === 'skill')));

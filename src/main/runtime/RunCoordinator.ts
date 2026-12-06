@@ -86,12 +86,18 @@ export class RunCoordinator {
     }
     let iterator: AsyncIterator<PartnerEvent> | undefined;
     let boundRunId: string | undefined;
+    let startFailure: MessageDeliveryEvent['error'];
     try {
       this.hooks.deliver(command, 'awaiting_confirmation');
       await options.validateBeforeStart?.();
       await this.hooks.prepare?.(command);
       iterator = adapter.sendMessage(command)[Symbol.asyncIterator]();
       const first = await iterator.next();
+      if (!first.done && adapter.capabilities.startFailureEvents && isPartnerEvent(first.value)
+        && first.value.type === 'run.failed' && sameEventRoute(withCommandRoute(first.value, command), command)) {
+        startFailure = first.value.error;
+        throw new Error('ADAPTER_START_FAILED');
+      }
       if (first.done || !isPartnerEvent(first.value) || first.value.type !== 'session.bound') throw new Error('ADAPTER_SESSION_NOT_BOUND');
       const firstEvent = withCommandRoute(first.value, command) as Extract<PartnerEvent, { type: 'session.bound' }>;
       if (!sameEventRoute(firstEvent, command)) throw new Error('ADAPTER_EVENT_ROUTE_MISMATCH');
@@ -110,7 +116,7 @@ export class RunCoordinator {
       await iterator?.return?.().catch(() => undefined);
       await this.release(lease, adapter, options.disposeAfter).catch(() => undefined);
       await this.hooks.onStartFailure?.(error, command);
-      this.hooks.deliver(command, 'failed', codexThreadInUseFailure(error) ?? {
+      this.hooks.deliver(command, 'failed', startFailure ?? codexThreadInUseFailure(error) ?? {
         code: 'ADAPTER_START_FAILED',
         message: '无法启动伙伴会话。',
         stage: 'adapter',
@@ -134,6 +140,7 @@ export class RunCoordinator {
   async resolveAuthorization(command: ResolveAuthorizationCommand) {
     const adapter = this.host.adapterForRun(command.runId);
     if (!adapter?.capabilities.authorizationBridge) throw new Error('AUTHORIZATION_BRIDGE_NOT_AVAILABLE');
+    if (command.nativeOptionId !== undefined && !adapter.capabilities.nativeAuthorizationOptions) throw new Error('AUTHORIZATION_OPTION_NOT_OFFERED');
     if (command.persistExtensionTrust === true && adapter.connectionSource !== 'api_partner') throw new Error('EXTENSION_TRUST_NOT_OFFERED');
     await adapter.resolveAuthorization(command);
   }

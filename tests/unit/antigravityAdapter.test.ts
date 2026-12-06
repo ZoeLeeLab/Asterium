@@ -17,6 +17,8 @@ const fixture = vi.hoisted(() => ({
   chunks: [] as Array<{ kind: string; text: string; sessionId?: string }>,
   promptError: false,
   ignoreCancel: false,
+  newSessionError: '',
+  unknownAgent: false,
 }));
 vi.mock('../../src/main/adapters/AntigravityAcpClient', () => ({
   record: (value: unknown) => typeof value === 'object' && value !== null ? value : undefined,
@@ -31,8 +33,9 @@ vi.mock('../../src/main/adapters/AntigravityAcpClient', () => ({
     }
     async request(method: string, params: Record<string, unknown>) {
       fixture.calls.push({ method, params });
-      if (method === 'initialize') return { protocolVersion: 1, agentCapabilities: { loadSession: true } };
+      if (method === 'initialize') return { protocolVersion: 1, agentInfo: { name: fixture.unknownAgent ? 'Unknown runtime' : 'Antigravity ACP Server' }, agentCapabilities: { loadSession: true } };
       if (method === 'session/new') {
+        if (fixture.newSessionError) throw new Error(fixture.newSessionError);
         if (fixture.loginRequired) throw new Error('ANTIGRAVITY_LOGIN_REQUIRED');
         return { sessionId: 'synthetic-session', models: { currentModelId: 'fixture-high', availableModels: [
           { modelId: 'fixture-high', name: 'Fixture High' }, { modelId: 'fixture-low', name: 'Fixture Low' },
@@ -113,6 +116,8 @@ describe('Antigravity ACP text chat', () => {
     fixture.stayPending = false;
     fixture.modelFailure = false;
     fixture.chunks = []; fixture.promptError = false; fixture.ignoreCancel = false;
+    fixture.newSessionError = '';
+    fixture.unknownAgent = false;
     directory = await mkdtemp(path.join(os.tmpdir(), 'asterium-antigravity-test-'));
     adapter = new AntigravityAdapter('fixture-agy', directory, directory);
   });
@@ -127,21 +132,47 @@ describe('Antigravity ACP text chat', () => {
     return events;
   }
 
+  it('does not start an unrestricted conversation when the native runtime cannot be negotiated', async () => {
+    fixture.unknownAgent = true;
+    expect(await readEvents(command)).toContainEqual(expect.objectContaining({ type: 'run.failed', error: expect.objectContaining({ technicalDetail: expect.stringContaining('ANTIGRAVITY_NATIVE_BRIDGE_UNAVAILABLE') }) }));
+    expect(fixture.calls.map(call => call.method)).toEqual(['initialize']);
+  });
+
   it('binds the native session and streams only replies for that session', async () => {
     expect((await readEvents(command)).map(event => event.type)).toEqual(['session.bound', 'message.accepted', 'text.delta', 'run.completed']);
     expect(await readEvents({ ...command, sessionId: 'synthetic-session' })).toContainEqual(expect.objectContaining({ type: 'text.delta', text: 'test reply' }));
-    expect(fixture.calls.map(call => call.method)).toEqual(['initialize', 'session/new', 'session/prompt', 'session/prompt']);
-    expect(fixture.calls[2].params).toEqual({ sessionId: 'synthetic-session', prompt: [{ type: 'text', text: 'test prompt' }] });
+    expect(fixture.calls.map(call => call.method)).toEqual(['initialize', 'initialize', 'session/new', 'session/prompt', 'session/prompt']);
+    expect(fixture.calls[3].params).toEqual({ sessionId: 'synthetic-session', prompt: [{ type: 'text', text: 'test prompt' }] });
+  });
+
+  it('preserves a safe failure category and phase without treating a failed initialization as a model-fetch requirement', async () => {
+    fixture.newSessionError = 'ANTIGRAVITY_ACP_TIMEOUT';
+    const events = await readEvents(command);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'run.failed', error: expect.objectContaining({
+      code: 'ANTIGRAVITY_CHAT_FAILED', technicalDetail: 'ANTIGRAVITY_ACP_TIMEOUT · session/new',
+    }) }));
+    expect(fixture.calls.some(call => call.method === 'session/prompt')).toBe(false);
+    fixture.newSessionError = '';
+    expect(await readEvents(command)).toContainEqual(expect.objectContaining({ type: 'run.completed' }));
+  });
+
+  it('does not expose arbitrary CLI error text in the diagnostic detail', async () => {
+    fixture.newSessionError = 'synthetic confidential detail';
+    const events = await readEvents(command);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'run.failed', error: expect.objectContaining({
+      technicalDetail: 'ANTIGRAVITY_ACP_UNKNOWN · session/new',
+    }) }));
+    expect(JSON.stringify(events)).not.toContain(fixture.newSessionError);
   });
 
   it('reloads the specified native session and reports login failures without submitting a prompt', async () => {
     expect(await readEvents({ ...command, sessionId: 'synthetic-session' })).toContainEqual(expect.objectContaining({ type: 'run.completed' }));
-    expect(fixture.calls[1]).toEqual({ method: 'session/load', params: { cwd: directory, mcpServers: [], sessionId: 'synthetic-session' } });
+    expect(fixture.calls[2]).toEqual({ method: 'session/load', params: { cwd: directory, mcpServers: [], sessionId: 'synthetic-session' } });
     await adapter.dispose();
     fixture.calls.length = 0;
     fixture.loginRequired = true;
     expect(await readEvents(command)).toEqual([expect.objectContaining({ type: 'run.failed', error: expect.objectContaining({ code: 'ANTIGRAVITY_LOGIN_REQUIRED' }) })]);
-    expect(fixture.calls.map(call => call.method)).toEqual(['initialize', 'session/new']);
+    expect(fixture.calls.map(call => call.method)).toEqual(['initialize', 'initialize', 'session/new']);
   });
 
   it('surfaces the official verification banner as an authorization failure', async () => {
@@ -157,8 +188,8 @@ describe('Antigravity ACP text chat', () => {
     expect(events).toContainEqual(expect.objectContaining({ type: 'run.completed' }));
     expect(events[0]).toMatchObject({ type: 'session.bound', model: 'fixture-high', modelSource: 'runtime' });
     expect(events[1]).toMatchObject({ type: 'extension.event', namespace: 'asterium.runtime', name: 'model_observed', payload: { model: 'fixture-low', source: 'runtime' } });
-    expect(fixture.calls.map(call => call.method)).toEqual(['initialize', 'session/new', 'session/set_model', 'session/prompt']);
-    expect(fixture.calls[2].params).toEqual({ sessionId: 'synthetic-session', modelId: 'fixture-low' });
+    expect(fixture.calls.map(call => call.method)).toEqual(['initialize', 'initialize', 'session/new', 'session/set_model', 'session/prompt']);
+    expect(fixture.calls[3].params).toEqual({ sessionId: 'synthetic-session', modelId: 'fixture-low' });
     await readEvents({ ...command, sessionId: 'synthetic-session', execution });
     expect(fixture.calls.filter(call => call.method === 'session/set_model')).toHaveLength(1);
   });
@@ -198,7 +229,7 @@ describe('Antigravity ACP text chat', () => {
 
   it('loads the original session before applying its saved model', async () => {
     await readEvents({ ...command, sessionId: 'synthetic-session', execution: { permissionMode: 'read_only', planMode: 'default', antigravityModel: { model: 'fixture-low' } } });
-    expect(fixture.calls.map(call => call.method)).toEqual(['initialize', 'session/load', 'session/set_model', 'session/prompt']);
+    expect(fixture.calls.map(call => call.method)).toEqual(['initialize', 'initialize', 'session/load', 'session/set_model', 'session/prompt']);
   });
 
   it('never prompts with an unreported model or after a rejected switch', async () => {
