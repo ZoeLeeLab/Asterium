@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { DesktopNotifications } from '../../src/main/settings/DesktopNotifications';
+import { canShowDesktopNotification, DesktopNotifications } from '../../src/main/settings/DesktopNotifications';
 import { DEFAULT_GENERAL_SETTINGS } from '../../src/shared/generalSettings';
 import type { PartnerEvent } from '../../src/shared/agentProtocol';
 import type { AutomationRun } from '../../src/shared/automations';
@@ -12,6 +12,38 @@ function setup() {
   const settings = structuredClone(DEFAULT_GENERAL_SETTINGS), background = vi.fn(() => true), supported = vi.fn(() => true), show = vi.fn(), restore = vi.fn(), navigationReady = vi.fn();
   return { settings, background, supported, show, restore, navigationReady, service: new DesktopNotifications({ settings: () => settings, background, supported, show, restore, navigationReady, now: () => now }) };
 }
+it('keeps startup and visible windows quiet, then notifies for new minimized and tray events', () => {
+  let ready = false, visible = false, minimized = false, destroyed = false;
+  const window = { isDestroyed: () => destroyed, isVisible: () => visible, isMinimized: () => minimized };
+  const show = vi.fn();
+  const service = new DesktopNotifications({
+    settings: () => structuredClone(DEFAULT_GENERAL_SETTINGS),
+    background: () => canShowDesktopNotification(window, ready), supported: () => true,
+    show, restore: vi.fn(), navigationReady: vi.fn(), now: () => now,
+  });
+  service.agent(event({ runId: 'startup' }));
+  ready = true; visible = true;
+  service.agent(event({ runId: 'visible-without-focus' }));
+  expect(show).not.toHaveBeenCalled();
+  minimized = true;
+  service.agent(event({ runId: 'startup' }));
+  expect(show).not.toHaveBeenCalled();
+  service.agent(event({ runId: 'minimized' }));
+  expect(show).toHaveBeenCalledTimes(1);
+  minimized = false; visible = false;
+  service.agent(event({ type: 'authorization.requested', runId: 'tray', authorizationId: 'tray-approval' }));
+  expect(show).toHaveBeenCalledTimes(2);
+  visible = true;
+  service.agent(event({ runId: 'restored' }));
+  expect(show).toHaveBeenCalledTimes(2);
+  visible = false; destroyed = true;
+  service.agent(event({ runId: 'closed' }));
+  expect(show).toHaveBeenCalledTimes(2);
+  expect(canShowDesktopNotification(null, true)).toBe(false);
+  expect(canShowDesktopNotification({ ...window, isDestroyed: () => false, isMinimized: () => true }, false)).toBe(false);
+  service.dispose();
+});
+
 it('notifies once in the background, consumes foreground or disabled events and excludes old events', () => {
   const t = setup(); t.background.mockReturnValue(false); t.service.agent(event()); t.background.mockReturnValue(true); t.service.agent(event());
   expect(t.show).not.toHaveBeenCalled();

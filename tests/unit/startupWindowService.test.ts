@@ -31,13 +31,17 @@ function setup() {
 describe('native startup window handoff', () => {
   it('shows only the small splash on native readiness, then reveals main without an animation-end signal', async () => {
     const t = setup();
+    expect(t.service.isReady).toBe(false);
     t.main.emit('ready-to-show'); t.splash.emit('ready-to-show');
     expect(t.main.show).not.toHaveBeenCalled(); expect(t.splash.show).toHaveBeenCalledOnce();
     expect(t.service.restoreTarget).toBe(t.splash);
+    expect(t.service.isReady).toBe(false);
     await t.control('main-painted');
     expect(t.main.show).toHaveBeenCalledOnce(); expect(t.main.focus).toHaveBeenCalledOnce(); expect(t.splash.destroy).toHaveBeenCalledOnce();
     expect(t.service.restoreTarget).toBe(t.main);
+    expect(t.service.isReady).toBe(true);
     await t.control('main-painted'); expect(t.main.show).toHaveBeenCalledOnce();
+    t.service.dispose(); expect(t.service.isReady).toBe(false);
   });
   it('does not depend on which readiness signal arrives first or flash a late splash', async () => {
     const t = setup(); await t.control('main-painted'); expect(t.main.show).not.toHaveBeenCalled();

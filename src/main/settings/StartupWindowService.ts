@@ -61,6 +61,8 @@ export class StartupWindowService {
   /** Second-instance/tray activation must never reveal a still-empty main window. */
   get restoreTarget() { return this.complete ? this.main : this.splash; }
 
+  get isReady() { return this.complete && !this.disposed && Boolean(this.main && !this.main.isDestroyed()); }
+
   private control(event: IpcMainInvokeEvent, action: unknown): StartupWindowSnapshot | void {
     const from = (window?: BrowserWindow) => window && !window.isDestroyed()
       && event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame;

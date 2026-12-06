@@ -2,7 +2,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 
 export function betaInstallerConfiguration({ projectRoot, outputDirectory, version, commit, electronVersion }) {
-  if (!/^0\.1\.0-beta\.\d+$/.test(version)) throw new Error('BETA_VERSION_REQUIRED');
+  const betaVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-beta\.(0|[1-9]\d*)$/.exec(version);
+  if (!betaVersion || betaVersion.slice(1).some(part => !Number.isSafeInteger(Number(part)))) throw new Error('BETA_VERSION_REQUIRED');
   if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error('EXISTING_BUILD_COMMIT_REQUIRED');
   const identity = createHash('sha256').update('Asterium.Beta.Windows.x64').digest('hex');
   const guid = `${identity.slice(0, 8)}-${identity.slice(8, 12)}-5${identity.slice(13, 16)}-a${identity.slice(17, 20)}-${identity.slice(20, 32)}`;

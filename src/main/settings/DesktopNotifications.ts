@@ -6,6 +6,16 @@ import type { StudioRoomSnapshot } from '../../shared/studioRuntime';
 import type { ProjectTask } from '../../shared/projectDomain';
 import type { DesktopNotificationMessage } from '../../shared/notificationCards';
 
+interface NotificationWindow {
+  isDestroyed(): boolean;
+  isVisible(): boolean;
+  isMinimized(): boolean;
+}
+
+export function canShowDesktopNotification(window: NotificationWindow | null, startupReady: boolean) {
+  return Boolean(startupReady && window && !window.isDestroyed() && (window.isMinimized() || !window.isVisible()));
+}
+
 export class DesktopNotifications {
   private readonly seen = new Set<string>();
   private readonly taskStates = new Map<string, string>();

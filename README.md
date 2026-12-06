@@ -208,6 +208,7 @@ npm start
 - [自动化](docs/automations-user-guide.md)
 - [外观设置](docs/appearance-customization.md)
 - [客户端更新](docs/client-updates.md)
+- [版本号与修复发布](docs/versioning.md)
 - [数据目录与隔离](docs/data-isolation.md)
 - [文件与命令审批](docs/native-command-approval.md)
 - [Claude Code 兼容性](docs/claude-cli-compatibility.md)

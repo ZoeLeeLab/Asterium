@@ -50,6 +50,13 @@ describe('public GitHub update selection', () => {
     expect(() => selectUpdate([{ ...base, assets: [{ ...asset, browser_download_url: 'https://attacker.invalid/setup.exe' }] }], 'example/asterium', '0.1.0-beta.1', true)).toThrow('UPDATE_ASSET_ORIGIN_REJECTED');
     expect(() => selectUpdate([{ ...base, assets: [asset, asset] }], 'example/asterium', '0.1.0-beta.1', true)).toThrow('UPDATE_WINDOWS_ASSET_MISSING');
   });
+  it('offers the new semantic Beta release to existing Beta 10 users without changing their channel choice', () => {
+    const next = release('1.0.0-beta.11');
+    expect(selectUpdate([release('0.1.0-beta.10'), next], 'example/asterium', '0.1.0-beta.10', true)?.version).toBe('1.0.0-beta.11');
+    expect(selectUpdate([next], 'example/asterium', '0.1.0-beta.10', false)).toBeUndefined();
+    expect(selectUpdate([next], 'example/asterium', '1.0.0-beta.11', true)).toBeUndefined();
+    expect(compareReleaseVersions('2.3.1-beta.2', '2.3.1-beta.1')).toBe(1);
+  });
 });
 
 describe('update download and installation consent', () => {

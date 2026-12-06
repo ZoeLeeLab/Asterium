@@ -36,7 +36,7 @@ export function GeneralSettingsView() {
         </div>
       </section>
       <section className="general-settings-card"><h2>桌面提醒</h2>
-        <p>星丛处于后台、最小化或收进托盘时提醒。点击可回到对应对话或任务。</p>
+        <p>仅在星丛最小化或收进托盘时提醒。启动中和窗口正常显示时不弹出。点击可回到对应对话或任务。</p>
         <div className="general-settings-row">
           <span><strong>提醒方式</strong><small>{settings.notificationPresentation === 'card' ? '桌面卡片由星丛独立显示，跟随当前主题。' : '系统通知由 Windows 管理，可在通知中心查看。'}</small></span>
           <SegmentedControl label="提醒方式" value={settings.notificationPresentation} options={[{ value: 'card', label: '桌面卡片' }, { value: 'system', label: '系统通知' }]} disabled={disabled} onChange={notificationPresentation => void update({ notificationPresentation })} />

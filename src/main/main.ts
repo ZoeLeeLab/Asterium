@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, screen, shell, Tray } from 'electron';
 import { DESKTOP_IPC } from '../shared/desktopIpc';
-import { DesktopNotifications } from './settings/DesktopNotifications';
+import { canShowDesktopNotification, DesktopNotifications } from './settings/DesktopNotifications';
 import { GeneralSettingsStore } from './settings/GeneralSettingsStore';
 import { installWindowsScreenshotShortcut } from './settings/windowsScreenshotShortcut';
 import { DesktopLifecycle } from './settings/DesktopLifecycle';
@@ -114,7 +114,7 @@ const updates = new AppUpdateService({
 });
 const notifications = new DesktopNotifications({
   settings: () => generalSettings.current(),
-  background: () => !mainWindow || !mainWindow.isVisible() || mainWindow.isMinimized() || !mainWindow.isFocused(),
+  background: () => canShowDesktopNotification(mainWindow, startupWindows.isReady),
   supported: () => generalSettings.current().notificationPresentation === 'card' ? app.isReady() : Notification.isSupported(),
   show: showDesktopNotification,
   dismiss: id => {
