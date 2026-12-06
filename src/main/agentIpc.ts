@@ -1,3 +1,4 @@
+import { AntigravitySessionService } from './runtime/AntigravitySessionService';
 import { app, net, safeStorage, session, shell, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from 'electron';
 import { ChatGptOAuthService } from './oauth/ChatGptOAuthService';
 import { ChatGptOAuthStore } from './oauth/ChatGptOAuthStore';
@@ -730,6 +731,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     transformRuntimeEvent,
     writerLeases,
   });
+  const antigravitySessions = new AntigravitySessionService();
   const { startApiRuntime, startLocalRuntime } = createMessageRuntime({
     apiConnections,
     apiProviders,
@@ -738,7 +740,13 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     configuredApiOptions,
     antigravityRuntime: async command => {
       const binding = await nativeBindings.getForScope(command.partnerId, 'single', command.conversationId);
-      if ((binding?.nativeThreadId || undefined) !== command.sessionId) throw new Error('ANTIGRAVITY_SESSION_MISMATCH');
+      if (!binding && command.sessionId) {
+        if (await nativeBindings.isBoundNativeThread(command.sessionId, { scope: 'single', scopeId: command.conversationId })) throw new Error('ANTIGRAVITY_SESSION_ALREADY_BOUND');
+        const grants = await partnerWorkspaces.grantIds(command.partnerId);
+        const cwd = grants?.cwdGrantId && await resolveWorkspaceGrant(grants.cwdGrantId);
+        if (!cwd) throw new Error('PARTNER_ROOT_GRANT_REQUIRED');
+        await antigravitySessions.assertSession(await antigravityInstallation.executable(), cwd, command.sessionId, await antigravityProxy());
+      } else if ((binding?.nativeThreadId || undefined) !== command.sessionId) throw new Error('ANTIGRAVITY_SESSION_MISMATCH');
       return {
         executablePath: await antigravityInstallation.executable(),
         proxy: await antigravityProxy(),
@@ -817,6 +825,12 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     const cwd = rootId && await resolveWorkspaceGrant(rootId);
     if (!cwd) throw new Error('PARTNER_ROOT_GRANT_REQUIRED');
     return antigravityModels.list(await antigravityInstallation.executable(), cwd, undefined, await antigravityProxy());
+  }, async request => {
+    const cwd = await resolveWorkspaceGrant(request.workspaceGrantId);
+    if (!cwd) throw new Error('WORKSPACE_GRANT_REQUIRED');
+    const list = await antigravitySessions.list(await antigravityInstallation.executable(), cwd, await antigravityProxy(), request.cursor);
+    const opened = new Set(await nativeBindings.activeNativeThreadIds());
+    return { ...list, sessions: list.sessions.map(session => ({ ...session, ...(opened.has(session.sessionId) ? { alreadyOpen: true } : {}) })) };
   });
   registerLocalRuntimeDetectionIpc(
     ipcMain,
@@ -986,6 +1000,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     disposeApiConnectionProbe();
     chatGptOAuth.dispose();
     antigravityModels.dispose();
+    antigravitySessions.dispose();
     await studioWakeControl.dispose();
     await studioMcpStartup;
     await studioMcpHost.dispose();

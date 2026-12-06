@@ -1,5 +1,6 @@
 import { isAntigravityModelId, type AntigravityModelCatalog } from '../../shared/antigravityModels';
 import { record } from './AntigravityAcpClient';
+import { antigravitySelect } from './AntigravitySessionConfig';
 
 /** ACP's model IDs include the thinking level where the official CLI reports it. */
 export function antigravityModelCatalog(session: Record<string, unknown>): AntigravityModelCatalog {
@@ -12,5 +13,10 @@ export function antigravityModelCatalog(session: Record<string, unknown>): Antig
     seen.add(entry.modelId);
     models.push({ model: entry.modelId, displayName: typeof entry.name === 'string' && entry.name.trim() ? entry.name.slice(0, 200) : entry.modelId });
   }
-  return { models, ...(isAntigravityModelId(state?.currentModelId) ? { currentModel: state.currentModelId } : {}) };
+  const config = antigravitySelect(session, 'model');
+  const thinking = antigravitySelect(session, 'thought_level');
+  return { models: config ? config.options.map(option => ({ model: option.value, displayName: option.displayName })) : models,
+    ...(isAntigravityModelId(config?.current ?? state?.currentModelId) ? { currentModel: String(config?.current ?? state?.currentModelId) } : {}),
+    ...(thinking ? { thinkingLevels: thinking.options.slice(0, 64), ...(isAntigravityModelId(thinking.current) ? { currentThinkingLevel: thinking.current } : {}) } : {}),
+  };
 }

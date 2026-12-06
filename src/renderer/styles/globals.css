@@ -369,6 +369,12 @@ button.message-attachment-card:hover:not(:disabled) { border-color: color-mix(in
 .composer-popover strong { color: var(--text-strong); font-size: calc(11px * var(--ui-font-scale,1)); }
 .composer-popover small { color: var(--muted); font-size: calc(9px * var(--ui-font-scale,1)); line-height: 1.35; }
 .composer-popover svg { color: var(--text); }
+.composer-native-commands { display: grid; gap: 4px; max-height: min(240px, 35vh); overflow-y: auto; scrollbar-width: none; border-top: 1px solid var(--border); padding-top: 4px; }
+.composer-native-commands::-webkit-scrollbar { display: none; }
+.composer-native-commands > button { display: grid; grid-template-columns: 25px minmax(0, 1fr); align-items: center; gap: 7px; min-height: 48px; padding: 7px 8px; border: 0; border-radius: 7px; color: var(--text); background: transparent; text-align: left; }
+.composer-native-commands > button:hover:not(:disabled) { background: color-mix(in srgb,var(--accent) 9%,var(--surface-soft)); }
+.composer-native-commands > button > span { display: grid; min-width: 0; gap: 2px; }
+.composer-native-commands > button:disabled { opacity: .5; cursor: not-allowed; }
 .composer-popover > button:last-child > svg:first-child { color: inherit; }
 .composer-permission-menu > button:last-child { color: var(--danger); }
 .plan-mode-banner { display: flex; align-items: center; gap: 6px; margin: 0 18px 6px; padding: 5px 9px; border: 1px solid color-mix(in srgb,var(--accent) 32%,var(--border)); border-radius: 7px; color: var(--accent-strong); background: color-mix(in srgb,var(--accent) 7%,transparent); font-size: calc(10px * var(--ui-font-scale,1)); }

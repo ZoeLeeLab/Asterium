@@ -39,6 +39,8 @@ interface ComposerProps {
   planMode?: PlanMode;
   planAvailable?: boolean;
   planDisabledReason?: string;
+  planDescriptionOverride?: string;
+  nativeCommands?: Array<{ name: string; description: string }>;
   onPlanModeChange?: (mode: PlanMode) => void;
   onSessionCommand?: (command: SessionCommandName) => void | Promise<void>;
   onCompactSession?: () => void;
@@ -57,7 +59,7 @@ const permissionOptions: Array<{ mode: PermissionMode; label: string; descriptio
   { mode: 'full', label: '完整权限', description: '使用伙伴可提供的最高权限', icon: Flame },
 ];
 
-export function Composer({ placeholder, onSend, draftKey, compact = false, busy = false, allowBusySend = false, pendingGuidance, onSendPendingGuidance, onDiscardPendingGuidance, pendingGuidanceSendDisabled = false, disabled = false, onCancel, attachmentsEnabled = false, allowLocalReferences, cyberBossChat = false, cyberBossFileCapabilities, attachmentDisabledReason = '当前伙伴暂不支持附件', attachmentCapabilities, permissionMode = 'manual', permissionDisabledReason, permissionLabelOverride, permissionDescriptionOverrides, automaticPermissionAvailable = true, automaticPermissionDisabledReason = '当前伙伴不支持自动审批', onPermissionModeChange, planMode = 'default', planAvailable = false, planDisabledReason = '当前伙伴暂不支持计划模式', onPlanModeChange, onSessionCommand, onCompactSession, compactDisabledReason, reloadDisabledReason, focusRequestKey = 0, pendingQuote, onRemovePendingQuote, clearOnSubmit = false }: ComposerProps) {
+export function Composer({ placeholder, onSend, draftKey, compact = false, busy = false, allowBusySend = false, pendingGuidance, onSendPendingGuidance, onDiscardPendingGuidance, pendingGuidanceSendDisabled = false, disabled = false, onCancel, attachmentsEnabled = false, allowLocalReferences, cyberBossChat = false, cyberBossFileCapabilities, attachmentDisabledReason = '当前伙伴暂不支持附件', attachmentCapabilities, permissionMode = 'manual', permissionDisabledReason, permissionLabelOverride, permissionDescriptionOverrides, automaticPermissionAvailable = true, automaticPermissionDisabledReason = '当前伙伴不支持自动审批', onPermissionModeChange, planMode = 'default', planAvailable = false, planDisabledReason = '当前伙伴暂不支持计划模式', onPlanModeChange, planDescriptionOverride, nativeCommands, onSessionCommand, onCompactSession, compactDisabledReason, reloadDisabledReason, focusRequestKey = 0, pendingQuote, onRemovePendingQuote, clearOnSubmit = false }: ComposerProps) {
   const { settings: { sendShortcut }, available: sendShortcutReady } = useGeneralSettings();
   const draft = useAttachmentDraft(draftKey);
   const { text: { value }, attachments, operation } = draft;
@@ -82,13 +84,14 @@ export function Composer({ placeholder, onSend, draftKey, compact = false, busy 
     return () => window.cancelAnimationFrame(frame);
   }, [disabled, busy, allowBusySend, placeholder, focusRequestKey]);
 
-  const typedCommand = onSessionCommand ? parseSessionCommand(value, Boolean(attachments.length), Boolean(pendingQuote)) : undefined;
+  const parsedCommand = onSessionCommand ? parseSessionCommand(value, Boolean(attachments.length), Boolean(pendingQuote)) : undefined;
+  const typedCommand = nativeCommands?.some(command => value.trim() === '/' + command.name) ? undefined : parsedCommand;
   const statusQuery = typedCommand === 'status';
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (operation) return;
     const next = value.trim();
-    if (typedCommand && onSessionCommand) {
+    if (typedCommand && onSessionCommand && !nativeCommands?.some(command => next === '/' + command.name)) {
       if (typedCommand !== 'status' && (busy || disabled || (typedCommand === 'compact' ? compactDisabledReason : reloadDisabledReason) || pendingGuidance)) return;
       draft.setText('');
       await onSessionCommand(typedCommand);
@@ -226,9 +229,10 @@ export function Composer({ placeholder, onSend, draftKey, compact = false, busy 
               <button className={`composer-tool-button command-button${planMode === 'plan' ? ' is-active' : ''}`} type="button" disabled={(disabled || busy) && !onSessionCommand} title="指令" aria-label="指令" aria-expanded={openMenu === 'commands'} onClick={() => setOpenMenu((current) => current === 'commands' ? null : 'commands')}><ListTodo size={18} /><span>{planMode === 'plan' ? '计划模式' : '指令'}</span></button>
               {openMenu === 'commands' && <div className="composer-popover composer-command-menu" role="menu" aria-label="指令">
                 {onSessionCommand && <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); void onSessionCommand('status'); }}><ListTodo size={16} /><span><strong>查看会话状态</strong><small>status · 线程、模型、权限与 Plan</small></span></button>}
-                <button type="button" role="menuitemcheckbox" aria-checked={planMode === 'plan'} disabled={!planAvailable || busy || disabled} title={!planAvailable ? planDisabledReason : '使用计划模式'} onClick={() => { onPlanModeChange?.(planMode === 'plan' ? 'default' : 'plan'); setOpenMenu(null); }}><ListTodo size={16} /><span><strong>计划模式</strong><small>{planAvailable ? '规划期间可提问，不执行修改' : planDisabledReason}</small></span>{planMode === 'plan' && <Check size={14} />}</button>
-                <button type="button" role="menuitem" disabled={!onCompactSession || Boolean(compactDisabledReason) || busy || disabled} title={compactDisabledReason ?? '压缩模型使用的上下文，聊天记录保留'} onClick={() => { setOpenMenu(null); onCompactSession?.(); }}><ListTodo size={16} /><span><strong>压缩当前对话</strong><small>{compactDisabledReason ?? 'compact · 缩短上下文，保留聊天记录'}</small></span></button>
+                <button type="button" role="menuitemcheckbox" aria-checked={planMode === 'plan'} disabled={!planAvailable || busy || disabled} title={!planAvailable ? planDisabledReason : '使用计划模式'} onClick={() => { onPlanModeChange?.(planMode === 'plan' ? 'default' : 'plan'); setOpenMenu(null); }}><ListTodo size={16} /><span><strong>计划模式</strong><small>{planAvailable ? planDescriptionOverride ?? '规划期间可提问，不执行修改' : planDisabledReason}</small></span>{planMode === 'plan' && <Check size={14} />}</button>
+                {!nativeCommands?.some(command => command.name === 'compact') && <button type="button" role="menuitem" disabled={!onCompactSession || Boolean(compactDisabledReason) || busy || disabled} title={compactDisabledReason ?? '压缩模型使用的上下文，聊天记录保留'} onClick={() => { setOpenMenu(null); onCompactSession?.(); }}><ListTodo size={16} /><span><strong>压缩当前对话</strong><small>{compactDisabledReason ?? 'compact · 缩短上下文，保留聊天记录'}</small></span></button>}
                 {onSessionCommand && (['reload-user', 'reload-persona'] as const).map((command) => <button type="button" role="menuitem" key={command} disabled={Boolean(reloadDisabledReason) || busy || disabled} title={reloadDisabledReason ?? '读取最新资料并请伙伴简短确认'} onClick={() => { setOpenMenu(null); void onSessionCommand(command); }}><ListTodo size={16} /><span><strong>{command === 'reload-user' ? '重读用户资料' : '重读伙伴人设'}</strong><small>{reloadDisabledReason ?? command}</small></span></button>)}
+                {nativeCommands && <div className="composer-native-commands">{nativeCommands.filter(command => command.name !== 'plan').map(command => <button type="button" role="menuitem" key={command.name} disabled={disabled || busy} onClick={() => { draft.setText(`${value}${value && !value.endsWith('\n') ? '\n' : ''}/${command.name} `); setOpenMenu(null); inputRef.current?.focus(); }}><ListTodo size={16} /><span><strong>/{command.name}</strong><small>{command.description}</small></span></button>)}</div>}
               </div>}
             </div>
           </div>

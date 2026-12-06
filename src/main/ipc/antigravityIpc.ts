@@ -10,7 +10,15 @@ export function registerAntigravityIpc(
   installation: AntigravityInstallation,
   requireSender: (event: IpcMainInvokeEvent) => BrowserWindow,
   listModels: (request: AntigravityModelListRequest) => Promise<AntigravityModelCatalog>,
+  listSessions?: (request: import('../../shared/antigravitySessions').AntigravitySessionListRequest) => Promise<import('../../shared/antigravitySessions').AntigravitySessionList>,
 ) {
+  ipcMain.handle(DESKTOP_IPC.listAntigravitySessions, (event, value: unknown) => {
+    requireSender(event);
+    const request = record(value);
+    if (!listSessions || !request || typeof request.workspaceGrantId !== 'string' || !request.workspaceGrantId.trim() || request.workspaceGrantId.length > 512
+      || request.cursor !== undefined && (typeof request.cursor !== 'string' || !request.cursor || request.cursor.length > 2048)) throw new Error('INVALID_ANTIGRAVITY_SESSION_REQUEST');
+    return listSessions({ workspaceGrantId: request.workspaceGrantId, ...(request.cursor ? { cursor: String(request.cursor) } : {}) });
+  });
   ipcMain.handle(DESKTOP_IPC.listAntigravityModels, (event, value: unknown) => {
     requireSender(event);
     const request = record(value);

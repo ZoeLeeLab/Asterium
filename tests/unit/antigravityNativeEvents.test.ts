@@ -3,6 +3,14 @@ import { AntigravityNativeEvents } from '../../src/main/adapters/AntigravityNati
 import { AntigravityTurnStream } from '../../src/main/adapters/AntigravityTurnStream';
 
 describe('native ACP tool display', () => {
+  it('coalesces plan updates but flushes a user question immediately in order', async () => {
+    const stream = new AntigravityTurnStream(() => { throw Error('overflow'); });
+    for (let i = 0; i < 5000; i++) stream.control({ type: 'plan.updated', status: 'executing', explanation: `synthetic ${i}` });
+    stream.control({ type: 'user_input.requested', requestId: 'fixture-form', questions: [{ id: 'q', prompt: 'Choose a synthetic strategy' }] });
+    const { chunks } = await stream.read();
+    expect(chunks).toMatchObject([{ kind: 'event', event: { type: 'plan.updated', explanation: 'synthetic 4999' } }, { kind: 'event', event: { type: 'user_input.requested' } }]);
+    stream.dispose();
+  });
   it('handles partial updates and terminal failures without repeating completed tools', () => {
     const mapper = new AntigravityNativeEvents();
     expect(mapper.update({ sessionUpdate: 'tool_call', toolCallId: 'tool', title: 'Fixture MCP', kind: 'other', status: 'pending' })).toMatchObject([{ type: 'tool.started', toolCallId: 'tool' }]);

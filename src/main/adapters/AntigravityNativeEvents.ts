@@ -9,6 +9,15 @@ export class AntigravityNativeEvents {
   private readonly tools = new Map<string, { title: string; kind: string; status: string; name: string; detail?: string }>();
 
   update(update: Record<string, unknown>): AntigravityEventPayload[] {
+    if (update.sessionUpdate === 'plan' && Array.isArray(update.entries)) {
+      const steps = update.entries.slice(0, 64).flatMap((value, index) => {
+        const entry = record(value);
+        if (typeof entry?.content !== 'string' || !['pending', 'in_progress', 'completed'].includes(String(entry.status))) return [];
+        return [{ id: `antigravity-plan-${index}`, text: entry.content.slice(0, 2000), status: entry.status as 'pending' | 'in_progress' | 'completed' }];
+      });
+      return [{ type: 'plan.updated', steps, status: steps.length && steps.every(step => step.status === 'completed') ? 'completed'
+        : steps.some(step => step.status === 'in_progress') ? 'executing' : 'planning' }];
+    }
     if (!['tool_call', 'tool_call_update'].includes(String(update.sessionUpdate))) return [];
     const id = update.toolCallId;
     if (typeof id !== 'string' || !id || id.length > 512) return [];

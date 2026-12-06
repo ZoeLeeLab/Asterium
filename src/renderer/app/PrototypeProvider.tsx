@@ -1,3 +1,4 @@
+import { isAntigravitySessionState } from '../../shared/antigravityModels';
 import { isExternalThreadProvider } from '../../shared/externalThreads';
 import type { ContextHandoff } from '../../shared/contextHandoff';
 import type { ArtifactInfo } from '../../shared/desktopBridge';
@@ -328,11 +329,15 @@ function applyAgentEventToConversation(conversation: Conversation, event: Partne
   const runIds = Object.keys(eventSequences);
   for (const staleRunId of runIds.slice(0, Math.max(0, runIds.length - 32))) delete eventSequences[staleRunId];
   let next: Conversation = { ...conversation, eventSequences, lastRunId: event.runId, lastSequence: event.sequence, updatedAt: event.occurredAt };
-  if (event.type === 'session.bound') return { ...next, sessionId: event.sessionId, ...(event.nativePermissionModes ? { nativePermissionModes: event.nativePermissionModes } : {}), runtimeModel: boundModel(event) ?? next.runtimeModel, nativeThreadState: 'active', nativeThreadStateCheckedAt: event.occurredAt, nativeThreadNotice: undefined, ...(event.toolProtocolVersion ? { nativeToolProtocolVersion: event.toolProtocolVersion } : {}), activeRun: { runId: event.runId, clientMessageId: event.clientMessageId }, runNotice: undefined };
+  if (event.type === 'session.bound') return { ...next, ...(event.antigravityState ? { antigravityState: event.antigravityState } : {}), sessionId: event.sessionId, ...(event.nativePermissionModes ? { nativePermissionModes: event.nativePermissionModes } : {}), runtimeModel: boundModel(event) ?? next.runtimeModel, nativeThreadState: 'active', nativeThreadStateCheckedAt: event.occurredAt, nativeThreadNotice: undefined, ...(event.toolProtocolVersion ? { nativeToolProtocolVersion: event.toolProtocolVersion } : {}), activeRun: { runId: event.runId, clientMessageId: event.clientMessageId }, runNotice: undefined };
+  if (event.type === 'extension.event' && event.namespace === 'asterium.runtime' && event.name === 'antigravity_session' && isAntigravitySessionState(event.payload)) return { ...next, antigravityState: event.payload };
   if (event.type === 'message.accepted') return { ...next, activeRun: { runId: event.runId, clientMessageId: event.clientMessageId } };
   if (event.type === 'guidance.applied') {
     const guidance = next.messages.find((message) => message.clientMessageId === event.guidanceClientMessageId && message.isGuidance);
     if (!guidance || guidance.guidanceState === 'applied') return next;
+    // Antigravity's prompt receipt may arrive after its reply. Its queued row was already placed at submission.
+    if (event.connectionSource === 'local_cli' && guidance.guidanceState === 'queued') return { ...next,
+      messages: next.messages.map(message => message.id === guidance.id ? { ...message, status: 'delivered' as const, guidanceState: 'applied' as const } : message) };
     const messages = next.messages.map((message) => {
       if (message.id === guidance.id) return { ...message, status: 'delivered' as const, guidanceState: 'applied' as const };
       if (message.runId !== event.runId || isAsteriumUser(message.authorId)) return message;
@@ -445,7 +450,7 @@ function applyAgentEventToConversation(conversation: Conversation, event: Partne
     }
     if (event.type === 'authorization.requested') message.timeline = appendTimeline(message, { id: event.eventId, sequence: event.sequence, kind: 'authorization', authorizationId: event.authorizationId, ...(event.toolCallId ? { toolCallId: event.toolCallId } : {}), summary: event.summary, detail: event.targets.join('\n'), action: event.action, risk: event.risk, state: 'running', purpose: event.purpose });
     if (event.type === 'authorization.resolved') message.timeline = appendTimeline(message, { id: event.eventId, sequence: event.sequence, kind: 'authorization', authorizationId: event.authorizationId, summary: event.extensionTrustGranted ? '已允许并持续信任此扩展' : event.decision === 'allow_once' ? '已允许本次操作' : '已拒绝本次操作', decision: event.decision, extensionTrustGranted: event.extensionTrustGranted, state: event.decision === 'allow_once' ? 'success' : 'failure' });
-    if (event.type === 'user_input.requested') message.timeline = appendTimeline(message, { id: event.eventId, sequence: event.sequence, kind: 'user_input', requestId: event.requestId, questions: event.questions, state: 'running' });
+    if (event.type === 'user_input.requested') message.timeline = appendTimeline(message, { id: event.eventId, sequence: event.sequence, kind: 'user_input', requestId: event.requestId, questions: event.questions, ...(event.canDecline ? { canDecline: true } : {}), state: 'running' });
     if (event.type === 'user_input.resolved') message.timeline = appendTimeline(message, { id: event.eventId, sequence: event.sequence, kind: 'user_input', requestId: event.requestId, questions: [], answers: event.answers, customAnswers: event.customAnswers, state: 'success' });
     if (event.type === 'plan.updated') message.timeline = appendTimeline(message, { id: event.eventId, sequence: event.sequence, kind: 'plan', status: event.status, summary: planStatusLabel(event.status), detail: event.explanation ?? event.steps?.map((step) => `${step.status === 'completed' ? '✓' : step.status === 'in_progress' ? '→' : '○'} ${step.text}`).join('\n'), state: event.status === 'completed' ? 'success' : 'running' });
     if (event.type === 'run.failed') message.timeline = appendTimeline(message, { id: event.eventId, sequence: event.sequence, kind: 'error', summary: friendlyRuntimeErrorMessage(event.error.message), detail: event.error.technicalDetail, state: 'failure' });
@@ -953,6 +958,9 @@ export function prototypeReducer(state: PrototypeState, action: PrototypeAction)
       });
     case 'rejectChatGuidance':
       return updateConversation(state, action.conversationId, (conversation) => ({ ...conversation, messages: conversation.messages.filter((message) => message.clientMessageId !== action.clientMessageId || message.guidanceState === 'applied') }));
+    case 'failChatGuidance':
+      return updateConversation(state, action.conversationId, conversation => ({ ...conversation,
+        messages: conversation.messages.map(message => message.clientMessageId === action.clientMessageId && message.isGuidance && message.guidanceState !== 'applied' ? { ...message, status: 'failed' as const } : message) }));
     case 'setConversationPermissionMode':
       return updateConversation(state, action.conversationId, (conversation) => ({ ...conversation, permissionMode: action.mode, updatedAt: new Date().toISOString() }));
     case 'setConversationCodexModel':
@@ -1551,7 +1559,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
           if (event.type === 'user_input.requested') return { ...current, [route.roomId]: {
             ...base,
             pendingUserInput: { requestId: event.requestId, questions: event.questions },
-            timeline: [...base.timeline, { id: event.eventId, sequence: event.sequence, kind: 'user_input', requestId: event.requestId, questions: event.questions, state: 'running' }],
+            timeline: [...base.timeline, { id: event.eventId, sequence: event.sequence, kind: 'user_input', requestId: event.requestId, questions: event.questions, ...(event.canDecline ? { canDecline: true } : {}), state: 'running' }],
           } };
           if (event.type === 'authorization.resolved') return { ...current, [route.roomId]: {
             ...base,
@@ -2378,12 +2386,13 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
       const partner = state.partners.find((item) => item.id === conversation?.partnerId);
       const text = content.trim();
       const apiGuidance = partner?.sourceMode === 'api_partner' && !partner.isPrototype && partner.configured;
+      const antigravityGuidance = partner?.sourceMode === 'local_cli' && partner.adapterType === 'antigravity_acp';
       if (!text || !conversation?.activeRun || conversation.activeRun.runId !== expectedRunId || !conversation.sessionId || !partner || (partner.sourceMode !== 'local_cli' && !apiGuidance) || !window.asteriumAgents?.sendGuidance) return false;
       if (conversation.pendingAuthorization || conversation.pendingUserInput) return false;
       const clientMessageId = guidanceClientMessageId ?? makeId('client-guidance');
       // Register before IPC: an ordered applied event can arrive before invoke resolves.
-      const apiMessage = apiGuidance ? { ...createSingleChatMessage(text, undefined, `message-${clientMessageId}`, quote), clientMessageId, runId: expectedRunId, isGuidance: true, guidanceState: 'queued' as const, status: 'awaiting_confirmation' as const } : undefined;
-      if (apiMessage) dispatch({ type: 'sendChatGuidance', conversationId, runId: expectedRunId, waitForApplication: true, message: apiMessage });
+      const queuedMessage = apiGuidance || antigravityGuidance ? { ...createSingleChatMessage(text, undefined, `message-${clientMessageId}`, quote), clientMessageId, runId: expectedRunId, isGuidance: true, guidanceState: 'queued' as const, status: 'awaiting_confirmation' as const } : undefined;
+      if (queuedMessage) dispatch({ type: 'sendChatGuidance', conversationId, runId: expectedRunId, waitForApplication: apiGuidance, message: queuedMessage });
       try {
         const result = await window.asteriumAgents.sendGuidance({
           protocolVersion: AGENT_PROTOCOL_VERSION,
@@ -2396,15 +2405,16 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
           runId: conversation.activeRun.runId,
           sessionId: conversation.sessionId,
           content: { type: 'text', text: formatMessageWithQuote(text, quote) },
-          ...(apiMessage ? { sourceMessage: { messageId: apiMessage.id, authorType: 'user' as const, authorId: apiMessage.authorId, content: apiMessage.content, createdAt: apiMessage.createdAt, occurredAt: apiMessage.occurredAt } } : {}),
+          ...(queuedMessage ? { sourceMessage: { messageId: queuedMessage.id, authorType: 'user' as const, authorId: queuedMessage.authorId, content: queuedMessage.content, createdAt: queuedMessage.createdAt, occurredAt: queuedMessage.occurredAt } } : {}),
         });
-        if (result.disposition === 'accepted' && !apiGuidance) {
+        if (result.disposition === 'accepted' && !apiGuidance && !antigravityGuidance) {
           const message = { ...createSingleChatMessage(text, undefined, undefined, quote), clientMessageId, runId: conversation.activeRun.runId, isGuidance: true, status: 'delivered' as const };
           dispatch({ type: 'sendChatGuidance', conversationId, runId: conversation.activeRun.runId, message });
         }
         return result.disposition;
       } catch {
         if (apiGuidance) dispatch({ type: 'rejectChatGuidance', conversationId, clientMessageId });
+        if (antigravityGuidance) dispatch({ type: 'failChatGuidance', conversationId, clientMessageId });
         return false;
       }
     },

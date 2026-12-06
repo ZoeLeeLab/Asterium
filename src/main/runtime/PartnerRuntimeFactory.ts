@@ -169,7 +169,7 @@ export class PartnerRuntimeFactory {
           return info.localReference
             ? this.options.attachments.referencePathFor(item.id, command.conversationId, this.options.protectedRoots)
             : this.options.attachments.pathFor(item.id, command.conversationId);
-        }, this.options.protectedRoots,
+        }, this.options.protectedRoots, request.additionalDirectories,
       ));
     }
     const resolveAttachment = (attachmentId: string, conversationId: string) => this.options.attachments.pathFor(attachmentId, conversationId);

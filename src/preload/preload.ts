@@ -107,6 +107,7 @@ contextBridge.exposeInMainWorld('asteriumAgents', {
   detectClaude: (): Promise<ClaudeDetectionResult> => ipcRenderer.invoke(AGENT_IPC.detectClaude),
   detectCodex: (): Promise<CodexDetectionResult> => ipcRenderer.invoke(AGENT_IPC.detectCodex),
   listCodexModels: (request: import('../shared/codexModels').CodexModelListRequest): Promise<import('../shared/codexModels').CodexModelOption[]> => ipcRenderer.invoke(AGENT_IPC.listCodexModels, request),
+  listAntigravitySessions: (request: import('../shared/antigravitySessions').AntigravitySessionListRequest): Promise<import('../shared/antigravitySessions').AntigravitySessionList> => ipcRenderer.invoke(AGENT_IPC.listAntigravitySessions, request),
   listAntigravityModels: (request: import('../shared/antigravityModels').AntigravityModelListRequest): Promise<import('../shared/antigravityModels').AntigravityModelCatalog> => ipcRenderer.invoke(AGENT_IPC.listAntigravityModels, request),
   readCodexQuota: (request: import('../shared/codexQuota').CodexQuotaRequest) => ipcRenderer.invoke(AGENT_IPC.readCodexQuota, request),
   searchCodexHistory: (request: import('../shared/codexHistory').CodexHistorySearchRequest): Promise<import('../shared/codexHistory').CodexHistorySearchPage> => ipcRenderer.invoke(AGENT_IPC.searchCodexHistory, request),

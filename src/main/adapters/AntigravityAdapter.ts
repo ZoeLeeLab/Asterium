@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
-import { AGENT_PROTOCOL_VERSION, type AdapterEventBase, type CancelRunCommand, type PartnerEvent, type ResolveAuthorizationCommand, type SendMessageCommand } from '../../shared/agentProtocol';
+import { AGENT_PROTOCOL_VERSION, type AdapterEventBase, type CancelRunCommand, type PartnerEvent, type ResolveAuthorizationCommand, type ResolveUserInputCommand, type SendMessageCommand, type SendGuidanceCommand } from '../../shared/agentProtocol';
 import type { PartnerAdapter } from './PartnerAdapter';
 import { AntigravityAcpClient, record } from './AntigravityAcpClient';
 import { antigravityModelCatalog } from './antigravityModels';
@@ -13,6 +13,10 @@ import { antigravityPrompt, type AntigravityAttachmentResolver } from './Antigra
 import { AntigravityFileResults } from './AntigravityFileResults';
 import { AntigravityPermissionPolicy, antigravityPermissionProfile } from './AntigravityPermissionPolicy';
 import type { PermissionMode } from '../../shared/agentProtocol';
+import { AntigravitySessionStateTracker } from './AntigravitySessionState';
+import { applyAntigravitySelection, antigravitySelect } from './AntigravitySessionConfig';
+import { AntigravityUserInput } from './AntigravityUserInput';
+import { AntigravityPromptTurn } from './AntigravityPromptTurn';
 
 interface ActiveTurn {
   runId: string;
@@ -20,6 +24,9 @@ interface ActiveTurn {
   timer?: NodeJS.Timeout;
   stream?: AntigravityTurnStream;
   permissions?: AntigravityPermissions;
+  userInput?: AntigravityUserInput;
+  command?: SendMessageCommand;
+  prompts?: AntigravityPromptTurn;
 }
 
 type AntigravityPhase = 'connect' | 'initialize' | 'session/new' | 'session/load' | 'session/set_config_option' | 'session/set_model' | 'attachments' | 'session/prompt';
@@ -31,7 +38,8 @@ export class AntigravityAdapter implements PartnerAdapter {
   readonly connectionSource = 'local_cli' as const;
   readonly capabilities = {
     streamingText: true, cancellation: true, sessionResume: false, toolEvents: true,
-    fileEvents: true, authorizationBridge: true, nativeAuthorizationOptions: true, startFailureEvents: true, extensions: [],
+    fileEvents: true, authorizationBridge: true, nativeAuthorizationOptions: true, startFailureEvents: true,
+    userInputBridge: true, nativePlan: true, guidance: 'native' as const, extensions: [],
   };
 
   private client?: AntigravityAcpClient;
@@ -41,6 +49,8 @@ export class AntigravityAdapter implements PartnerAdapter {
   private permissionPolicy?: AntigravityPermissionPolicy;
   private permissionProfile?: ReturnType<typeof antigravityPermissionProfile>;
   private active?: ActiveTurn;
+  private readonly state = new AntigravitySessionStateTracker();
+  private sessionCapabilities: Record<string, unknown> = {};
 
   constructor(
     private readonly executable: string,
@@ -49,6 +59,7 @@ export class AntigravityAdapter implements PartnerAdapter {
     private readonly proxy?: string,
     private readonly resolveAttachment?: AntigravityAttachmentResolver,
     private readonly protectedRoots: readonly string[] = [],
+    private readonly additionalDirectories: readonly string[] = [],
   ) {}
 
   async *sendMessage(command: SendMessageCommand): AsyncIterable<PartnerEvent> {
@@ -70,13 +81,15 @@ export class AntigravityAdapter implements PartnerAdapter {
       if (command.contextHandoff || command.forkFromTurnId || (command.route && command.route.scope !== 'single')) {
         throw new Error('ANTIGRAVITY_TEXT_ONLY');
       }
-      active = { runId, cancelled: false };
+      active = { runId, cancelled: false, command };
       this.active = active;
       const permissionMode = command.execution?.permissionMode ?? 'manual';
       client = await this.connect(command.sessionId, permissionMode, next => { phase = next; });
       sessionId = this.sessionId!;
+      const boundState = this.state.snapshot();
       yield event({ type: 'session.bound', isNew: !command.sessionId,
         nativePermissionModes: this.permissionPolicy!.available(),
+        antigravityState: boundState,
         ...(this.models.currentModel ? { model: this.models.currentModel, modelSource: 'runtime' as const } : {}),
       });
       if (active.cancelled) {
@@ -84,7 +97,7 @@ export class AntigravityAdapter implements PartnerAdapter {
         return;
       }
       phase = 'session/set_config_option';
-      try { await this.permissionPolicy!.apply(client, sessionId, permissionMode); }
+      try { await this.permissionPolicy!.apply(client, sessionId, permissionMode, command.execution?.planMode); }
       catch (error) { client.close(); throw error; }
       if (active.cancelled) {
         yield event({ type: 'run.cancelled', reason: 'Antigravity 对话已停止。' });
@@ -92,16 +105,25 @@ export class AntigravityAdapter implements PartnerAdapter {
       }
       phase = 'session/set_model';
       const selected = command.execution?.antigravityModel?.model;
-      if (selected) {
+      if (antigravitySelect(this.state.data, 'model')) {
+        const next = await applyAntigravitySelection(client, sessionId, this.state.data, command.execution?.antigravityModel)
+          .catch(error => { client!.close(); throw error; });
+        this.state.merge(next);
+        this.models = antigravityModelCatalog(next);
+        if (this.models.currentModel && this.models.currentModel !== boundState.catalog.currentModel) yield event({ type: 'extension.event', namespace: 'asterium.runtime', name: 'model_observed', schemaVersion: 1,
+          payload: { model: this.models.currentModel, source: 'runtime' } });
+      } else if (selected) {
         if (!this.models.models.some(item => item.model === selected)) throw new Error('ANTIGRAVITY_MODEL_UNAVAILABLE');
         if (selected !== this.models.currentModel) {
           phase = 'session/set_model';
           await client.request('session/set_model', { sessionId, modelId: selected });
           this.models.currentModel = selected;
+          this.state.merge({ models: { ...record(this.state.data.models), currentModelId: selected } });
           yield event({ type: 'extension.event', namespace: 'asterium.runtime', name: 'model_observed', schemaVersion: 1,
             payload: { model: selected, source: 'runtime' } });
         }
       }
+      if (JSON.stringify(boundState) !== JSON.stringify(this.state.snapshot())) yield event({ type: 'extension.event', namespace: 'asterium.runtime', name: 'antigravity_session', schemaVersion: 1, payload: this.state.snapshot() });
       if (active.cancelled) {
         yield event({ type: 'run.cancelled', reason: 'Antigravity 对话已停止。' });
         return;
@@ -113,16 +135,23 @@ export class AntigravityAdapter implements PartnerAdapter {
         return;
       }
       const stream = new AntigravityTurnStream(error => client?.close(error));
+      const compactCommand = /^\/compact(?:\s|$)/.test(command.content.text.trim()) && this.state.snapshot().commands.some(command => command.name === 'compact');
+      const commandToolId = `antigravity-command-${runId}`;
+      if (compactCommand) stream.control({ type: 'tool.started', toolCallId: commandToolId, toolName: 'native_command',
+        summary: '运行官方命令 /compact', mutatesExternalState: false });
       active.stream = stream;
       const nativeEvents = new AntigravityNativeEvents();
-      const files = new AntigravityFileResults(this.cwd, this.protectedRoots);
+      const files = new AntigravityFileResults(this.cwd, this.protectedRoots, this.additionalDirectories);
       const permissions = new AntigravityPermissions(command, runId, sessionId, value => stream.control(value));
+      const userInput = new AntigravityUserInput(command, runId, sessionId, value => stream.control(value));
       active.permissions = permissions;
+      active.userInput = userInput;
       client.onRequest = (method, params) => {
         if (method === 'session/request_permission') return permissions.request(params);
+        if (method === 'elicitation/create') return userInput.request(params);
         return Promise.reject(new Error('METHOD_UNAVAILABLE'));
       };
-      client.onClose = () => permissions.close();
+      client.onClose = () => { permissions.close(); userInput.close(); };
       let outputLength = 0;
       let verificationRequired = false;
       let reasoningId: string | undefined;
@@ -130,6 +159,7 @@ export class AntigravityAdapter implements PartnerAdapter {
       client.onUpdate = params => {
         const update = record(params.update);
         if (params.sessionId !== sessionId || !update) return;
+        if (this.state.update(update)) stream.control({ type: 'extension.event', namespace: 'asterium.runtime', name: 'antigravity_session', schemaVersion: 1, payload: this.state.snapshot() });
         files.update(update);
         for (const value of nativeEvents.update(update)) stream.control(value);
         const content = record(update?.content);
@@ -146,12 +176,8 @@ export class AntigravityAdapter implements PartnerAdapter {
       };
       try {
         phase = 'session/prompt';
-        void client.request('session/prompt', {
-          sessionId, prompt,
-        }, 0).then(
-          result => stream.finish({ stopReason: result.stopReason }),
-          error => stream.finish({ error }),
-        );
+        active.prompts = new AntigravityPromptTurn(client, sessionId, end => stream.finish(end));
+        active.prompts.start(prompt);
         yield event({ type: 'message.accepted' });
         while (true) {
           const update = await stream.read();
@@ -201,13 +227,17 @@ export class AntigravityAdapter implements PartnerAdapter {
               yield event(file);
             }
             if (active.cancelled) { yield event({ type: 'run.cancelled', reason: 'Antigravity 对话已停止。' }); return; }
-            if (!outputLength && !produced) throw new Error(permissions.denied ? 'ANTIGRAVITY_PERMISSION_DENIED' : 'ANTIGRAVITY_ACP_EMPTY');
+            if (compactCommand && update.end.stopReason === 'end_turn' && !permissions.denied) yield event({ type: 'tool.completed', toolCallId: commandToolId,
+              outcome: 'success', summary: '官方已结束 /compact', detail: '官方 CLI 正常结束了这条命令。若没有文字说明或压缩统计，星丛不推断具体缩减量。聊天记录保留。' });
+            if (!outputLength && !produced && !(compactCommand && update.end.stopReason === 'end_turn' && !permissions.denied)) throw new Error(permissions.denied ? 'ANTIGRAVITY_PERMISSION_DENIED' : 'ANTIGRAVITY_ACP_EMPTY');
             yield event({ type: 'run.completed', finishReason: 'end_turn' });
           }
           return;
         }
       } finally {
+        active.prompts?.close();
         permissions.close();
+        userInput.close();
         stream.dispose();
       }
     } catch (error) {
@@ -225,12 +255,13 @@ export class AntigravityAdapter implements PartnerAdapter {
   private async connect(sessionId: string | undefined, mode: PermissionMode, observePhase: (phase: AntigravityPhase) => void) {
     const profile = antigravityPermissionProfile(mode);
     if (this.client && !this.client.closed && this.sessionId && this.sessionId === sessionId && this.permissionProfile === profile) return this.client;
-    this.client?.close();
+    await this.closeSession();
     this.sessionId = undefined;
     this.models = { models: [] };
+    this.state.reset();
     if (this.dataDirectory) await mkdir(this.dataDirectory, { recursive: true });
     const initialization = {
-      protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: 'Asterium', version: '1.0.0' },
+      protocolVersion: 1, clientCapabilities: { elicitation: { form: {} } }, clientInfo: { name: 'Asterium', version: '1.0.0' },
     };
     // Probe under the old policy before lifting restrictions on this connection only.
     const probe = new AntigravityAcpClient(this.executable, this.cwd, this.dataDirectory, this.proxy);
@@ -246,11 +277,19 @@ export class AntigravityAdapter implements PartnerAdapter {
       const init = await client.request('initialize', initialization);
       if (!supportsNativeBridge(init)) throw new Error('ANTIGRAVITY_NATIVE_BRIDGE_UNAVAILABLE');
       this.imageSupported = record(record(init.agentCapabilities)?.promptCapabilities)?.image === true;
-      const config = { cwd: this.cwd, mcpServers: [] };
+      this.sessionCapabilities = record(record(init.agentCapabilities)?.sessionCapabilities) ?? {};
+      if (this.additionalDirectories.length && !record(this.sessionCapabilities.additionalDirectories)) throw new Error('ANTIGRAVITY_DIRECTORIES_UNAVAILABLE');
+      const config = { cwd: this.cwd, mcpServers: [], ...(this.additionalDirectories.length ? { additionalDirectories: this.additionalDirectories } : {}) };
+      const setupUpdates: Record<string, unknown>[] = [];
+      client.onUpdate = params => {
+        const update = record(params.update);
+        if (update && ['available_commands_update', 'config_option_update'].includes(String(update.sessionUpdate)) && setupUpdates.length < 64) setupUpdates.push(params);
+      };
       if (sessionId) {
-        if (record(init.agentCapabilities)?.loadSession !== true) throw new Error('ANTIGRAVITY_RESUME_UNAVAILABLE');
+        if (!record(this.sessionCapabilities.resume) && record(init.agentCapabilities)?.loadSession !== true) throw new Error('ANTIGRAVITY_RESUME_UNAVAILABLE');
         observePhase('session/load');
-        const result = await client.request('session/load', { ...config, sessionId }, SESSION_SETUP_TIMEOUT);
+        const result = await client.request(record(this.sessionCapabilities.resume) ? 'session/resume' : 'session/load', { ...config, sessionId }, SESSION_SETUP_TIMEOUT);
+        this.state.merge(result);
         this.models = antigravityModelCatalog(result);
         this.permissionPolicy = new AntigravityPermissionPolicy(result);
       } else {
@@ -260,9 +299,12 @@ export class AntigravityAdapter implements PartnerAdapter {
           throw new Error('ANTIGRAVITY_ACP_INVALID');
         }
         sessionId = result.sessionId;
+        this.state.merge(result);
         this.models = antigravityModelCatalog(result);
         this.permissionPolicy = new AntigravityPermissionPolicy(result);
       }
+      for (const params of setupUpdates) if (params.sessionId === sessionId) this.state.update(record(params.update)!);
+      client.onUpdate = undefined;
       this.sessionId = sessionId;
       this.permissionProfile = profile;
       return client;
@@ -276,7 +318,9 @@ export class AntigravityAdapter implements PartnerAdapter {
     if (!this.active || this.active.runId !== command.runId) return;
     const client = this.client;
     this.active.cancelled = true;
+    this.active.prompts?.close();
     this.active.permissions?.close();
+    this.active.userInput?.close();
     this.active.stream?.suppress();
     if (!client || !this.sessionId) { client?.close(); return; }
     client.notify('session/cancel', { sessionId: this.sessionId });
@@ -294,7 +338,35 @@ export class AntigravityAdapter implements PartnerAdapter {
   }
 
   async dispose() {
-    this.client?.close();
+    this.active?.prompts?.close();
+    this.active?.permissions?.close();
+    this.active?.userInput?.close();
+    await this.closeSession();
+  }
+
+  async resolveUserInput(command: ResolveUserInputCommand) {
+    if (!this.active?.userInput || this.active.cancelled || this.client?.closed) throw new Error('USER_INPUT_NOT_PENDING');
+    this.active.userInput.resolve(command);
+  }
+
+  async sendGuidance(command: SendGuidanceCommand) {
+    const active = this.active, owner = active?.command;
+    if (!active || active.cancelled || !owner || !active.prompts || this.client?.closed || command.connectionSource !== 'local_cli' || command.runId !== active.runId
+      || command.sessionId !== this.sessionId || command.partnerId !== owner.partnerId || command.conversationId !== owner.conversationId
+      || active.permissions?.isPending || active.userInput?.isPending || !command.content.text.trim() || command.content.text.length > 100_000) throw new Error('GUIDANCE_NOT_AVAILABLE');
+    await active.prompts.steer(command.clientMessageId, command.content.text, () => {
+      if (!active.cancelled) active.stream?.control({ type: 'guidance.applied', guidanceClientMessageId: command.clientMessageId,
+        ...(command.sourceMessage ? { sourceMessage: command.sourceMessage } : {}) });
+    });
+    return { disposition: 'accepted' as const };
+  }
+
+  private async closeSession() {
+    const client = this.client;
+    if (client && !client.closed && this.sessionId && record(this.sessionCapabilities.close)) {
+      await client.request('session/close', { sessionId: this.sessionId }, 2500).catch(() => undefined);
+    }
+    client?.close();
   }
 }
 
@@ -320,6 +392,9 @@ function antigravityError(error: unknown, phase: AntigravityPhase) {
   };
   if (code === 'ANTIGRAVITY_LOGIN_REQUIRED') return {
     code, message: '请先用官方 agy 登录个人 Google 账号，再回来重试。', stage: 'authorization' as const, retryable: true,
+  };
+  if (code === 'ANTIGRAVITY_CONFIG_UNCONFIRMED') return {
+    code, message: '官方 CLI 未能确认模型或思考强度，本轮尚未发送。请重新选择后重试。', stage: 'adapter' as const, retryable: true,
   };
   if (code === 'ANTIGRAVITY_QUOTA_UNAVAILABLE') return {
     code, message: 'Antigravity 暂无可用额度，请在官方 CLI 查询用量。', stage: 'transport' as const, retryable: true,

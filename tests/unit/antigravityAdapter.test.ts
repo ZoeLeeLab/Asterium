@@ -15,10 +15,10 @@ const fixture = vi.hoisted(() => ({
   stayPending: false,
   modelFailure: false,
   chunks: [] as Array<{ kind: string; text: string; sessionId?: string }>,
-  promptError: false,
+  promptError: false, emptyPrompt: false,
   ignoreCancel: false,
   newSessionError: '',
-  unknownAgent: false,
+  unknownAgent: false, modernSession: false,
   permissionModes: ['default', 'auto'], permissionFailure: false, permissionMismatch: false,
   launches: [] as Array<{ native: boolean; mode: string }>,
 }));
@@ -27,16 +27,16 @@ vi.mock('../../src/main/adapters/AntigravityAcpClient', () => ({
   AntigravityAcpClient: class {
     constructor(_executable: string, _cwd: string, _data?: string, _proxy?: string, native = false, mode = 'manual') { fixture.launches.push({ native, mode }); }
     closed = false;
-    finishPrompt?: (result: { stopReason: string }) => void;
+    finishPrompts: Array<(result: { stopReason: string }) => void> = [];
     onUpdate?: (value: unknown) => void;
-    close() { this.closed = true; this.finishPrompt?.({ stopReason: 'cancelled' }); }
+    close() { this.closed = true; for (const finish of this.finishPrompts) finish({ stopReason: 'cancelled' }); }
     notify(method: string, params: Record<string, unknown>) {
       fixture.calls.push({ method, params });
-      if (!fixture.ignoreCancel) this.finishPrompt?.({ stopReason: 'cancelled' });
+      if (!fixture.ignoreCancel) for (const finish of this.finishPrompts) finish({ stopReason: 'cancelled' });
     }
     async request(method: string, params: Record<string, unknown>) {
       fixture.calls.push({ method, params });
-      if (method === 'initialize') return { protocolVersion: 1, agentInfo: { name: fixture.unknownAgent ? 'Unknown runtime' : 'Antigravity ACP Server' }, agentCapabilities: { loadSession: true } };
+      if (method === 'initialize') return { protocolVersion: 1, agentInfo: { name: fixture.unknownAgent ? 'Unknown runtime' : 'Antigravity ACP Server' }, agentCapabilities: { loadSession: true, ...(fixture.modernSession ? { sessionCapabilities: { resume: {}, close: {}, additionalDirectories: {} } } : {}) } };
       const configOptions = (currentValue = 'default') => [{ id: 'fixture-mode', category: 'mode', type: 'select', currentValue, options: fixture.permissionModes.map(value => ({ value, name: value })) }];
       if (method === 'session/set_config_option') {
         if (fixture.permissionFailure) throw new Error('ANTIGRAVITY_ACP_REQUEST_FAILED');
@@ -45,11 +45,13 @@ vi.mock('../../src/main/adapters/AntigravityAcpClient', () => ({
       if (method === 'session/new') {
         if (fixture.newSessionError) throw new Error(fixture.newSessionError);
         if (fixture.loginRequired) throw new Error('ANTIGRAVITY_LOGIN_REQUIRED');
+        if (fixture.modernSession) this.onUpdate?.({ sessionId: 'synthetic-session', update: { sessionUpdate: 'available_commands_update', availableCommands: [{ name: 'compact' }] } });
         return { sessionId: 'synthetic-session', configOptions: configOptions(), models: { currentModelId: 'fixture-high', availableModels: [
           { modelId: 'fixture-high', name: 'Fixture High' }, { modelId: 'fixture-low', name: 'Fixture Low' },
         ] } };
       }
-      if (method === 'session/load') return { configOptions: configOptions(), models: { currentModelId: 'fixture-high', availableModels: [
+      if (method === 'session/close') return {};
+      if (method === 'session/load' || method === 'session/resume') return { configOptions: configOptions(), models: { currentModelId: 'fixture-high', availableModels: [
         { modelId: 'fixture-high', name: 'Fixture High' }, { modelId: 'fixture-low', name: 'Fixture Low' },
       ] } };
       if (method === 'session/set_model') {
@@ -57,7 +59,8 @@ vi.mock('../../src/main/adapters/AntigravityAcpClient', () => ({
         return {};
       }
       if (method === 'session/prompt') {
-        if (fixture.stayPending) return new Promise<{ stopReason: string }>(resolve => { this.finishPrompt = resolve; });
+        if (fixture.emptyPrompt) return { stopReason: 'end_turn' };
+        if (fixture.stayPending) return new Promise<{ stopReason: string }>(resolve => { this.finishPrompts.push(resolve); });
         if (fixture.chunks.length) {
           for (const chunk of fixture.chunks) this.onUpdate?.({ sessionId: chunk.sessionId ?? 'synthetic-session', update: {
             sessionUpdate: chunk.kind, content: { type: 'text', text: chunk.text },
@@ -123,9 +126,9 @@ describe('Antigravity ACP text chat', () => {
     fixture.verificationRequired = false;
     fixture.stayPending = false;
     fixture.modelFailure = false;
-    fixture.chunks = []; fixture.promptError = false; fixture.ignoreCancel = false;
+    fixture.chunks = []; fixture.promptError = false; fixture.emptyPrompt = false; fixture.ignoreCancel = false;
     fixture.newSessionError = '';
-    fixture.unknownAgent = false; fixture.permissionModes = ['default', 'auto']; fixture.permissionFailure = false; fixture.permissionMismatch = false; fixture.launches = [];
+    fixture.unknownAgent = false; fixture.modernSession = false; fixture.permissionModes = ['default', 'auto']; fixture.permissionFailure = false; fixture.permissionMismatch = false; fixture.launches = [];
     directory = await mkdtemp(path.join(os.tmpdir(), 'asterium-antigravity-test-'));
     adapter = new AntigravityAdapter('fixture-agy', directory, directory);
   });
@@ -139,6 +142,44 @@ describe('Antigravity ACP text chat', () => {
     for await (const event of adapter.sendMessage(input)) events.push(event);
     return events;
   }
+
+  it('resumes without history replay, forwards granted roots, and closes only its native session', async () => {
+    fixture.modernSession = true;
+    await adapter.dispose();
+    adapter = new AntigravityAdapter('fixture-agy', directory, directory, undefined, undefined, [], [directory]);
+    await readEvents({ ...command, sessionId: 'synthetic-session' });
+    expect(fixture.calls.find(call => call.method === 'session/resume')).toMatchObject({ params: { sessionId: 'synthetic-session', cwd: directory, additionalDirectories: [directory], mcpServers: [] } });
+    expect(fixture.calls.some(call => call.method === 'session/load')).toBe(false);
+    await adapter.dispose();
+    expect(fixture.calls.filter(call => call.method === 'session/close')).toEqual([{ method: 'session/close', params: { sessionId: 'synthetic-session' } }]);
+  });
+
+  it.each(['/compact', '/compact preserve the synthetic marker'])('accepts advertised native compact acknowledgement for %s without swallowing ordinary empty replies', async text => {
+    fixture.modernSession = true; fixture.emptyPrompt = true;
+    const events = await readEvents({ ...command, content: { type: 'text', text } });
+    expect(events).toContainEqual(expect.objectContaining({ type: 'tool.completed', outcome: 'success', summary: '官方已结束 /compact' }));
+    expect(events.at(-1)?.type).toBe('run.completed');
+    const ordinary = await readEvents({ ...command, sessionId: 'synthetic-session' });
+    expect(ordinary.at(-1)).toMatchObject({ type: 'run.failed', error: { code: 'ANTIGRAVITY_ACP_EMPTY' } });
+  });
+
+  it('steers only the current live run without replaying or interrupting the prompt', async () => {
+    fixture.stayPending = true;
+    const iterator = adapter.sendMessage(command)[Symbol.asyncIterator]();
+    const bound = (await iterator.next()).value!;
+    const accepted = (await iterator.next()).value!;
+    expect(accepted.type).toBe('message.accepted');
+    const guidance = { ...command, type: 'guidance.send' as const, clientMessageId: 'synthetic-guidance', runId: bound.runId, sessionId: bound.sessionId, content: { type: 'text' as const, text: 'next synthetic turn' } };
+    await expect(adapter.sendGuidance({ ...guidance, runId: 'other-run' })).rejects.toThrow('NOT_AVAILABLE');
+    const steering = adapter.sendGuidance(guidance);
+    const rejectedAfterCancel = expect(steering).rejects.toThrow('NOT_AVAILABLE');
+    expect(fixture.calls.filter(call => call.method === 'session/prompt')).toHaveLength(2);
+    await adapter.cancel({ ...command, type: 'run.cancel', runId: bound.runId, sessionId: bound.sessionId });
+    expect((await iterator.next()).value).toMatchObject({ type: 'run.cancelled' });
+    expect((await iterator.next()).done).toBe(true);
+    await rejectedAfterCancel;
+    await expect(adapter.sendGuidance(guidance)).rejects.toThrow('NOT_AVAILABLE');
+  });
 
   it('does not start an unrestricted conversation when the native runtime cannot be negotiated', async () => {
     fixture.unknownAgent = true;

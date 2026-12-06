@@ -15,6 +15,7 @@ export class AntigravityPermissions {
   private readonly queue: Pending[] = [];
   private closed = false;
   denied = false;
+  get isPending() { return this.queue.length > 0; }
   constructor(private readonly command: SendMessageCommand, private readonly runId: string,
     private readonly sessionId: string, private readonly emit: (event: AntigravityEventPayload) => void) {}
 

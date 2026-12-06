@@ -55,3 +55,13 @@ describe('Antigravity model picker', () => {
     await waitFor(() => expect(screen.getByRole('combobox')).toBeDisabled());
   });
 });
+
+it('uses the live catalog without another process and saves thinking independently', () => {
+  const list = vi.fn(); window.asteriumAgents = { listAntigravityModels: list } as never;
+  const change = vi.fn();
+  render(<AntigravityModelPicker partnerId="fixture" disabled={false} onChange={change} sessionCatalog={{ models: [{ model: 'fixture-base', displayName: 'Official Fixture' }], currentModel: 'fixture-base', thinkingLevels: [{ value: 'low', displayName: 'Low' }, { value: 'high', displayName: 'High' }], currentThinkingLevel: 'high' }} />);
+  fireEvent.focus(screen.getByRole('combobox', { name: '选择 Antigravity 模型' }));
+  expect(list).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole('combobox', { name: '选择 Antigravity 思考强度' }), { target: { value: 'low' } });
+  expect(change).toHaveBeenCalledWith({ model: 'fixture-base', thinkingLevel: 'low' });
+});

@@ -1,3 +1,4 @@
+import { isAntigravitySessionState } from '../../shared/antigravityModels';
 import { isExternalThreadProvider } from '../../shared/externalThreads';
 import { createInitialState } from '../data/initialState';
 import { COMMON_IMAGE_MIME_TYPES, type AttachmentCapabilities, type MemoryManagementMode, type MessageAttachment, type PermissionMode, type RuntimeModelObservation } from '../../shared/agentProtocol';
@@ -351,6 +352,7 @@ function normalizeState(value: unknown): PrototypeState | null {
         planMode: storedConversation.planMode === 'plan' ? 'plan' as const : 'default' as const,
         codexModel: isCodexModelSelection(storedConversation.codexModel) ? storedConversation.codexModel : undefined,
         antigravityModel: isAntigravityModelSelection(storedConversation.antigravityModel) ? storedConversation.antigravityModel : undefined,
+        antigravityState: isAntigravitySessionState(storedConversation.antigravityState) ? storedConversation.antigravityState : undefined,
         nativePermissionModes: Array.isArray(storedConversation.nativePermissionModes)
           ? storedConversation.nativePermissionModes.filter(mode => ['read_only', 'manual', 'automatic', 'full'].includes(mode)).slice(0, 4) : undefined,
         messages: storedConversation.messages.map((message, index) => {

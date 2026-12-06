@@ -67,7 +67,7 @@ export type TurnTimelineItem =
   | { id: string; sequence: number; kind: 'computer'; toolCallId: string; summary: string; state: 'running' | 'success' | 'failure'; detail?: string; detailRef?: ToolOutputReference }
   | { id: string; sequence: number; kind: 'file'; artifactId: string; toolCallId?: string; name: string; summary: string; state: 'success'; mediaType?: string; sizeBytes?: number; changeKind?: 'create' | 'modify' }
   | { id: string; sequence: number; kind: 'authorization'; authorizationId: string; toolCallId?: string; summary: string; state: 'running' | 'success' | 'failure'; detail?: string; action?: 'read_file' | 'write_file' | 'delete_file' | 'run_command' | 'computer_control' | 'external_side_effect'; risk?: 'low' | 'medium' | 'high'; decision?: 'allow_once' | 'deny'; extensionTrustGranted?: boolean; purpose?: AuthorizationPurpose }
-  | { id: string; sequence: number; kind: 'user_input'; requestId: string; questions: UserInputQuestion[]; state: 'running' | 'success' | 'failure'; answers?: Record<string, string[]>; customAnswers?: Record<string, string> }
+  | { id: string; sequence: number; kind: 'user_input'; requestId: string; questions: UserInputQuestion[]; canDecline?: boolean; state: 'running' | 'success' | 'failure'; answers?: Record<string, string[]>; customAnswers?: Record<string, string> }
   | { id: string; sequence: number; kind: 'plan'; status: 'planning' | 'waiting_user' | 'ready' | 'executing' | 'completed'; summary: string; state: 'running' | 'success' | 'failure'; detail?: string }
   | { id: string; sequence: number; kind: 'error'; summary: string; state: 'failure'; detail?: string };
 
@@ -104,6 +104,7 @@ export interface Conversation {
   codexModel?: import('../../../shared/codexModels').CodexModelSelection;
   antigravityModel?: import('../../../shared/antigravityModels').AntigravityModelSelection;
   nativePermissionModes?: PermissionMode[];
+  antigravityState?: import('../../../shared/antigravityModels').AntigravitySessionState;
   nativeThreadState?: NativeThreadLifecycleState;
   nativeThreadStateCheckedAt?: string;
   nativeThreadNotice?: { state: 'info' | 'warning' | 'error'; message: string };

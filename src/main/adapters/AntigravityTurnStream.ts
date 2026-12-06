@@ -48,11 +48,12 @@ export class AntigravityTurnStream {
     const last = this.chunks.at(-1);
     if (event.type === 'tool.progress' && last?.kind === 'event' && last.event.type === 'tool.progress'
       && last.event.toolCallId === event.toolCallId) last.event = event;
+    else if (event.type === 'plan.updated' && event.status !== 'waiting_user' && last?.kind === 'event' && last.event.type === 'plan.updated') last.event = event;
     else {
       if (this.chunks.length >= 512) return this.overflow();
       this.chunks.push({ kind: 'event', event });
     }
-    if (event.type === 'tool.progress') {
+    if (event.type === 'tool.progress' || event.type === 'plan.updated' && event.status !== 'waiting_user') {
       if (!this.ready && !this.timer) this.timer = setTimeout(() => { this.timer = undefined; this.signal(); }, this.interval);
       return;
     }

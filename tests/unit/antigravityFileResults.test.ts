@@ -30,6 +30,29 @@ it('ignores mere read locations and failed/denied tool changes', async () => {
   mapper.update({ sessionUpdate: 'tool_call', toolCallId: 'edit', status: 'failed', content: [{ type: 'diff', path: path.join(cwd, 'result.txt'), newText: 'not applied' }] });
   expect(await results(mapper)).toEqual([]);
 });
+it('does not scan unavailable directories when a plain reply has no file results', async () => {
+  const mapper = new AntigravityFileResults(path.join(root, 'removed-workspace'), [], [path.join(root, 'removed-extra')]);
+  mapper.update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Synthetic plain reply without file links.' } });
+  expect(await results(mapper)).toEqual([]);
+});
+it('keeps valid results when an additional directory disappears and rejects only its missing file', async () => {
+  const extra = path.join(root, 'removed-extra');
+  await mkdir(extra); await testRm(extra, { recursive: true });
+  const mapper = new AntigravityFileResults(cwd, [], [extra]);
+  mapper.update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `[Valid](result.txt) [Missing](<${pathToFileURL(path.join(extra, 'missing.txt')).href}>)` } });
+  const output = await results(mapper);
+  expect(output.filter(event => event.type === 'file.produced')).toMatchObject([{ name: 'result.txt' }]);
+  expect(output.filter(event => event.type === 'tool.completed')).toMatchObject([{ outcome: 'failure', summary: '文件无法加入文件区' }]);
+});
+it('accepts files only from explicitly authorized extra roots and still rejects unrelated roots', async () => {
+  const extra = path.join(root, 'extra'); await mkdir(extra); await writeFile(path.join(extra, 'extra.txt'), 'synthetic extra result');
+  const mapper = new AntigravityFileResults(cwd, [], [extra]);
+  mapper.update({ sessionUpdate: 'agent_message_chunk', content: { type: 'resource_link', uri: pathToFileURL(path.join(extra, 'extra.txt')).href } });
+  expect(await results(mapper)).toMatchObject([{ type: 'file.produced', name: 'extra.txt' }]);
+  const blocked = new AntigravityFileResults(cwd);
+  blocked.update({ sessionUpdate: 'agent_message_chunk', content: { type: 'resource_link', uri: pathToFileURL(path.join(extra, 'extra.txt')).href } });
+  expect((await results(blocked)).some(event => event.type === 'file.produced')).toBe(false);
+});
 it('accepts explicit ACP resources and split Markdown links without remote fetching', async () => {
   const mapper = new AntigravityFileResults(cwd);
   mapper.update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: '[Result](' } });

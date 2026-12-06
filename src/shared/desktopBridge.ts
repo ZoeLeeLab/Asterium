@@ -132,6 +132,7 @@ export interface AsteriumAgentsApi {
   compactSession?: (request: import('./sessionCompaction').SessionCompactRequest) => Promise<import('./sessionCompaction').SessionCompactResult>;
   detectAntigravity?: () => Promise<import('./agentProtocol').AntigravityDetectionResult>;
   chooseAntigravity?: () => Promise<import('./agentProtocol').AntigravityDetectionResult | undefined>;
+  listAntigravitySessions?: (request: import('./antigravitySessions').AntigravitySessionListRequest) => Promise<import('./antigravitySessions').AntigravitySessionList>;
   listAntigravityModels?: (request: import('./antigravityModels').AntigravityModelListRequest) => Promise<import('./antigravityModels').AntigravityModelCatalog>;
   detectClaude: () => Promise<ClaudeDetectionResult>;
   detectCodex?: () => Promise<CodexDetectionResult>;

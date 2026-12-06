@@ -12,7 +12,7 @@ export class AntigravityFileResults {
   private readonly tools = new Map<string, { status?: string; claims: Claim[] }>();
   private readonly claims: Claim[] = [];
   private text = '';
-  constructor(private readonly cwd: string, private readonly protectedRoots: readonly string[] = []) {}
+  constructor(private readonly cwd: string, private readonly protectedRoots: readonly string[] = [], private readonly additionalDirectories: readonly string[] = []) {}
 
   update(update: Record<string, unknown>) {
     if (update.sessionUpdate === 'agent_message_chunk') {
@@ -47,7 +47,11 @@ export class AntigravityFileResults {
   async *finish(): AsyncIterable<AntigravityEventPayload> {
     // Only explicit links in the assistant's answer, never arbitrary mentioned paths.
     for (const match of this.text.matchAll(/!?\[[^\]\n]{0,512}\]\((?:<([^>\n]+)>|([^\s)]+))\)/g)) this.add({ path: match[1] ?? match[2] });
+    if (!this.claims.length) return;
     const root = await realpath(this.cwd);
+    const available = await Promise.all(this.additionalDirectories.map(directory => realpath(directory).catch(() => undefined)));
+    const roots = [root, ...available.filter((directory): directory is string => directory !== undefined)];
+    const contains = (target: string) => roots.some(directory => { const relative = path.relative(directory, target); return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative); });
     const seen = new Set<string>();
     for (const claim of this.claims) {
       // Remote URLs and non-file schemes are not fetched or auto-opened.
@@ -57,12 +61,10 @@ export class AntigravityFileResults {
         // Official Windows ACP diffs use /C:/... while resource links use file:///C:/....
         const source = process.platform === 'win32' && /^\/[a-z]:[\\/]/i.test(claim.path) ? claim.path.slice(1) : claim.path;
         const target = normalizeReportedLocalPath(source, root);
-        const lexical = path.relative(root, target);
         // Reject unrelated volumes/UNC hosts before any filesystem lookup or network access.
-        if (lexical === '..' || lexical.startsWith('..' + path.sep) || path.isAbsolute(lexical)) throw new Error('OUTSIDE_WORKSPACE');
+        if (!contains(target)) throw new Error('OUTSIDE_WORKSPACE');
         const resolved = await realpath(target);
-        const relative = path.relative(root, resolved);
-        if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) throw new Error('OUTSIDE_WORKSPACE');
+        if (!contains(resolved)) throw new Error('OUTSIDE_WORKSPACE');
         await assertCanonicalPathOutsideProtectedRoots(resolved, this.protectedRoots);
         const info = await stat(resolved);
         if (!info.isFile()) throw new Error('NOT_A_FILE');
@@ -74,7 +76,7 @@ export class AntigravityFileResults {
           sizeBytes: info.size, changeKind: claim.changeKind, registrationMethod: 'automatic' };
       } catch {
         yield { type: 'tool.started', toolCallId, toolName: 'receive_file', summary: '接收文件结果', mutatesExternalState: false };
-        yield { type: 'tool.completed', toolCallId, outcome: 'failure', summary: '文件无法加入文件区', detail: '文件不存在、不是普通文件，或不在当前已授权的主工作目录内。请让伙伴把结果保存到工作目录后重新提供文件链接。' };
+        yield { type: 'tool.completed', toolCallId, outcome: 'failure', summary: '文件无法加入文件区', detail: '文件不存在、不是普通文件，或不在当前已授权的工作目录内。请让伙伴把结果保存到工作目录后重新提供文件链接。' };
       }
     }
   }

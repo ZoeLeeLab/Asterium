@@ -247,6 +247,7 @@ export interface SessionBoundEvent extends AdapterEventBase {
   modelSource?: 'runtime' | 'native_thread';
   /** Present only for adapters reporting verified session permission choices. */
   nativePermissionModes?: PermissionMode[];
+  antigravityState?: import('../antigravityModels').AntigravitySessionState;
 }
 
 export interface MessageAcceptedEvent extends AdapterEventBase {
@@ -367,12 +368,16 @@ export interface UserInputQuestion {
   prompt: string;
   options?: Array<{ label: string; description?: string }>;
   multiple?: boolean;
+  optional?: boolean;
+  allowCustom?: boolean;
+  defaultAnswer?: string;
 }
 
 export interface UserInputRequestedEvent extends AdapterEventBase {
   type: 'user_input.requested';
   requestId: string;
   questions: UserInputQuestion[];
+  canDecline?: boolean;
 }
 
 export interface UserInputResolvedEvent extends AdapterEventBase, UserInputResponse {

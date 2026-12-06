@@ -1,5 +1,9 @@
 /* global window, document */
 import assert from 'node:assert/strict';
+import { runAntigravitySessionUi, antigravityMainPage } from './helpers/antigravity-session-ui.mjs';
+import { runAntigravityInteractionUi } from './helpers/antigravity-interaction-ui.mjs';
+import { seedAntigravityExternalSession } from './helpers/antigravity-external-session.mjs';
+import { withAntigravityFormFixture } from './helpers/antigravity-form-fixture.mjs';
 import { mkdir, writeFile, cp } from 'node:fs/promises';
 import { access, readFile, rm } from 'node:fs/promises';
 import { builtinModules } from 'node:module';
@@ -20,11 +24,16 @@ await runAutoTest(async () => {
   assert.ok([executable, workspace, nativeData].every(value => value && path.isAbsolute(value)), 'explicit independent connection required');
   const evidence = autoTestEvidence('antigravity-native-electron');
   const source = path.join(autoTestOutput(), 'app'), runtime = autoTestOutput(), profile = autoTestOutput();
+  const stage3Mode = process.argv.includes('--sessions');
+  const interactionsMode = process.argv.includes('--interactions');
   const filesMode = process.argv.includes('--files');
   const permissionsMode = process.argv.includes('--permissions');
-  const cwd = path.join(workspace, permissionsMode ? 'native-electron-permissions-fixture' : filesMode ? 'native-electron-files-fixture' : 'native-electron-fixture');
+  const cwd = path.join(workspace, interactionsMode ? 'native-electron-interactions-fixture' : stage3Mode ? 'native-electron-stage3-fixture' : permissionsMode ? 'native-electron-permissions-fixture' : filesMode ? 'native-electron-files-fixture' : 'native-electron-fixture');
   await mkdir(cwd, { recursive: true }); await writeFile(path.join(cwd, 'fixture.txt'), 'Synthetic native UI fixture.\n');
+  const extraRoot = path.join(workspace, 'native-electron-stage3-extra');
+  if (stage3Mode) { await mkdir(extraRoot, { recursive: true }); await writeFile(path.join(extraRoot, 'extra.txt'), 'SYNTHETIC_EXTRA_3579'); }
   const files = [path.join(cwd, 'color.png'), path.join(cwd, 'long-document.txt'), path.join(cwd, 'original.zip')];
+  const externalSessionId = stage3Mode ? await seedAntigravityExternalSession(executable, cwd, nativeData, process.env.ASTERIUM_TEST_AGY_PROXY) : undefined;
   let zipHash;
   if (filesMode) {
     // A deterministic synthetic PNG: red rectangle on white, no text prompt hint.
@@ -42,6 +51,7 @@ await runAutoTest(async () => {
   await writeFile(path.join(profile, 'antigravity-installation.json'), JSON.stringify(executable));
   await build({ configFile: 'vite.renderer.config.ts', base: './', logLevel: 'error', cacheDir: autoTestOutput(), build: { outDir: path.join(source, '.vite/renderer/main_window') } });
   let testSourceMapped = 0;
+  const traceLifecycle = process.argv.includes('--trace-lifecycle');
   for (const [entry, fileName] of [['src/main/main.ts', 'main.js'], ['src/preload/preload.ts', 'preload.js'], ['src/preload/startupPreload.ts', 'startupPreload.js'], ['src/preload/notificationPreload.ts', 'notificationPreload.js']]) {
     await build({ configFile: false, logLevel: 'error', cacheDir: autoTestOutput(), define: { MAIN_WINDOW_VITE_DEV_SERVER_URL: 'false', MAIN_WINDOW_VITE_NAME: '"main_window"' },
       // Test-only connection injection: existing independent official login stays in place.
@@ -50,7 +60,25 @@ await runAutoTest(async () => {
         if (!id.replaceAll('\\', '/').endsWith('/adapters/AntigravityAcpClient.ts')) return;
         const from = "...(dataDirectory ? ['--gemini-dir', dataDirectory] : []),";
         assert.ok(code.includes(from)); testSourceMapped++;
-        return code.replace(from, `'--gemini-dir', ${JSON.stringify(nativeData)},`);
+        let next = code.replace(from, `'--gemini-dir', ${JSON.stringify(nativeData)},`);
+        if (traceLifecycle) {
+          next = `import { createWriteStream as createTraceStream } from 'node:fs';
+            const traceStream = createTraceStream(${JSON.stringify(path.join(evidence, 'acp-lifecycle.jsonl'))}, { flags: 'a' });
+            let traceConnection = 0;
+            const trace = value => traceStream.write(JSON.stringify({ at: Date.now(), ...value }) + '\\n');\n` + next;
+          next = next.replace('private readonly child:', 'private readonly traceConnection = ++traceConnection;\n  private readonly child:');
+          next = next.replace('const message = record(value);', `const message = record(value);
+            trace({ connection: this.traceConnection, direction: 'in', id: message?.id, method: message?.method,
+              sessionId: record(message?.params)?.sessionId, update: record(record(message?.params)?.update)?.sessionUpdate,
+              status: record(record(message?.params)?.update)?.status, stopReason: record(message?.result)?.stopReason,
+              errorCode: record(message?.error)?.code });`);
+          next = next.replace('private write(message: RecordValue) {', `private write(message: RecordValue) {
+            trace({ connection: this.traceConnection, direction: 'out', id: message.id, method: message.method,
+              sessionId: record(message.params)?.sessionId, outcome: record(message.result)?.outcome, action: record(message.result)?.action });`);
+          next = next.replace('this.child.stderr.resume();', `this.child.stderr.on('data', bytes => trace({ connection: this.traceConnection, direction: 'stderr', bytes: bytes.length,
+            tags: String(bytes).match(/\\b(?:retry|timeout|unavailable|quota|429|503|502|504|cancelled|canceled|deadline|disconnect)\\b/gi) ?? [] }));`);
+        }
+        return next;
       } }],
       build: { target: 'node22', outDir: buildDir, emptyOutDir: false, minify: false, lib: { entry: path.resolve(entry), formats: ['cjs'], fileName: () => fileName }, rollupOptions: { external: ['electron', ...builtinModules, /^node:/] } } });
   }
@@ -69,8 +97,7 @@ await runAutoTest(async () => {
   const result = { status: 'failed', realApiCalled: true, source: 'current-source-electron', independentConnectionInjected: true, cases: [] };
   let page;
   try {
-    page = app.windows().find(page => page.url().includes('/index.html'));
-    if (!page) page = await app.waitForEvent('window', page => page.url().includes('/index.html'));
+    page = await antigravityMainPage(app);
     page.setDefaultTimeout(20000);
     await page.getByLabel('主要页面').waitFor();
     await page.evaluate(() => { window.location.hash = '#/settings/partners'; });
@@ -83,6 +110,11 @@ await runAutoTest(async () => {
     await page.getByRole('button', { name: '检测 Antigravity', exact: true }).click();
     await page.getByText('Antigravity 1.5.24', { exact: true }).waitFor();
     await page.getByRole('button', { name: '选择工作目录', exact: true }).click();
+    if (stage3Mode) {
+      await app.evaluate(({ dialog }, directory) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] }); }, extraRoot);
+      await page.getByRole('button', { name: '添加工作区', exact: true }).click();
+      await app.evaluate(({ dialog }, directory) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] }); }, cwd);
+    }
     await page.getByLabel('显示名称', { exact: false }).fill('原生 ACP 验收伙伴');
     await page.getByLabel('称呼或 @ 名称', { exact: true }).fill('原生验收');
     await page.getByRole('button', { name: '确认邀请本地伙伴', exact: true }).click();
@@ -92,6 +124,23 @@ await runAutoTest(async () => {
     assert.equal(await page.getByRole('button', { name: '权限模式：手动审批', exact: true }).isDisabled(), false);
     result.cases.push('real-settings-native-cli-and-workspace-only');
     const send = async text => { await input.fill(text); await page.getByRole('button', { name: '发送', exact: true }).click(); };
+    if (interactionsMode) {
+      const repeat = process.argv.find(value => value.startsWith('--interaction-cycles='))?.split('=')[1] ?? '1';
+      assert.ok(/^[1-3]$/.test(repeat));
+      for (let cycle = 1; cycle <= Number(repeat); cycle++) {
+          const cycleEvidence = Number(repeat) === 1 ? evidence : path.join(evidence, `cycle-${cycle}`);
+          await mkdir(cycleEvidence, { recursive: true });
+          await runAntigravityInteractionUi({ page, result, evidence: cycleEvidence });
+        if (traceLifecycle) console.log(`native interaction cycle ${cycle} completed`);
+      }
+      result.status = 'passed'; return;
+    }
+    if (stage3Mode) {
+      const runtime = { app, page };
+      try { await withAntigravityFormFixture(nativeData, evidence, () => runAntigravitySessionUi({ runtime, launch, result, evidence, extraRoot, externalSessionId })); result.status = 'passed'; }
+      finally { app = runtime.app; page = runtime.page; }
+      return;
+    }
     if (permissionsMode) {
       const names = ['manual', 'full', 'readonly', 'readonly-command', 'manual-denied', 'auto'].map(mode => `permission-${mode}.txt`);
       // Only fixed synthetic fixture files, never user-selected paths.
@@ -229,8 +278,7 @@ await runAutoTest(async () => {
     const modelBeforeRestart = await page.getByRole('combobox',{name:'选择 Antigravity 模型',exact:true}).inputValue();
     assert.ok(modelBeforeRestart);
     await app.close(); app = await launch();
-    page = app.windows().find(page => page.url().includes('/index.html'));
-    if (!page) page = await app.waitForEvent('window', page => page.url().includes('/index.html'));
+    page = await antigravityMainPage(app);
     const restoredInput = page.getByPlaceholder(/给 原生 ACP 验收伙伴 发送消息/);
     await restoredInput.waitFor();
     assert.equal(await page.getByRole('combobox',{name:'选择 Antigravity 模型',exact:true}).inputValue(),modelBeforeRestart);
@@ -242,6 +290,7 @@ await runAutoTest(async () => {
     await page.screenshot({path:path.join(evidence,'native-restored.png')});
     result.status = 'passed';
   } catch (error) {
+    if (page && traceLifecycle) await writeFile(path.join(evidence, 'failure-event-audit.json'), JSON.stringify(await page.evaluate(() => window.__agyGuidanceAudit ?? []).catch(() => []), null, 2));
     if (page) result.diagnostics = await page.evaluate(async () => {
       const state = await window.asteriumConversations?.openHistory?.();
       return state?.conversations.flatMap(conversation => conversation.messages.filter(message => message.error).map(message => ({ error: message.error, runState: message.runState }))) ?? [];

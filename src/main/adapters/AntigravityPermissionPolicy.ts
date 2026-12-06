@@ -24,8 +24,10 @@ export class AntigravityPermissionPolicy {
       ? ['read_only', 'manual', ...(this.options.includes('auto') ? ['automatic' as const] : []), 'full'] : [];
   }
 
-  async apply(client: AntigravityAcpClient, sessionId: string, mode: PermissionMode) {
-    const value = mode === 'automatic' ? 'auto' : 'default';
+  planAvailable() { return this.options.includes('plan'); }
+
+  async apply(client: AntigravityAcpClient, sessionId: string, mode: PermissionMode, planMode: 'default' | 'plan' = 'default') {
+    const value = planMode === 'plan' ? 'plan' : mode === 'automatic' ? 'auto' : 'default';
     if (!this.configId || !this.options.includes(value)) throw new Error('ANTIGRAVITY_PERMISSION_MODE_UNAVAILABLE');
     const result = await client.request('session/set_config_option', { sessionId, configId: this.configId, value });
     const current = this.observe(result);

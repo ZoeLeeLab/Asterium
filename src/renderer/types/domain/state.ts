@@ -86,6 +86,7 @@ export type PrototypeAction =
   | { type: 'sendChatMessage'; conversationId: string; message: Message; historySaved?: boolean; retryOfClientMessageId?: string }
   | { type: 'sendChatGuidance'; conversationId: string; runId: RunId; message: Message; waitForApplication?: boolean }
   | { type: 'rejectChatGuidance'; conversationId: string; clientMessageId: string }
+  | { type: 'failChatGuidance'; conversationId: string; clientMessageId: string }
   | { type: 'refreshConversationArtifacts'; conversationId: string; inspections: ReadonlyMap<string, ArtifactInfo | null> }
   | { type: 'replaceConversationArtifacts'; conversationId: string; previous?: ConversationArtifact[]; latest: ArtifactInfo[] }
   | { type: 'removeConversationArtifact'; conversationId: string; artifactId: string }

@@ -43,12 +43,13 @@ describe('agent protocol v0.1', () => {
     expect(isPartnerEvent({ ...event, presentationName: 'mcp__fixture__inspect' })).toBe(true);
     for (const presentationName of ['', 4, 'x'.repeat(513)]) expect(isPartnerEvent({ ...event, presentationName })).toBe(false);
   });
-  it('validates API guidance boundaries and rejects malformed or non-user source snapshots', async () => {
+  it('validates API and local guidance acknowledgements and rejects malformed or non-user source snapshots', async () => {
     const bound = (await collect(new MockAdapter('normal').sendMessage(command())))[0];
     const applied = { ...bound, connectionSource: 'api_partner', type: 'guidance.applied', guidanceClientMessageId: 'guidance-one' };
+    expect(isPartnerEvent({ ...applied, connectionSource: 'local_cli' })).toBe(true);
+    expect(isPartnerEvent({ ...applied, connectionSource: 'existing_thread' })).toBe(false);
     expect(isPartnerEvent(applied)).toBe(true);
     expect(isPartnerEvent({ ...applied, guidanceClientMessageId: '' })).toBe(false);
-    expect(isPartnerEvent({ ...applied, connectionSource: 'local_cli' })).toBe(false);
     const sourceMessage = { messageId: 'visible', authorType: 'user', authorId: 'asterium:user:local', content: 'correction', createdAt: '12:00' };
     const send = { ...command(), type: 'guidance.send', runId: 'r', sessionId: 's', sourceMessage };
     expect(isAgentCommand(send)).toBe(true);

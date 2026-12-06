@@ -1,3 +1,4 @@
+import { AntigravitySessionPicker } from '../components/settings/AntigravitySessionPicker';
 import { PartnerCapabilitiesView, isCapabilitySettingsTab, type CapabilitySettingsTab } from '../components/settings/PartnerCapabilitiesView';
 import { ANTIGRAVITY_ATTACHMENT_CAPABILITIES } from '../../shared/antigravityAttachments';
 import { externalThreadNames, isExternalThreadProvider, type ExternalThreadProvider } from '../../shared/externalThreads';
@@ -122,6 +123,7 @@ export function SettingsPage() {
   const [managedProfile, setManagedProfile] = useState<ManagedProfileValue>(emptyManagedProfile);
   const [, setApiCredentialConfigured] = useState(false);
   const [cli, setCli] = useState<CliDetectionResult | CodexDetectionResult>();
+  const [antigravitySession, setAntigravitySession] = useState<{ grantId: string; sessionId: string }>();
   const [antigravity, setAntigravity] = useState<AntigravityDetectionResult>();
   const [selectedCodexRuntimeId, setSelectedCodexRuntimeId] = useState('');
   const [codexThreadDirectory, setCodexThreadDirectory] = useState<CodexThreadDirectoryPreview>();
@@ -654,6 +656,7 @@ export function SettingsPage() {
     if (mode === 'local_cli' && !editingPartner?.isPrototype && local.adapterType === 'codex_cli' && local.sessionMode === 'resume' && (localConnectionChanged || localSessionChanged || codexRuntimeChanged) && !pendingCodexImport && !editingLocal?.resumeSessionId) return setFormError('请选择要导入的 Codex 线程。');
     if (mode === 'local_cli' && !editingPartner?.isPrototype && local.adapterType === 'claude_code' && (localConnectionChanged || localSessionChanged) && (!cli?.installed || !cli.loggedIn)) return setFormError('请先检测已登录的 Claude Code。');
     if (mode === 'local_cli' && !editingPartner?.isPrototype && local.adapterType === 'claude_code' && local.sessionMode === 'resume' && (localConnectionChanged || localSessionChanged) && !selectedClaudeSession) return setFormError('请选择要导入的 Claude Code session JSONL 文件。');
+    if (mode === 'local_cli' && local.adapterType === 'antigravity_acp' && local.sessionMode === 'resume' && !(antigravitySession?.grantId === partnerRootGrant?.grantId && antigravitySession?.sessionId) && (partnerRootChanged || !editingLocal?.resumeSessionId)) return setFormError('请选择当前工作目录的官方 Antigravity 会话。');
     if (mode === 'local_cli' && local.adapterType === 'antigravity_acp' && localConnectionChanged && !antigravity?.installed) return setFormError('请先检测或选择支持 ACP 的官方 agy。');
     if (mode === 'local_cli' && !editingPartner?.isPrototype && !partnerRootGrant) return setFormError('请选择伙伴的主工作区；星丛不会再自动生成默认目录。');
     if (mode === 'local_cli' && local.adapterType === 'claude_code' && defaultPermissionMode === 'automatic') return setFormError('当前尚未确认 Claude 账号与模型支持 auto，请选择其他默认权限。');
@@ -749,7 +752,7 @@ export function SettingsPage() {
           codexRuntimeId: selectedCodexRuntimeId || previous?.codexRuntimeId,
           codexRuntime: codexRuntime ?? previous?.codexRuntime,
           resumeSessionId: local.sessionMode === 'resume' ? previous?.resumeSessionId : undefined,
-        } : {
+        } : isAntigravity ? { resumeSessionId: local.sessionMode === 'resume' ? antigravitySession?.grantId === partnerRootGrant?.grantId ? antigravitySession?.sessionId : previous?.resumeSessionId : undefined } : {
           resumeSessionId: local.sessionMode === 'resume' ? selectedClaudeSession?.sessionId || previous?.resumeSessionId : undefined,
           claudeSessionFilePath: local.sessionMode === 'resume' ? selectedClaudeSession?.sessionFilePath || previous?.claudeSessionFilePath : undefined,
         }),
@@ -1069,7 +1072,7 @@ export function SettingsPage() {
                   <div inert={Boolean(editingPartner) && !partnerEditEnabled ? true : undefined}>
                   {editingPartner && <div className="editing-banner"><Pencil size={16} />{partnerEditEnabled ? `正在编辑 ${editingPartner.publicIdentity.displayName}；保存不会创建重复伙伴。` : `正在查看 ${editingPartner.publicIdentity.displayName}；点击下方“编辑”后可修改。`}</div>}
                   {mode === 'existing_thread' && <ExistingFields value={existing} setValue={setExisting} configured={existingCredentialConfigured} busy={busy} onTest={testExisting} />}
-                  {mode === 'local_cli' && <LocalFields value={local} onAdapter={(adapterType) => { setLocal({ adapterType, sessionMode: 'new' }); setCli(undefined); setAntigravity(undefined); setSelectedCodexRuntimeId(''); setPendingCodexImport(undefined); setSelectedClaudeSession(undefined); setGrants([]); setPartnerRootGrant(undefined); setActiveWorkspaceGrantId(''); setFormDirty(true); }} cli={cli} antigravity={antigravity} onDetectAntigravity={detectAntigravity} selectedCodexRuntimeId={selectedCodexRuntimeId} onCodexRuntime={(runtimeId) => { setSelectedCodexRuntimeId(runtimeId); setPendingCodexImport(undefined); setFormDirty(true); }} grants={grants} partnerRootGrant={partnerRootGrant} activeWorkspaceGrantId={activeWorkspaceGrantId} currentDirectories={editingPartner?.sourceMode === 'local_cli' ? editingPartner.workingDirectories ?? (editingPartner.workingDirectory ? [editingPartner.workingDirectory] : []) : []} currentCodexRuntime={editingPartner?.sourceMode === 'local_cli' ? editingPartner.codexRuntime : undefined} busy={busy} threadsBusy={threadsBusy} pendingCodexImport={pendingCodexImport} selectedClaudeSession={selectedClaudeSession} onLoadThread={loadCodexThread} onImportClaudeSession={importClaudeSession} onSessionMode={(sessionMode) => { setLocal((current) => ({ ...current, sessionMode })); setFormDirty(true); if (sessionMode === 'new') { setPendingCodexImport(undefined); setSelectedClaudeSession(undefined); } }} onDetect={detectLocalCli} onPartnerRoot={selectPartnerRoot} onClearPartnerRoot={() => { setPartnerRootGrant(undefined); setFormDirty(true); }} onWorkspace={selectWorkspace} onActiveWorkspace={(grantId) => { setActiveWorkspaceGrantId(grantId); setFormDirty(true); }} onRemove={(grantId) => { if (!editingPartner) void window.asteriumAgents?.revokeWorkspaceGrants?.([grantId]); setGrants((current) => current.filter((grant) => grant.grantId !== grantId)); setActiveWorkspaceGrantId((current) => current === grantId ? grants.find((grant) => grant.grantId !== grantId)?.grantId ?? '' : current); setFormDirty(true); }} />}
+                  {mode === 'local_cli' && <LocalFields value={local} onAdapter={(adapterType) => { setLocal({ adapterType, sessionMode: 'new' }); setCli(undefined); setAntigravity(undefined); setSelectedCodexRuntimeId(''); setPendingCodexImport(undefined); setSelectedClaudeSession(undefined); setGrants([]); setPartnerRootGrant(undefined); setActiveWorkspaceGrantId(''); setFormDirty(true); }} cli={cli} antigravity={antigravity} selectedAntigravitySession={antigravitySession?.grantId === partnerRootGrant?.grantId ? antigravitySession?.sessionId : undefined} onAntigravitySession={(sessionId) => { if (partnerRootGrant) { setAntigravitySession({ grantId: partnerRootGrant.grantId, sessionId }); setLocal(value => ({ ...value, sessionMode: 'resume' })); setFormDirty(true); } }} onDetectAntigravity={detectAntigravity} selectedCodexRuntimeId={selectedCodexRuntimeId} onCodexRuntime={(runtimeId) => { setSelectedCodexRuntimeId(runtimeId); setPendingCodexImport(undefined); setFormDirty(true); }} grants={grants} partnerRootGrant={partnerRootGrant} activeWorkspaceGrantId={activeWorkspaceGrantId} currentDirectories={editingPartner?.sourceMode === 'local_cli' ? editingPartner.workingDirectories ?? (editingPartner.workingDirectory ? [editingPartner.workingDirectory] : []) : []} currentCodexRuntime={editingPartner?.sourceMode === 'local_cli' ? editingPartner.codexRuntime : undefined} busy={busy} threadsBusy={threadsBusy} pendingCodexImport={pendingCodexImport} selectedClaudeSession={selectedClaudeSession} onLoadThread={loadCodexThread} onImportClaudeSession={importClaudeSession} onSessionMode={(sessionMode) => { setLocal((current) => ({ ...current, sessionMode })); setFormDirty(true); if (sessionMode === 'new') { setPendingCodexImport(undefined); setSelectedClaudeSession(undefined); } }} onDetect={detectLocalCli} onPartnerRoot={selectPartnerRoot} onClearPartnerRoot={() => { setPartnerRootGrant(undefined); setFormDirty(true); }} onWorkspace={selectWorkspace} onActiveWorkspace={(grantId) => { setActiveWorkspaceGrantId(grantId); setFormDirty(true); }} onRemove={(grantId) => { if (!editingPartner) void window.asteriumAgents?.revokeWorkspaceGrants?.([grantId]); setGrants((current) => current.filter((grant) => grant.grantId !== grantId)); setActiveWorkspaceGrantId((current) => current === grantId ? grants.find((grant) => grant.grantId !== grantId)?.grantId ?? '' : current); setFormDirty(true); }} />}
                   {mode === 'api_partner' && <ApiFields key={editingPartner?.id ?? 'new-api'} value={api} setValue={setApi} onSiteEditorChange={setApiSiteEditing} onDirty={() => { apiFormLoadSequence.current++; setFormDirty(true); }} grants={grants} primaryGrantId={activeWorkspaceGrantId} onWorkspace={selectWorkspace} onPrimary={(grantId) => { setActiveWorkspaceGrantId(grantId); setFormDirty(true); }} onRemove={(grantId) => { if (!editingPartner) void window.asteriumAgents?.revokeWorkspaceGrants?.([grantId]); setGrants((current) => current.filter((grant) => grant.grantId !== grantId)); setActiveWorkspaceGrantId((current) => current === grantId ? grants.find((grant) => grant.grantId !== grantId)?.grantId ?? '' : current); setFormDirty(true); }} />}
                   {mode === 'local_cli' && <fieldset className="form-section"><legend>默认权限</legend><p>新对话从这个档位开始；每段对话仍可在输入框旁临时切换，不会改写 Codex 或 Claude Code 的全局与项目配置。</p><label>权限档位<select value={defaultPermissionMode} onChange={(event) => setDefaultPermissionMode(event.target.value as PermissionMode)}><option value="read_only">只读</option><option value="manual">手动审批</option><option value="automatic" disabled={local.adapterType === 'claude_code'}>{local.adapterType === 'claude_code' ? '自动审批（需账号与模型确认支持）' : '自动审批'}</option><option value="full">完整权限</option></select></label></fieldset>}
                   <IdentityFields value={identity} setValue={setIdentity} currentAvatar={currentAvatar} pendingAvatar={pendingAvatar} avatarRemoved={avatarRemoved} fileRef={fileRef} onAvatar={handleAvatar} onCancelPending={() => { setPendingAvatar(undefined); clearFileInput(); }} onRemoveCurrent={() => { setPendingAvatar(undefined); setAvatarRemoved(true); clearFileInput(); }} />
@@ -1198,11 +1201,13 @@ function ExistingFields({ value, setValue, configured, busy, onTest }: { value: 
   return <fieldset className="form-section"><legend>已有服务或线程</legend><p>接回原服务里的既有线程，不新建替代伙伴，也不复制或修改其人格、记忆、Skills、MCP 和配置。</p><div className="model-grid">{servicePicker}{server && <label>服务地址<input type="url" value={value.serviceUrl} placeholder="https://your-cyberboss.example.com" onChange={(event) => setValue((current) => ({ ...current, serviceUrl: event.target.value, threadId: '', workspaceRoot: '', tested: false }))} /></label>}{server && <label>认证信息（{configured ? '已安全保存；留空保持不变' : '保存到系统安全凭据库'}）<span className="input-with-icon"><KeyRound size={16} /><input type="password" autoComplete="off" value={value.auth} placeholder={configured ? '••••••••' : ''} onChange={(event) => setValue((current) => ({ ...current, auth: event.target.value, tested: false }))} /></span></label>}{server && <label>当前线程 ID<input value={value.threadId} readOnly /><button className="secondary-button" type="button" disabled={!value.threadId} onClick={() => void navigator.clipboard.writeText(value.threadId)}><Copy size={14} />复制线程 ID</button></label>}{server && value.workspaceRoot && <label>服务器工作区<input value={value.workspaceRoot} readOnly /></label>}</div>{server ? <><div className="existing-thread-actions"><button className="secondary-button" type="button" disabled={busy} onClick={onTest}>{busy ? '正在连接…' : value.tested ? '刷新当前线程' : '测试真实连接'}</button></div>{value.tested && <small>星丛会动态跟随 CyberBoss 当前活跃线程；/new 后将自动刷新 thread ID。当前桥接暂不支持远程取消、工具和文件明细。</small>}</> : <div className="connection-variant-note"><strong>本地版暂不能直接套用服务器版连接</strong><small>服务器版使用 Tailscale HTTPS、Cookie 认证和 SSE；本地版必须先确认本机 CyberBoss 是否提供兼容 Web sidecar、监听地址与认证方式。若只是连接本机 Claude Code 或 Codex，请使用“邀请本地伙伴”。</small></div>}</fieldset>;
 }
 
-function LocalFields({ value, onAdapter, cli, antigravity, onDetectAntigravity, selectedCodexRuntimeId, onCodexRuntime, grants, partnerRootGrant, activeWorkspaceGrantId, currentDirectories, currentCodexRuntime, busy, threadsBusy, pendingCodexImport, selectedClaudeSession, onLoadThread, onImportClaudeSession, onSessionMode, onDetect, onPartnerRoot, onClearPartnerRoot, onWorkspace, onActiveWorkspace, onRemove }: {
+function LocalFields({ value, onAdapter, cli, antigravity, selectedAntigravitySession, onAntigravitySession, onDetectAntigravity, selectedCodexRuntimeId, onCodexRuntime, grants, partnerRootGrant, activeWorkspaceGrantId, currentDirectories, currentCodexRuntime, busy, threadsBusy, pendingCodexImport, selectedClaudeSession, onLoadThread, onImportClaudeSession, onSessionMode, onDetect, onPartnerRoot, onClearPartnerRoot, onWorkspace, onActiveWorkspace, onRemove }: {
   value: LocalValue;
   onAdapter: (adapterType: LocalValue['adapterType']) => void;
   cli?: CliDetectionResult | CodexDetectionResult;
   antigravity?: AntigravityDetectionResult;
+  selectedAntigravitySession?: string;
+  onAntigravitySession: (sessionId: string) => void;
   onDetectAntigravity: (choose?: boolean) => void;
   selectedCodexRuntimeId: string;
   onCodexRuntime: (runtimeId: string) => void;
@@ -1285,10 +1290,11 @@ function LocalFields({ value, onAdapter, cli, antigravity, onDetectAntigravity, 
       </div>
       <div className="choice-row">
         <Choice active={value.sessionMode === 'new'} icon={<Plus />} title={value.adapterType === 'codex_cli' ? '开启新线程' : '开启新会话'} onClick={() => onSessionMode('new')} />
-        {!isAntigravity && <Choice active={value.sessionMode === 'resume'} icon={<Save />} title={value.adapterType === 'codex_cli' ? '导入已有线程' : '导入已有会话'} onClick={() => { if (value.adapterType === 'codex_cli') { if (!threadsBusy) onLoadThread(); } else onSessionMode('resume'); }} />}
+        {<Choice active={value.sessionMode === 'resume'} icon={<Save />} title={value.adapterType === 'codex_cli' ? '导入已有线程' : '导入已有会话'} onClick={() => { if (value.adapterType === 'codex_cli') { if (!threadsBusy) onLoadThread(); } else onSessionMode('resume'); }} />}
       </div>
       {value.adapterType === 'codex_cli' && value.sessionMode === 'new' && <div className="thread-mode-note"><strong>将打开新的对话窗口</strong><small>第一次发送消息时创建新的 Codex thread；后续消息自动续接。</small></div>}
       {pendingCodexImport && value.adapterType === 'codex_cli' && <small>已选择 {pendingCodexImport.title}</small>}
+      {isAntigravity && value.sessionMode === 'resume' && <AntigravitySessionPicker key={partnerRootGrant?.grantId ?? 'no-root'} workspaceGrantId={partnerRootGrant?.grantId} selected={selectedAntigravitySession} disabled={busy} onSelect={onAntigravitySession} />}
       {value.adapterType === 'claude_code' && value.sessionMode === 'resume' && <div className="codex-thread-picker">
         <button className="secondary-button" type="button" disabled={busy} onClick={onImportClaudeSession}>{busy ? '读取会话中…' : '选择 Claude session JSONL'}</button>
         {selectedClaudeSession
@@ -1296,12 +1302,12 @@ function LocalFields({ value, onAdapter, cli, antigravity, onDetectAntigravity, 
           : <small>将打开 Claude Code 的 projects 文件夹；请选择希望续接的 `.jsonl` 会话文件。</small>}
       </div>}
     </fieldset>
-    {!isAntigravity && <fieldset className="form-section">
+    <fieldset className="form-section">
       <legend>额外工作区</legend>
       <p>这些目录只扩大伙伴可访问范围。添加、移除或切换都不会改变 partnerRoot、人格、MCP 或已经绑定的对话。</p>
       <button className="secondary-button" type="button" onClick={onWorkspace}><Plus size={16} />添加工作区</button>
       {grants.length ? <div className="workspace-grant-list">{grants.map((grant) => <div key={grant.grantId}><button className={grant.grantId === activeWorkspaceGrantId ? 'active' : ''} type="button" onClick={() => onActiveWorkspace(grant.grantId)} aria-label={`切换到工作区 ${grant.displayPath}`}><span><strong>{grant.displayPath}</strong><small>{grant.grantId === activeWorkspaceGrantId ? '当前工作区 · 不改变伙伴启动目录' : '已授权工作区'}</small></span>{grant.grantId === activeWorkspaceGrantId && <Check size={15} />}</button><button className="icon-button" type="button" onClick={() => onRemove(grant.grantId)} aria-label={`移除授权工作区 ${grant.displayPath}`}><Trash2 size={15} /></button></div>)}</div> : currentDirectories.length ? <div className="workspace-regrant"><strong>旧版本保存的额外目录（需重新授权一次）</strong>{currentDirectories.map((directory) => <small key={directory}>{directory}</small>)}</div> : <small>暂未添加额外工作区；伙伴仍可在自己的 partnerRoot 中工作。</small>}
-    </fieldset>}
+    </fieldset>
   </>;
 }
 
@@ -1356,7 +1362,7 @@ function sourceDetail(partner: Partner) { return partner.sourceMode === 'api_par
 function successDescription(partner: Partner) {
   if (partner.isPrototype) return '模拟接入已建立，未访问任何外部服务。';
   if (partner.sourceMode === 'api_partner') return 'API 已通过系统安全凭据库配置，聊天将使用选定服务。';
-  if (partner.sourceMode === 'local_cli' && partner.adapterType === 'antigravity_acp') return 'Antigravity 已加入，可以打开新对话发送文字。';
+  if (partner.sourceMode === 'local_cli' && partner.adapterType === 'antigravity_acp') return partner.sessionMode === 'resume' ? '已选择官方 Antigravity 会话，可以继续单聊。' : 'Antigravity 已加入，可以开始单聊。';
   if (partner.sourceMode === 'local_cli') return `本机 ${partner.adapterType === 'codex_cli' ? 'Codex' : 'Claude Code'} 已就绪；原配置、Skills、MCP 与记忆仍由 CLI 管理。`;
   return isExternalThreadProvider(partner.serviceType) ? `此伙伴使用选定的 ${externalThreadNames[partner.serviceType]} 原对话。` : '该伙伴已通过 CyberBoss 服务器安全桥接接回既有线程。';
 }

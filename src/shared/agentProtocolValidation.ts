@@ -1,5 +1,5 @@
 import { isCodexModelSelection } from './codexModels';
-import { isAntigravityModelSelection } from './antigravityModels';
+import { isAntigravityModelSelection, isAntigravitySessionState } from './antigravityModels';
 import { AGENT_PROTOCOL_VERSION, type AgentCommand, type JsonValue, type PartnerEvent } from './agentProtocol';
 import { MAX_MESSAGE_ATTACHMENT_BYTES } from './contracts/attachments';
 
@@ -214,11 +214,12 @@ export function isPartnerEvent(value: unknown): value is PartnerEvent {
   if (!validBase) return false;
   switch (value.type) {
     case 'session.bound': return typeof value.isNew === 'boolean'
+      && (value.antigravityState === undefined || isAntigravitySessionState(value.antigravityState))
       && (value.nativePermissionModes === undefined || (Array.isArray(value.nativePermissionModes) && value.nativePermissionModes.length <= 4
         && value.nativePermissionModes.every(mode => ['read_only', 'manual', 'automatic', 'full'].includes(String(mode)))))
       && (value.toolProtocolVersion === undefined || (Number.isSafeInteger(value.toolProtocolVersion) && (value.toolProtocolVersion as number) > 0));
     case 'message.accepted': return true;
-    case 'guidance.applied': return value.connectionSource === 'api_partner' && hasString(value, 'guidanceClientMessageId')
+    case 'guidance.applied': return (value.connectionSource === 'api_partner' || value.connectionSource === 'local_cli') && hasString(value, 'guidanceClientMessageId')
       && isSingleChatSourceMessage(value.sourceMessage)
       && (value.sourceMessage === undefined || (isRecord(value.sourceMessage) && value.sourceMessage.authorType === 'user'));
     case 'text.delta': return typeof value.text === 'string';

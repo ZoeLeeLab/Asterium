@@ -70,7 +70,7 @@
 
 API 伙伴提供 DeepSeek、Kimi、OpenAI、Anthropic 和硅基流动的预设站点，也可通过「自定义链接」填写其他服务。左侧以卡片选择站点，右侧配置 Key 与模型。保存过 Key 的站点可以直接复用，伙伴各自的人设、记忆和会话独立。具体设置见 [API 连接与模型](docs/api-connections-guide.md)。
 
-「邀请本地伙伴」也支持官方 Google Antigravity CLI 的 ACP 接入。检测或选择 `agy`，把登录命令复制到系统终端，在官方页面登录后即可新建文字单聊。详见 [Antigravity 本地伙伴](docs/capabilities/entries/partners.md#antigravity-本地文字伙伴)。
+「邀请本地伙伴」也支持官方 Google Antigravity CLI 的 ACP 接入。检测或选择 `agy` 并完成官方登录后，可在星丛收发消息与附件、处理原生审批和提问、选择模型与思考强度，并接回官方会话。账号、规则、MCP 与 Skills 继续由官方 CLI 管理；具体能力以当前 CLI、账号和协商结果为准。星丛不捆绑官方 CLI。使用与限制见 [Antigravity 本地伙伴](docs/capabilities/entries/partners.md#antigravity-本地文字伙伴)及[原生会话交互](docs/antigravity-session-interactions.md)。
 
 接回已有线程时，可选择 CyberBoss，或试用 RikkaHub、Operit 的单聊文字连接。各接入方式的设置与能力范围见 [伙伴连接说明](docs/capabilities/entries/partners.md)。RikkaHub、Operit 的首轮范围是原对话的双向文字，图片、文件、群聊等功能需分别确认支持情况。
 

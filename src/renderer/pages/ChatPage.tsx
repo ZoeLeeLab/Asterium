@@ -380,7 +380,7 @@ export function ChatPage() {
     ? '请先完成直连伙伴配置'
     : '接回伙伴只展示对方实际提供的审批事件';
   const automaticPermissionAvailable = Boolean((antigravityPermissionControls && (activeConversation?.nativePermissionModes?.includes('automatic') ?? true)) || apiRuntimeControls || (localNativeControls && activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'codex_cli'));
-  const planAvailable = Boolean(runtimeControls);
+  const planAvailable = Boolean(runtimeControls || antigravityPermissionControls && (activeConversation?.antigravityState?.planAvailable ?? true));
   const compactDisabledReason = !runtimeControls ? '当前伙伴不提供可控制的会话压缩'
     : activePartner?.sourceMode === 'api_partner' && !activePartner.apiSessionHistoryEnabled ? '请先开启此伙伴的会话记录'
       : !activeConversation?.sessionId ? '先完成一轮对话后再压缩'
@@ -392,7 +392,7 @@ export function ChatPage() {
     ? '请先完成直连伙伴配置'
     : '当前伙伴不提供可控制的原生 Plan';
   const canStageGuidance = Boolean(activeConversation?.activeRun
-    && (apiRuntimeControls || localNativeControls));
+    && (apiRuntimeControls || localNativeControls || antigravityPermissionControls));
   const memorySourceTarget = (location.state as MemorySourceNavigationState | null)?.memorySourceTarget;
 
   const commitAndSend = async (content: string, pending: PendingMessageAttachment[], quote?: MessageQuote, workspaceDecision?: WorkspaceSwitchDecision) => {
@@ -1421,7 +1421,7 @@ export function ChatPage() {
         {activeConversation?.nativeThreadNotice && <div className={`run-notice run-notice--${activeConversation.nativeThreadNotice.state === 'error' ? 'failed' : 'cancelled'}`} role="status"><CircleAlert size={15} /><span>{activeConversation.nativeThreadNotice.message}</span></div>}
         {commandResult && <SessionCommandNotice result={commandResult} onDismiss={dismissCommandResult} />}
         {compaction && <SessionCommandNotice result={compaction} onDismiss={dismissCompaction} label="会话压缩状态" />}
-        {activeConversation?.planMode === 'plan' && <div className="plan-mode-banner"><ListTodo size={14} /><span><strong>Plan 模式</strong>{activeConversation.planStatus === 'waiting_user' ? ' · 等待你的回答' : activeConversation.planStatus === 'ready' ? ' · 计划已就绪' : ' · 仅规划，不修改'}</span></div>}
+        {activeConversation?.planMode === 'plan' && <div className="plan-mode-banner"><ListTodo size={14} /><span><strong>Plan 模式</strong>{activeConversation.planStatus === 'waiting_user' ? ' · 等待你的回答' : activeConversation.planStatus === 'ready' ? ' · 计划已就绪' : antigravityPermissionControls ? ' · 官方规划，操作遵循当前权限' : ' · 仅规划，不修改'}</span></div>}
         {activeConversation && handoffTargets.length > 0 && <div className="context-handoff-action"><button className="text-button" type="button" onClick={() => setHandoffOpen(true)}>带上下文去群聊</button></div>}
         {activeHandoff && <ContextHandoffDraftCard draft={activeHandoff} partnerName={activePartner?.publicIdentity.displayName ?? '伙伴'} disabled={Boolean(activeConversation?.activeRun)} onRemove={() => setContextHandoffDraft(undefined)} />}
         {handoffOpen && activeConversation && handoffTargets.length > 0 && <ContextHandoffDialog
@@ -1460,8 +1460,10 @@ export function ChatPage() {
           onPermissionModeChange={permissionControls && activeConversation && !(antigravityPermissionControls && activeConversation.awaitingFirstResponse) ? (mode) => setConversationPermissionMode(activeConversation.id, mode) : undefined}
           planMode={activeConversation?.planMode ?? 'default'}
           planAvailable={planAvailable}
+          planDescriptionOverride={antigravityPermissionControls ? '使用官方 Plan 规划；操作仍受当前权限规则约束' : undefined}
+          nativeCommands={antigravityPermissionControls ? activeConversation?.antigravityState?.commands : undefined}
           planDisabledReason={planDisabledReason}
-          onPlanModeChange={runtimeControls && activeConversation ? (mode) => setConversationPlanMode(activeConversation.id, mode) : undefined}
+          onPlanModeChange={(runtimeControls || antigravityPermissionControls) && activeConversation ? (mode) => setConversationPlanMode(activeConversation.id, mode) : undefined}
           onSessionCommand={activeConversation && window.asteriumAgents?.executeSessionCommand ? (command) => executeChatCommand(activeConversation.id, command) : undefined}
           onCompactSession={activeConversation && runtimeControls ? () => void executeChatCommand(activeConversation.id, 'compact') : undefined}
           compactDisabledReason={compactDisabledReason}
@@ -1503,8 +1505,9 @@ export function ChatPage() {
               && window.asteriumAgents?.listAntigravityModels ? <AntigravityModelPicker
                 key={`${activePartner.id}:${activeConversation.id}`}
                 partnerId={activePartner.id} selection={activeConversation.antigravityModel}
+                sessionCatalog={activeConversation.antigravityState?.catalog}
                 currentModel={activeConversation.runtimeModel?.model}
-                disabled={Boolean(partnerRemoved || activeConversation.isDisabled || activeConversation.activeRun)}
+                disabled={Boolean(partnerRemoved || activeConversation.isDisabled || activeConversation.activeRun || activeConversation.awaitingFirstResponse)}
                 onChange={selection => setConversationAntigravityModel(activeConversation.id, selection)}
               /> : undefined}
         />
