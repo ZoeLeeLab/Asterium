@@ -26,6 +26,7 @@ export const DESKTOP_IPC = {
   automationsMutate: 'asterium:automations:mutate',
   automationsChanged: 'asterium:automations:changed',
   apiConnectionsGet: 'asterium:api-connections:get',
+  chatGptOAuth: 'asterium:chatgpt-oauth',
   apiConnectionsProbe: 'asterium:api-connections:probe',
   apiConnectionsMutate: 'asterium:api-connections:mutate',
   studioWakeStatus: 'asterium:studio-wake:status',
@@ -70,6 +71,7 @@ export const DESKTOP_IPC = {
   readCodexHistory: 'asterium:agent:read-codex-history',
   searchCodexHistory: 'asterium:agent:search-codex-history',
   listCodexModels: 'asterium:agent:list-codex-models',
+  listAntigravityModels: 'asterium:agent:list-antigravity-models',
   readCodexQuota: 'asterium:agent:read-codex-quota',
   getLocalThreadLifecycles: 'asterium:agent:get-local-thread-lifecycles',
   changeLocalThreadLifecycle: 'asterium:agent:change-local-thread-lifecycle',
@@ -272,6 +274,7 @@ export const DESKTOP_IPC = {
 export type DesktopIpcChannel = typeof DESKTOP_IPC[keyof typeof DESKTOP_IPC];
 
 const DESKTOP_INVOKE_KEYS = [
+  'chatGptOAuth',
   'environmentGet',
   'storageGet', 'storageChooseUserDataDirectory', 'storageChooseProjectRoot', 'storageResetProjectRoot', 'storageOpenProjectRoot',
   'updatesGet', 'updatesCheck', 'updatesDownload', 'updatesCancel', 'updatesInstall', 'updatesOpenReleases',
@@ -286,7 +289,7 @@ const DESKTOP_INVOKE_KEYS = [
   'diaryGet', 'diaryConfigure', 'diaryRead', 'diaryExport',
   'featherBoxList', 'featherBoxAdd', 'featherBoxCategorize', 'featherBoxUpdateNote', 'featherBoxRemoveEntry',
   'memoryFallbackGet', 'memoryFallbackListModels', 'memoryFallbackConfigure', 'memoryFallbackSetPartner',
-  'detectClaude', 'detectCodex', 'detectAntigravity', 'chooseAntigravity', 'chooseCodexThreadDirectory', 'confirmCodexThreadImport', 'codexImportedWorkspaceStatus', 'chooseCodexImportedDirectory', 'readCodexHistory', 'searchCodexHistory', 'listCodexModels', 'readCodexQuota', 'getLocalThreadLifecycles', 'changeLocalThreadLifecycle',
+  'detectClaude', 'detectCodex', 'detectAntigravity', 'chooseAntigravity', 'listAntigravityModels', 'chooseCodexThreadDirectory', 'confirmCodexThreadImport', 'codexImportedWorkspaceStatus', 'chooseCodexImportedDirectory', 'readCodexHistory', 'searchCodexHistory', 'listCodexModels', 'readCodexQuota', 'getLocalThreadLifecycles', 'changeLocalThreadLifecycle',
   'importClaudeSession', 'selectWorkspace', 'revokeWorkspaceGrants', 'syncPartnerWorkspace', 'getPartnerWorkspace',
   'sendMessage', 'cancelRun', 'sendGuidance', 'resumeSession', 'compactSession', 'getSessionStatus', 'executeSessionCommand', 'resolveAuthorization', 'resolveUserInput',
   'apiConnectionsGet', 'apiConnectionsMutate', 'apiConnectionsProbe', 'saveApiCredential', 'refreshPartnerProfiles', 'syncPartnerProfiles', 'savePartnerProfile', 'trashPartnerProfile', 'saveUserProfile', 'openProfileDirectory',

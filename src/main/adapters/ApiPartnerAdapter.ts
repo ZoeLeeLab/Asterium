@@ -12,6 +12,7 @@ import { apiBindingKey } from '../api/ApiConnectionStore';
 type Fetcher = typeof fetch;
 
 export interface ApiPartnerAdapterOptions {
+  chatGptPlan?: boolean;
   provider?: ApiPartnerConnection['provider'];
   providerDefinition?: ApiProviderDefinition;
   endpoint: string;

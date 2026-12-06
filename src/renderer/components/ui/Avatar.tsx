@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { Code2, Laptop, UsersRound } from 'lucide-react';
 import { DEFAULT_PARTNER_AVATAR_DATA_URL } from '../../assets/defaultPartnerAvatarData';
 import type { Partner } from '../../types/domain';
+import { partnerSourceLabels } from '../../app/partnerConnectionPresentation';
 
 interface AvatarProps {
   partnerId?: string;
@@ -17,7 +18,7 @@ interface AvatarProps {
 const sourceMeta = {
   existing_thread: { label: '现有伙伴', icon: UsersRound },
   local_cli: { label: '本地伙伴', icon: Laptop },
-  api_partner: { label: 'API 伙伴', icon: Code2 },
+  api_partner: { label: partnerSourceLabels.api_partner, icon: Code2 },
 } satisfies Record<Partner['sourceMode'], { label: string; icon: typeof UsersRound }>;
 
 export function Avatar({ name, src, accent = '#69a7ff', size = 'md', status = false, source, selected = false, partnerId }: AvatarProps) {

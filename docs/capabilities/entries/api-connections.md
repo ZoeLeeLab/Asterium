@@ -24,7 +24,14 @@
     "src/main/agentIpc.ts",
     "src/main/api/ApiRuntimeConfiguration.ts",
     "src/main/adapters/DeepSeekProviderAdapter.ts",
-    "src/renderer/pages/SettingsPage.tsx"
+    "src/renderer/pages/SettingsPage.tsx",
+    "src/main/oauth/ChatGptOAuthService.ts",
+    "src/main/oauth/ChatGptOAuthStore.ts",
+    "src/main/oauth/OAuthLoopback.ts",
+    "src/main/oauth/chatGptOidc.ts",
+    "src/main/ipc/chatGptOAuthIpc.ts",
+    "src/renderer/components/settings/ChatGptOAuthPanel.tsx",
+    "src/renderer/app/partnerConnectionPresentation.ts"
   ],
   "tests": [
     "tests/unit/apiConnectionStore.test.ts",
@@ -37,14 +44,18 @@
     "tests/unit/runInteractionIpc.test.ts",
     "tests/unit/apiAgentRuntime.test.ts",
     "tests/renderer/SettingsPage.test.tsx",
-    "tests/renderer/AgentChatFlows.test.tsx"
+    "tests/renderer/AgentChatFlows.test.tsx",
+    "tests/unit/chatGptOAuth.test.ts",
+    "tests/unit/chatGptOAuthIpc.test.ts",
+    "tests/chatgpt-oauth-electron.mjs"
   ],
   "docs": [
     "docs/release-status.md",
     "docs/api-connections-guide.md",
     "docs/agent-ipc-final-service-extraction.md",
     "docs/agent-ipc-final-service-granularity.md",
-    "docs/agent-ipc-final-service-verification-20261124.md"
+    "docs/agent-ipc-final-service-verification-20261124.md",
+    "docs/chatgpt-oauth.md"
   ],
   "lastVerifiedCommit": "eeb3575ef13bdabcb638ba51563f6f2d3eba65a7"
 }
@@ -74,4 +85,8 @@
 
 右侧连接和高级设置在空间足够时按两列显示，模型 JSON 编辑框通栏。工具、图片与压缩选项采用开关控件，沿用各自的保存值和默认值。
 
-API 伙伴左侧每行显示两张站点卡片，右侧配置 Key 和模型。点击卡片下方的「自定义链接」可在右栏添加站点，保存后接在现有卡片后面。选择已有站点时使用保存的凭据引用，点击「更换 Key」才展开输入框。OAuth 登录分组等待接入可用站点。
+API 伙伴左侧每行显示两张站点卡片，右侧配置 Key 和模型。点击卡片下方的「自定义链接」可在右栏添加站点，保存后接在现有卡片后面。选择已有站点时使用保存的凭据引用，点击「更换 Key」才展开输入框。
+
+## ChatGPT OAuth（开发中，待提交核验）
+
+OAuth 分组新增 ChatGPT 官方授权入口；支持隔离账号注册、取消、重新授权、退出以及读取账号模型目录。令牌只在主进程的独立加密命名空间保存，API 配置保存账号引用，不能通过普通凭据接口读取或覆盖。请求限定官方地址，复用 API 伙伴编排和权限；OAuth 请求参数独立适配，原 API Key 行为保持不变。设计与当前验收边界见[OAuth 接入](../../chatgpt-oauth.md)。现有 lastVerifiedCommit 不代表本次未提交代码已绑定。2026-12-06 独立实例完成本账号官方授权、8 个模型列表、保存伙伴与一次真实文字回复；未把该结果扩大为图片、工具、长期续期、所有模型或安装包验收通过。

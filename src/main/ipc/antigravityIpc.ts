@@ -2,12 +2,23 @@ import { dialog, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } fro
 import path from 'node:path';
 import { DESKTOP_IPC } from '../../shared/desktopIpc';
 import type { AntigravityInstallation } from '../runtime/AntigravityInstallation';
+import type { AntigravityModelListRequest, AntigravityModelCatalog } from '../../shared/antigravityModels';
+import { record } from '../adapters/AntigravityAcpClient';
 
 export function registerAntigravityIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   installation: AntigravityInstallation,
   requireSender: (event: IpcMainInvokeEvent) => BrowserWindow,
+  listModels: (request: AntigravityModelListRequest) => Promise<AntigravityModelCatalog>,
 ) {
+  ipcMain.handle(DESKTOP_IPC.listAntigravityModels, (event, value: unknown) => {
+    requireSender(event);
+    const request = record(value);
+    if (!request || typeof request.partnerId !== 'string' || !request.partnerId.trim() || request.partnerId.length > 512) {
+      throw new Error('INVALID_ANTIGRAVITY_MODEL_REQUEST');
+    }
+    return listModels({ partnerId: request.partnerId });
+  });
   ipcMain.handle(DESKTOP_IPC.detectAntigravity, event => {
     requireSender(event);
     return installation.detect();

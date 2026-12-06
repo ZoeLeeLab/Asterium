@@ -29,7 +29,7 @@ function ModelSwitch({ label, checked, onChange }: { label: string; checked: boo
   </label>;
 }
 
-export function ApiModelAdvanced({ value, onChange, onError, children }: { value: ApiModel; onChange: (value: ApiModel) => void; onError: (message: string) => void; children?: ReactNode }) {
+export function ApiModelAdvanced({ value, onChange, onError, children, chatGptPlan = false }: { value: ApiModel; onChange: (value: ApiModel) => void; onError: (message: string) => void; children?: ReactNode; chatGptPlan?: boolean }) {
   const settings = value.settings ?? { autoCompact: false };
   const [thinking, setThinking] = useState(JSON.stringify(settings.thinking ?? {}, null, 2));
   const [extra, setExtra] = useState(JSON.stringify(settings.extra ?? {}, null, 2));
@@ -43,6 +43,11 @@ export function ApiModelAdvanced({ value, onChange, onError, children }: { value
       const next = { ...invalid, [field]: false }; setInvalid(next); set({ [field]: Object.keys(parsed).length ? parsed : undefined }); onError(Object.values(next).some(Boolean) ? '高级 JSON 格式错误，尚未保存。' : '');
     } catch { setInvalid({ ...invalid, [field]: true }); onError('高级 JSON 格式错误，尚未保存。'); }
   };
+  if (chatGptPlan) return <details><summary>高级模型设置</summary><div className="api-config-grid">
+    <ModelSwitch label="启用工具调用" checked={value.tools} onChange={tools => onChange({ ...value, tools })} />
+    <ModelSwitch label="启用聊天图片输入" checked={value.images} onChange={images => onChange({ ...value, images })} />
+    <small className="api-config-wide">生成参数使用官方默认。工具操作仍遵循会话权限与审批，图片理解以所选模型的实际响应为准。</small>
+  </div>{children}</details>;
   return <details><summary>高级模型设置</summary>
     <div className="api-config-grid">
       <div className="api-setting-field"><span>思考模式</span><SegmentedControl label="思考模式" value={value.thinkingMode ?? 'auto'} options={[{ value: 'auto', label: '自动' }, { value: 'enabled', label: '启用' }, { value: 'disabled', label: '关闭' }]} onChange={thinkingMode => onChange({ ...value, thinkingMode })} /></div>

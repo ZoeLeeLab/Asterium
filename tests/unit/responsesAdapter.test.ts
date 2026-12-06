@@ -18,6 +18,16 @@ async function cleanup(directory: string) {
   await rm(directory, { recursive: true, force: true });
 }
 describe('Responses protocol', () => {
+  it('keeps ChatGPT plan parameters separate and requires terminal completion', async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => sse([{ type: 'response.completed', response: { status: 'completed', output: [message] } }]));
+    const adapter = new ResponsesAdapter({ endpoint: 'https://api.openai.com/v1', model: 'fixture', apiKey: 'fixture', chatGptPlan: true, modelSettings: { autoCompact: false, temperature: 0.5, maxOutputTokens: 100, extra: { background: true } }, fetcher });
+    const events = [];
+    for await (const event of adapter.stream({ messages: [{ role: 'system', content: 'fixture instructions' }, { role: 'user', content: 'fixture message' }], tools: [{ name: 'fixture_tool', description: 'synthetic', parameters: {} }], signal: new AbortController().signal })) events.push(event);
+    const body = JSON.parse(fetcher.mock.calls[0][1]!.body as string);
+    expect(body).toMatchObject({ store: false, stream: true, instructions: 'fixture instructions', input: [{ role: 'user', content: 'fixture message' }], tools: [{ type: 'namespace', name: 'asterium' }] });
+    expect(body).not.toHaveProperty('temperature'); expect(body).not.toHaveProperty('max_output_tokens'); expect(body).not.toHaveProperty('background');
+    expect(events).toContainEqual({ type: 'finish', reason: 'stop' });
+  });
   it('preserves complete output and opaque reasoning through tool rounds and restart', async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), 'asterium-responses-'));
     try {

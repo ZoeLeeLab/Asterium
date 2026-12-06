@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect } from 'react';
 import type { SessionStatus } from '../../../shared/sessionCommands';
+import { partnerSourceLabels } from '../../app/partnerConnectionPresentation';
 
 const permissions = { read_only: '只读', manual: '手动审批', automatic: '自动审批', full: '完整权限' };
 const states = { idle: '空闲', running: '运行中', waiting_authorization: '等待审批', waiting_user_input: '等待回答', maintenance: '正在维护会话' };
@@ -17,7 +18,7 @@ export function SessionCommandNotice({ result, onDismiss, label = '会话指令�
     {session && <dl>
       <div><dt>对话 ID</dt><dd>{session.conversationId}</dd></div>
       <div><dt>线程／会话 ID</dt><dd>{session.sessionId ?? '尚未建立'}</dd></div>
-      <div><dt>伙伴来源</dt><dd>{{ api_partner: 'API 伙伴', local_cli: '本地伙伴', existing_thread: '接回伙伴' }[session.source]}</dd></div>
+      <div><dt>伙伴来源</dt><dd>{partnerSourceLabels[session.source]}</dd></div>
       <div><dt>模型</dt><dd>{session.model}{session.modelStatus === 'configured' ? '（配置值）' : session.modelStatus === 'recent' ? '（本会话最近报告）' : ''}</dd></div>
       <div><dt>运行状态</dt><dd>{states[session.state]}</dd></div>
       <div><dt>当前所选权限</dt><dd>{session.permissionMode ? permissions[session.permissionMode] : '尚未记录'}</dd></div>

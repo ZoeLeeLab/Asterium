@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { build, preview } from 'vite';
-import { autoTestOutput, createTestViteServer, launchTestBrowser, runAutoTest } from './helpers/autoTest.mjs';
+import { autoTestEvidence, autoTestOutput, createTestViteServer, launchTestBrowser, runAutoTest } from './helpers/autoTest.mjs';
 
 await runAutoTest(async () => {
   const outDir = autoTestOutput();
@@ -30,7 +30,8 @@ await runAutoTest(async () => {
     });
     const page = await context.newPage();
     const turns = 300;
-    await page.addInitScript((turnCount) => {
+    const reasoningStress = process.env.ASTERIUM_AUTOTEST_REASONING_STRESS === '1';
+    await page.addInitScript(({ turnCount, reasoningStress }) => {
       const createdAt = '2026-09-07T09:00:00.000Z';
       const partnerId = 'fixture-partner', conversationId = 'fixture-chat', userId = 'asterium:user:local';
       const markdown = '## 示例回复\n\n这里有 **粗体**、列表和代码。\n\n- 项目一\n- 项目二\n\n| A | B |\n| --- | --- |\n| 示例 | 内容 |\n\n```ts\nconst value = 12;\n```';
@@ -88,16 +89,29 @@ await runAutoTest(async () => {
         const send = (type, fields = {}) => fixture.listener({ ...base, type, sequence: ++sequence, eventId: `fixture-event-${sequence}`, ...fields });
         send('session.bound', { isNew: false });
         send('message.accepted');
+        if (reasoningStress) {
+          send('reasoning.started', { reasoningId: 'fixture-thought', summary: '伙伴正在思考…' });
+          send('reasoning.delta', { reasoningId: 'fixture-thought', text: '**合成思考详情**。'.repeat(3000) });
+        }
         fixture.timer = window.setInterval(() => {
           fixture.deltas++;
-          send('text.delta', { text: `片段 ${fixture.deltas}。 ` });
-          if (fixture.deltas === 24 || fixture.deltas === 48) send('tool.completed', {
+          if (reasoningStress) send('reasoning.delta', { reasoningId: 'fixture-thought', text: '合成思考片段。'.repeat(64) });
+          else send('text.delta', { text: `片段 ${fixture.deltas}。 ` });
+          if (!reasoningStress && (fixture.deltas === 24 || fixture.deltas === 48)) send('tool.completed', {
             toolCallId: 'fixture-tool-' + fixture.deltas, outcome: 'success', summary: '合成工具完成',
           });
         }, 80);
-        fixture.finishReply = () => { window.clearInterval(fixture.timer); send('run.completed'); };
+        fixture.finishReply = () => {
+          window.clearInterval(fixture.timer);
+          if (reasoningStress) {
+            send('reasoning.completed', { reasoningId: 'fixture-thought', outcome: 'completed', truncated: false });
+            send('text.delta', { text: '片段 1。 合成回复完成。' });
+            for (const number of [24, 48]) send('tool.completed', { toolCallId: 'fixture-tool-' + number, outcome: 'success', summary: '合成工具完成' });
+          }
+          send('run.completed');
+        };
       };
-    }, turns);
+    }, { turnCount: turns, reasoningStress });
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/#/chat`);
     const viewport = page.getByRole('navigation', { name: '快速选择对话回合' });
     const marks = viewport.getByRole('button');
@@ -173,6 +187,7 @@ await runAutoTest(async () => {
     const sample = async (scenario, input, expected) => {
       await editor.fill('');
       await editor.focus();
+      const heapBefore = await cdp.send('Runtime.getHeapUsage');
       const before = await page.evaluate(() => {
         const result = { tasks: [], frameGaps: [], compositions: 0, polls: window.__longChat.polls, deltas: window.__longChat.deltas };
         const observer = new PerformanceObserver(list => result.tasks.push(...list.getEntries().map(entry => entry.duration)));
@@ -199,18 +214,22 @@ await runAutoTest(async () => {
       await input();
       assert.equal(await editor.inputValue(), expected);
       const result = await page.evaluate(() => window.__longChat.stopSample());
+      const heapAfter = await cdp.send('Runtime.getHeapUsage');
+      result.heapUsedMiB = Math.round(heapAfter.usedSize / 1024 / 1024);
+      result.heapChangeMiB = Math.round((heapAfter.usedSize - heapBefore.usedSize) / 1024 / 1024);
       assert.ok(before >= 80 && before < turns * 2 && result.polls > 0);
-      console.log(JSON.stringify({ scenario, ...result }));
+      console.log(JSON.stringify({ scenario: (reasoningStress ? 'reasoning-stress-' : '') + scenario, ...result }));
       return result;
     };
 
     const draft = 'abcde '.repeat(12);
     await sample('idle', () => editor.pressSequentially(draft, { delay: 36 }), draft);
     await page.evaluate(() => window.__longChat.startReply());
-    await list.getByText(/片段 1。/).waitFor();
+    await (reasoningStress ? list.getByText('示例伙伴正在思考…', { exact: true }) : list.getByText(/片段 1。/)).waitFor();
     const busy = await sample('replying', () => editor.pressSequentially(draft, { delay: 36 }), draft);
     assert.ok(busy.deltas >= 8, 'reply must keep updating while typing');
-    assert.match(await list.locator('.message-row').last().innerText(), /片段/);
+    assert.match(await list.locator('.message-row').last().innerText(), reasoningStress ? /正在思考/ : /片段/);
+    if (reasoningStress) assert.equal(await page.locator('.timeline-reasoning__body').count(), 0, 'closed thinking details must not mount');
     await viewport.locator('[aria-current="true"]').focus();
     await page.keyboard.press('Home');
     await page.keyboard.press('Enter');
@@ -228,7 +247,19 @@ await runAutoTest(async () => {
     };
     const replyingIme = await sample('replying-chinese-ime', composeChinese, phrase);
     assert.ok(replyingIme.compositions >= phrase.length && replyingIme.deltas >= 8);
+    if (reasoningStress) {
+      await sample('expand-long-details', async () => {
+        await page.locator('.timeline-reasoning summary').last().click();
+        await page.locator('.timeline-reasoning__body strong').first().waitFor();
+        await editor.focus();
+        await composeChinese();
+      }, phrase);
+      await page.screenshot({ path: path.join(autoTestEvidence('reasoning-runtime'), 'expanded.png') });
+      await page.locator('.timeline-reasoning summary').last().click();
+      await page.locator('.timeline-reasoning__body').waitFor({ state: 'detached' });
+    }
     await page.evaluate(() => window.__longChat.finishReply());
+    if (reasoningStress) await page.screenshot({ path: path.join(autoTestEvidence('reasoning-runtime'), 'completed.png') });
     const ime = await sample('chinese-ime', composeChinese, phrase);
     assert.ok(ime.compositions >= phrase.length);
     assert.equal(await page.evaluate(() => window.__longChat.sends), 0, 'composing Enter must not send');

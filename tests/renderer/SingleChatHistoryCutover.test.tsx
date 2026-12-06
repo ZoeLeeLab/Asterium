@@ -9,7 +9,7 @@ import { PrototypeProvider, usePrototype } from '../../src/renderer/app/Prototyp
 import { ChatPage } from '../../src/renderer/pages/ChatPage';
 import { STATE_KEY } from '../../src/renderer/app/persistence';
 import type { CodexHistoryRequest, CodexHistorySearchRequest } from '../../src/shared/codexHistory';
-import type { ApiPartner } from '../../src/renderer/types/domain';
+import type { ApiPartner, LocalCliPartner } from '../../src/renderer/types/domain';
 import { AGENT_PROTOCOL_VERSION, type RendererAgentEvent, type SendMessageCommand } from '../../src/shared/agentProtocol';
 import { CODEX_THREAD_IN_USE } from '../../src/shared/codexThreadInUse';
 import { SINGLE_CHAT_PAGE_SIZE } from '../../src/shared/singleChatHistory';
@@ -86,7 +86,7 @@ function connect(profile: string, stopNextUserWrite?: () => Promise<void>) {
       runId: 'fixture-run', sessionId: 'fixture-session', occurredAt: now, sequence, type, ...values,
     } as RendererAgentEvent));
   };
-  return { history, legacy, open, migrate, send, emit, userSaved: userSaved.promise, sent: sent.promise };
+  return { history, legacy, open, migrate, send, emit, emitRaw: (event: RendererAgentEvent) => act(() => listener(event)), userSaved: userSaved.promise, sent: sent.promise };
 }
 
 function RecentHistoryReady() {
@@ -119,6 +119,54 @@ async function sendPrompt(text: string, label = /给 测试伙伴 C 发送消息
   fireEvent.click(send);
   return input;
 }
+
+it('saves an Antigravity model from the real chat card and forwards it through the ordinary send path', async () => {
+  const state = createTestState();
+  const partner = { ...state.partners[0], isPrototype: false, sourceMode: 'local_cli', adapterType: 'antigravity_acp', connectionKind: 'local_antigravity', partnerRootGrantId: 'fixture-root' } as LocalCliPartner;
+  state.partners = [partner];
+  state.conversations = [{ id: conversationId, partnerId: partner.id, title: '合成模型选择', updatedAt: now, messages: [] }];
+  state.activePartnerId = partner.id; state.activeConversationId = conversationId;
+  localStorage.setItem(STATE_KEY, JSON.stringify(state));
+  const fixture = connect(path.join(autoTestOutput(), 'antigravity-model'));
+  const list = vi.fn(async () => ({ currentModel: 'fixture-high', models: [{ model: 'fixture-high', displayName: 'Fixture High' }, { model: 'fixture-low', displayName: 'Fixture Low' }] }));
+  const send = vi.fn(async () => ({ runId: 'fixture-antigravity-run', sessionId: 'fixture-antigravity-session' }));
+  window.asteriumAgents!.listAntigravityModels = list;
+  window.asteriumAgents!.sendLocalCliMessage = send;
+  await mount(fixture);
+  await screen.findByTestId('recent-history-ready');
+  expect(list).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '拉取模型' }));
+  await screen.findByRole('option', { name: 'Fixture Low' });
+  fireEvent.change(screen.getByRole('combobox', { name: '选择 Antigravity 模型' }), { target: { value: 'fixture-low' } });
+  await sendPrompt('合成模型验收', /发送消息/);
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+  const args = send.mock.calls[0] as unknown[];
+  expect(args[0]).toBe('antigravity_acp');
+  expect(args[4]).toMatchObject({ execution: { antigravityModel: { model: 'fixture-low' } } });
+  expect(screen.getByRole('combobox', { name: '选择 Antigravity 模型' })).toBeDisabled();
+  const eventBase = { protocolVersion: AGENT_PROTOCOL_VERSION, connectionSource: 'local_cli', partnerId: partner.id, conversationId,
+    clientMessageId: (args[4] as SendMessageCommand).clientMessageId, runId: 'fixture-antigravity-run', sessionId: 'fixture-antigravity-session', occurredAt: now } as const;
+  const event = (sequence: number, values: object) => fixture.emitRaw({ ...eventBase, sequence, eventId: 'fixture-runtime-' + sequence, ...values } as RendererAgentEvent);
+  event(1, { type: 'session.bound', isNew: true, model: 'fixture-high', modelSource: 'runtime' });
+  expect(screen.getByText('当前模型').parentElement).toHaveTextContent('fixture-high');
+  event(2, { type: 'extension.event', namespace: 'asterium.runtime', name: 'model_observed', schemaVersion: 1, payload: { model: 'fixture-low', source: 'runtime' } });
+  expect(screen.getByText('当前模型').parentElement).toHaveTextContent('fixture-low');
+  event(3, { type: 'message.accepted' });
+  event(4, { type: 'reasoning.started', reasoningId: 'thought-1', summary: '伙伴正在思考…' });
+  event(5, { type: 'reasoning.delta', reasoningId: 'thought-1', text: '合成思考详情' });
+  expect(screen.getByText('测试伙伴 A正在思考…')).toBeInTheDocument();
+  expect(screen.queryByText('合成思考详情')).not.toBeInTheDocument();
+  event(6, { type: 'reasoning.completed', reasoningId: 'thought-1', outcome: 'completed', truncated: false });
+  event(7, { type: 'text.delta', text: '合成回复' });
+  event(8, { type: 'run.completed', finishReason: 'end_turn' });
+  await waitFor(() => expect(screen.getByRole('combobox', { name: '选择 Antigravity 模型' })).toBeEnabled());
+  // Real filesystem checkpoints can queue behind earlier deltas during the full suite.
+  await waitFor(async () => {
+    const saved = (await fixture.history.readConversation(conversationId))?.conversation.messages.at(-1);
+    expect(saved?.runState).toBe('completed');
+    expect(saved?.timeline).toContainEqual(expect.objectContaining({ kind: 'reasoning', state: 'success', detail: '合成思考详情' }));
+  }, { timeout: 5000 });
+});
 
 it('cuts over once, preserves the old snapshot, and saves a plain reply at its end', async () => {
   seed();

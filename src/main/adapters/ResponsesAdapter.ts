@@ -11,12 +11,17 @@ export class ResponsesAdapter implements ApiProviderAdapter {
   readonly capabilities = { streamingText: true, reasoning: true, toolCalls: true, attachments: GENERIC_API_ATTACHMENTS };
   constructor(private readonly options: ApiProviderAdapterOptions) {}
   async *stream(request: ApiProviderRequest): AsyncIterable<ApiProviderStreamEvent> {
-    const streaming = this.options.requestSettings?.stream !== false;
+    const plan = this.options.chatGptPlan;
+    const streaming = plan || this.options.requestSettings?.stream !== false;
+    const input = responsesInput(request.messages, this.options.bindingKey);
+    const instructions = plan ? request.messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n') : undefined;
     const response = await apiFetch(apiEndpoint(this.options.endpoint, 'responses', this.options.requestSettings?.path), {
       method: 'POST', signal: request.signal, headers: apiHeaders(this.options, 'responses'),
-      body: JSON.stringify({ ...apiGeneration(this.options, 'responses'), model: this.options.model, store: false, stream: streaming,
-        input: responsesInput(request.messages, this.options.bindingKey),
-        ...(request.tools.length ? { tools: request.tools.map(tool => ({ type: 'function', ...tool, strict: false })), tool_choice: 'auto' } : {}),
+      body: JSON.stringify({ ...(plan ? {} : apiGeneration(this.options, 'responses')), model: this.options.model, store: false, stream: streaming,
+        input: plan ? input.filter(item => !item || typeof item !== 'object' || !('role' in item) || item.role !== 'system') : input,
+        ...(instructions ? { instructions } : {}),
+        ...(request.tools.length ? { tools: plan ? [{ type: 'namespace', name: 'asterium', description: 'Asterium partner tools', tools: request.tools.map(tool => ({ type: 'function', ...tool, strict: false })) }]
+          : request.tools.map(tool => ({ type: 'function', ...tool, strict: false })), tool_choice: 'auto' } : {}),
       }),
     }, this.options.fetcher, this.options.requestSettings?.headerTimeoutMs);
     let output: any[] = [], streamedText = false, completed = false;

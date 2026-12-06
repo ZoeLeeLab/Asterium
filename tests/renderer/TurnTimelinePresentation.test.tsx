@@ -138,7 +138,7 @@ describe('user-facing runtime presentation', () => {
     getSelection.mockRestore();
   });
 
-  it('keeps readable reasoning text visible while hiding machine details elsewhere', () => {
+  it('keeps readable reasoning text visible while hiding machine details elsewhere', async () => {
     render(<TurnTimeline
       message={{
         ...baseMessage,
@@ -156,13 +156,14 @@ describe('user-facing runtime presentation', () => {
     const reasoningDetails = reasoningSummary?.closest('details');
     expect(reasoningDetails).not.toHaveAttribute('open');
     expect(reasoningSummary?.querySelector('.timeline-outcome')).toBeNull();
+    expect(screen.queryByText(/先检查项目结构/)).not.toBeInTheDocument();
     fireEvent.click(reasoningSummary!);
     expect(reasoningDetails).toHaveAttribute('open');
-    expect(screen.getByText(/先检查项目结构/)).toBeInTheDocument();
+    expect(await screen.findByText(/先检查项目结构/)).toBeInTheDocument();
     expect(screen.getByText('交付文件')).toBeInTheDocument();
   });
 
-  it('keeps an in-progress reasoning summary collapsed until the user opens it', () => {
+  it('keeps an in-progress reasoning summary collapsed until the user opens it', async () => {
     render(<TurnTimeline
       message={{
         ...baseMessage,
@@ -179,9 +180,35 @@ describe('user-facing runtime presentation', () => {
     const reasoningSummary = screen.getByText('本地伙伴正在思考…').closest('summary');
     const reasoningDetails = reasoningSummary?.closest('details');
     expect(reasoningDetails).not.toHaveAttribute('open');
+    expect(screen.queryByText('正在检查项目结构。')).not.toBeInTheDocument();
     fireEvent.click(reasoningSummary!);
     expect(reasoningDetails).toHaveAttribute('open');
-    expect(screen.getByText('正在检查项目结构。')).toBeInTheDocument();
+    expect(await screen.findByText('正在检查项目结构。')).toBeInTheDocument();
+  });
+
+  it('does not start parsing hidden long reasoning, and terminates its worker when folded', async () => {
+    class WorkerFixture {
+      static instances: WorkerFixture[] = [];
+      postMessage = vi.fn(); terminate = vi.fn();
+      constructor() { WorkerFixture.instances.push(this); }
+    }
+    vi.stubGlobal('Worker', WorkerFixture);
+    const detail = '合成思考。'.repeat(4000);
+    const props = { message: { ...baseMessage, timeline: [{ id: 'r', sequence: 1, kind: 'reasoning' as const, summary: '正在思考', state: 'running' as const, detail }] },
+      partnerName: '合成伙伴', onResolveAuthorization: vi.fn(), onResolveUserInput: vi.fn(), onOpenArtifact: vi.fn() };
+    try {
+      const view = render(<TurnTimeline {...props} />);
+      view.rerender(<TurnTimeline {...props} message={{ ...props.message, timeline: [{ ...props.message.timeline[0], detail: detail + '最新内容' }] }} />);
+      expect(WorkerFixture.instances).toHaveLength(0);
+      expect(document.querySelector('.timeline-reasoning__body')).toBeNull();
+      const summary = screen.getByText('合成伙伴正在思考…').closest('summary')!;
+      fireEvent.click(summary);
+      await waitFor(() => expect(WorkerFixture.instances).toHaveLength(1));
+      expect(WorkerFixture.instances[0].postMessage).toHaveBeenCalledWith(detail + '最新内容');
+      fireEvent.click(summary);
+      await waitFor(() => expect(document.querySelector('.timeline-reasoning__body')).toBeNull());
+      expect(WorkerFixture.instances[0].terminate).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it('turns file tool logs into one friendly, previewable operation', () => {

@@ -681,7 +681,7 @@ export function SettingsPage() {
           apiCredentialRef = saved.credentialRef;
           setApiCredentialConfigured(saved.configured);
         } else if (api.service?.settings?.auth !== 'none' && (!apiCredentialRef || !(await window.asteriumAgents.apiCredentialStatus(apiCredentialRef)).configured)) {
-          return setFormError('请填写 API Key。');
+          return setFormError(api.service?.id.startsWith('chatgpt-oauth-') ? '请先完成此 ChatGPT 账号的官方授权。' : '请填写 API Key。');
         }
         apiModelId = await saveApiPartnerConnection(api, apiCredentialRef || 'none');
       } catch (error) {

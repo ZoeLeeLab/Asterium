@@ -5,6 +5,7 @@ import { API_DEFAULT_IMAGE_INPUT_ENABLED } from '../../../shared/apiConnections'
 import type { Conversation, Partner, Project } from '../../types/domain';
 import { Avatar } from './Avatar';
 import { CodexQuotaDetail } from './CodexQuotaDetail';
+import { directPartnerConnectionLabel } from '../../app/partnerConnectionPresentation';
 
 interface PartnerQuickCardProps {
   partner?: Partner;
@@ -37,7 +38,7 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
     ? 'CyberBoss · 现有线程'
     : partner.sourceMode === 'local_cli'
       ? partner.adapterType === 'antigravity_acp' ? '本地 Antigravity' : partner.adapterType === 'codex_cli' ? '本地 Codex CLI' : '本地 Claude Code'
-      : `${partner.provider} · API`;
+      : directPartnerConnectionLabel(partner);
 
   const loadModels = async () => {
     if (partner.sourceMode !== 'api_partner' || models.length || modelsBusy) return;
@@ -101,7 +102,7 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
       onUpdateWorkspaceGrants(partner.id, grants, preferredGrantId);
       setNotice(partner.sourceMode === 'local_cli'
         ? '子目录已添加；伙伴配置来源不变，该伙伴所有对话都会共享此目录'
-        : '子目录已添加；API 伙伴主工作目录保持不变');
+        : '子目录已添加；直连伙伴主工作目录保持不变');
     } catch {
       setNotice('工作区授权没有完成');
     }
@@ -191,7 +192,7 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
           {partner.sourceMode === 'api_partner' ? <label className="quick-detail quick-detail--model">
             <span>选择模型</span>
             <span className="quick-model-select">
-              <select aria-label="选择 API 模型" value={partner.model} disabled={modelSaving} onFocus={() => void loadModels()} onChange={(event) => void saveModel(event.target.value)}>
+              <select aria-label="选择伙伴模型" value={partner.model} disabled={modelSaving} onFocus={() => void loadModels()} onChange={(event) => void saveModel(event.target.value)}>
                 {[partner.model, ...models.filter((model) => model !== partner.model)].map((model) => <option key={model} value={model}>{model}</option>)}
               </select>
               {modelsBusy && <LoaderCircle className="spin" size={14} />}

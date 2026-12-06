@@ -49,6 +49,7 @@ it('allows status while busy but does not turn ordinary slash references into co
 it('shows an uncreated session clearly and labels selected modes', () => {
   render(<SessionCommandNotice onDismiss={vi.fn()} result={{ state: 'success', message: '会话状态已更新', session: { conversationId: 'c', partnerId: 'p', source: 'api_partner', model: 'test', modelStatus: 'configured', state: 'idle', permissionMode: 'read_only', planMode: 'plan', observedAt: '', capabilities: { status: { available: true }, compact: { available: false }, 'reload-user': { available: false }, 'reload-persona': { available: false } } } }} />);
   expect(screen.getByText('尚未建立')).toBeInTheDocument(); expect(screen.getByText('只读')).toBeInTheDocument(); expect(screen.getByText('计划模式')).toBeInTheDocument();
+  expect(screen.getByText('直连伙伴')).toBeInTheDocument();
 });
 
 it('shows native profile recovery instructions for an idle session', () => {

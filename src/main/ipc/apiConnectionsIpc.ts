@@ -8,6 +8,8 @@ import type { ApiProviderAdapterOptions, ApiProviderRegistry } from '../api/ApiP
 import { apiHeaders } from '../api/ApiRequestConfiguration';
 import { listApiSiteModels } from '../api/listApiSiteModels';
 import type { CredentialStore } from '../security/CredentialStore';
+import { isChatGptOAuthReference } from '../../shared/chatGptOAuth';
+import type { ChatGptOAuthService } from '../oauth/ChatGptOAuthService';
 
 export function registerApiConnectionsIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
@@ -56,6 +58,7 @@ export function registerApiCredentialIpc(
 }
 
 interface ApiModelListDependencies {
+  chatGptOAuth?: Pick<ChatGptOAuthService, 'models'>;
   apiProviders: Pick<ApiProviderRegistry, 'has' | 'require'>;
   apiConnections: Pick<ApiConnectionStore, 'snapshot'>;
   credentials: Pick<CredentialStore, 'get'>;
@@ -64,7 +67,7 @@ interface ApiModelListDependencies {
 
 export function registerApiModelListIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
-  { apiProviders, apiConnections, credentials, configuredApiOptions }: ApiModelListDependencies,
+  { apiProviders, apiConnections, credentials, configuredApiOptions, chatGptOAuth }: ApiModelListDependencies,
   requireSender: (event: IpcMainInvokeEvent) => BrowserWindow,
 ) {
   ipcMain.handle(AGENT_IPC.listApiModels, async (event, value: unknown) => {
@@ -72,6 +75,10 @@ export function registerApiModelListIpc(
     if (!isRecord(value) || !apiProviders.has(value.provider) || typeof value.endpoint !== 'string'
       || (value.credentialRef !== undefined && typeof value.credentialRef !== 'string')
       || (value.secret !== undefined && typeof value.secret !== 'string')) throw new Error('INVALID_API_MODEL_LIST_REQUEST');
+    if (typeof value.credentialRef === 'string' && isChatGptOAuthReference(value.credentialRef)) {
+      if (!chatGptOAuth || value.secret) throw new Error('CHATGPT_CONNECTION_INVALID');
+      return chatGptOAuth.models(value.credentialRef);
+    }
     if (typeof value.serviceId === 'string') {
       const service = (await apiConnections.snapshot()).services.find(s => s.id === value.serviceId);
       if (!service) throw new Error('API_SERVICE_NOT_FOUND');

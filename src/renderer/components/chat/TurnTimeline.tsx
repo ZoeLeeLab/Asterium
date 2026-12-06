@@ -258,7 +258,7 @@ function ReasoningDetails({ row, label, detail }: { row: ReasoningItem; label: s
   const [open, setOpen] = useState(false);
   return <details className={`timeline-reasoning timeline-reasoning--visible state-${row.state}`} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary><span>{label}</span>{row.state !== 'success' && <OutcomeIcon state={row.state} />}<ChevronDown size={12} /></summary>
-    <div className="timeline-reasoning__body"><MarkdownContent>{detail}</MarkdownContent></div>
+    {open && <div className="timeline-reasoning__body"><MarkdownContent streaming={row.state === 'running'} cacheParse={row.state === 'success'} deferLongParse>{detail}</MarkdownContent></div>}
   </details>;
 }
 

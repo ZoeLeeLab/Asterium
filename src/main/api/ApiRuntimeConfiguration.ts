@@ -1,10 +1,16 @@
 import type { ApiPartnerConnection } from '../../shared/agentProtocol';
 import { apiModelSettingsSchema, apiRequestSettingsSchema } from '../../shared/apiConnections';
 import type { CredentialStore } from '../security/CredentialStore';
-export function createApiRuntimeConfiguration(credentials: Pick<CredentialStore, 'get'>) {
+import { CHATGPT_API_ENDPOINT, isChatGptOAuthReference } from '../../shared/chatGptOAuth';
+import type { ChatGptOAuthService } from '../oauth/ChatGptOAuthService';
+export function createApiRuntimeConfiguration(credentials: Pick<CredentialStore, 'get'>, oauth?: Pick<ChatGptOAuthService, 'authorized'>) {
   async function configuredApiOptions(connection: ApiPartnerConnection, keyOverride?: string) {
     const requestSettings = connection.requestSettings ? apiRequestSettingsSchema.parse(connection.requestSettings) : undefined;
     const modelSettings = connection.modelSettings ? apiModelSettingsSchema.parse(connection.modelSettings) : undefined;
+    if (isChatGptOAuthReference(connection.credentialRef)) {
+      if (!oauth || keyOverride || connection.provider !== 'responses' || connection.endpoint !== CHATGPT_API_ENDPOINT || (requestSettings && Object.keys(requestSettings).length)) throw new Error('CHATGPT_CONNECTION_INVALID');
+      return { ...await oauth.authorized(connection.credentialRef), chatGptPlan: true, requestSettings, modelSettings, headers: {} as Record<string, string> };
+    }
     const apiKey = requestSettings?.auth === 'none' ? '' : keyOverride || await credentials.get(connection.credentialRef);
     if (apiKey === undefined) throw new Error('API_CREDENTIAL_REQUIRED');
     const headers: Record<string, string> = {};

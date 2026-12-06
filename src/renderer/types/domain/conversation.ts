@@ -102,6 +102,7 @@ export interface Conversation {
   importedCodexThread?: boolean;
   runtimeModel?: RuntimeModelObservation;
   codexModel?: import('../../../shared/codexModels').CodexModelSelection;
+  antigravityModel?: import('../../../shared/antigravityModels').AntigravityModelSelection;
   nativeThreadState?: NativeThreadLifecycleState;
   nativeThreadStateCheckedAt?: string;
   nativeThreadNotice?: { state: 'info' | 'warning' | 'error'; message: string };

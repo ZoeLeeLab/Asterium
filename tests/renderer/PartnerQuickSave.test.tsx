@@ -28,7 +28,7 @@ async function setup(gate?: Promise<void>) {
     return <PartnerQuickCard partner={current} onUpdatePartner={value.updatePartner} onUpdateWorkspaceGrants={vi.fn()} />;
   }
   render(<MemoryRouter><PrototypeProvider><Card /></PrototypeProvider></MemoryRouter>);
-  const selector = screen.getByRole('combobox', { name: '选择 API 模型' }); fireEvent.focus(selector);
+  const selector = screen.getByRole('combobox', { name: '选择伙伴模型' }); fireEvent.focus(selector);
   await screen.findByRole('option', { name: 'deepseek-reasoner' });
   const directory = path.join(root, 'partners', initial.partners[0].directoryName);
   return { store, save, refresh, selector, initial, directory };

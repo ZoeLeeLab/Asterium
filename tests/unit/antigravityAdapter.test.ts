@@ -5,12 +5,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AGENT_PROTOCOL_VERSION, type PartnerEvent, type SendMessageCommand } from '../../src/shared/agentProtocol';
 import { AntigravityAdapter } from '../../src/main/adapters/AntigravityAdapter';
 import { AntigravityInstallation } from '../../src/main/runtime/AntigravityInstallation';
+import { AntigravityModelService } from '../../src/main/runtime/AntigravityModelService';
+import { antigravityModelCatalog } from '../../src/main/adapters/antigravityModels';
 
 const fixture = vi.hoisted(() => ({
   calls: [] as Array<{ method: string; params: Record<string, unknown> }>,
   loginRequired: false,
   verificationRequired: false,
   stayPending: false,
+  modelFailure: false,
+  chunks: [] as Array<{ kind: string; text: string; sessionId?: string }>,
+  promptError: false,
+  ignoreCancel: false,
 }));
 vi.mock('../../src/main/adapters/AntigravityAcpClient', () => ({
   record: (value: unknown) => typeof value === 'object' && value !== null ? value : undefined,
@@ -18,21 +24,36 @@ vi.mock('../../src/main/adapters/AntigravityAcpClient', () => ({
     closed = false;
     finishPrompt?: (result: { stopReason: string }) => void;
     onUpdate?: (value: unknown) => void;
-    close() { this.closed = true; }
+    close() { this.closed = true; this.finishPrompt?.({ stopReason: 'cancelled' }); }
     notify(method: string, params: Record<string, unknown>) {
       fixture.calls.push({ method, params });
-      this.finishPrompt?.({ stopReason: 'cancelled' });
+      if (!fixture.ignoreCancel) this.finishPrompt?.({ stopReason: 'cancelled' });
     }
     async request(method: string, params: Record<string, unknown>) {
       fixture.calls.push({ method, params });
       if (method === 'initialize') return { protocolVersion: 1, agentCapabilities: { loadSession: true } };
       if (method === 'session/new') {
         if (fixture.loginRequired) throw new Error('ANTIGRAVITY_LOGIN_REQUIRED');
-        return { sessionId: 'synthetic-session' };
+        return { sessionId: 'synthetic-session', models: { currentModelId: 'fixture-high', availableModels: [
+          { modelId: 'fixture-high', name: 'Fixture High' }, { modelId: 'fixture-low', name: 'Fixture Low' },
+        ] } };
       }
-      if (method === 'session/load') return {};
+      if (method === 'session/load') return { models: { currentModelId: 'fixture-high', availableModels: [
+        { modelId: 'fixture-high', name: 'Fixture High' }, { modelId: 'fixture-low', name: 'Fixture Low' },
+      ] } };
+      if (method === 'session/set_model') {
+        if (fixture.modelFailure) throw new Error('ANTIGRAVITY_ACP_REQUEST_FAILED');
+        return {};
+      }
       if (method === 'session/prompt') {
         if (fixture.stayPending) return new Promise<{ stopReason: string }>(resolve => { this.finishPrompt = resolve; });
+        if (fixture.chunks.length) {
+          for (const chunk of fixture.chunks) this.onUpdate?.({ sessionId: chunk.sessionId ?? 'synthetic-session', update: {
+            sessionUpdate: chunk.kind, content: { type: 'text', text: chunk.text },
+          } });
+          if (fixture.promptError) throw new Error('ANTIGRAVITY_ACP_REQUEST_FAILED');
+          return { stopReason: 'end_turn' };
+        }
         this.onUpdate?.({ sessionId: 'other-session', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'unrelated' } } });
         this.onUpdate?.({ sessionId: 'synthetic-session', update: { sessionUpdate: 'agent_message_chunk', content: {
           type: 'text', text: fixture.verificationRequired ? '⚠ Verification Required' : 'test reply',
@@ -90,6 +111,8 @@ describe('Antigravity ACP text chat', () => {
     fixture.loginRequired = false;
     fixture.verificationRequired = false;
     fixture.stayPending = false;
+    fixture.modelFailure = false;
+    fixture.chunks = []; fixture.promptError = false; fixture.ignoreCancel = false;
     directory = await mkdtemp(path.join(os.tmpdir(), 'asterium-antigravity-test-'));
     adapter = new AntigravityAdapter('fixture-agy', directory, directory);
   });
@@ -128,6 +151,80 @@ describe('Antigravity ACP text chat', () => {
     expect(events.at(-1)).toMatchObject({ error: { code: 'ANTIGRAVITY_VERIFICATION_REQUIRED', stage: 'authorization' } });
   });
 
+  it('applies a reported model before prompting and keeps the choice for the next turn', async () => {
+    const execution = { permissionMode: 'read_only', planMode: 'default', antigravityModel: { model: 'fixture-low' } } as const;
+    const events = await readEvents({ ...command, execution });
+    expect(events).toContainEqual(expect.objectContaining({ type: 'run.completed' }));
+    expect(events[0]).toMatchObject({ type: 'session.bound', model: 'fixture-high', modelSource: 'runtime' });
+    expect(events[1]).toMatchObject({ type: 'extension.event', namespace: 'asterium.runtime', name: 'model_observed', payload: { model: 'fixture-low', source: 'runtime' } });
+    expect(fixture.calls.map(call => call.method)).toEqual(['initialize', 'session/new', 'session/set_model', 'session/prompt']);
+    expect(fixture.calls[2].params).toEqual({ sessionId: 'synthetic-session', modelId: 'fixture-low' });
+    await readEvents({ ...command, sessionId: 'synthetic-session', execution });
+    expect(fixture.calls.filter(call => call.method === 'session/set_model')).toHaveLength(1);
+  });
+
+  it('maps only official foreground thoughts and batches high-frequency chunks without leaking tools or history', async () => {
+    fixture.chunks = [
+      { kind: 'agent_thought_chunk', text: 'old history', sessionId: 'other-session' },
+      ...Array.from({ length: 4000 }, () => ({ kind: 'agent_thought_chunk', text: '思' })),
+      ...Array.from({ length: 4000 }, () => ({ kind: 'agent_message_chunk', text: '文' })),
+      { kind: 'tool_call', text: 'not an allowed tool' },
+    ];
+    const events = await readEvents(command);
+    expect(events.map(item => item.type)).toEqual(['session.bound', 'message.accepted', 'reasoning.started', 'reasoning.delta', 'reasoning.completed', 'text.delta', 'run.completed']);
+    expect(events.find(item => item.type === 'reasoning.delta')).toMatchObject({ text: '思'.repeat(4000) });
+    expect(events.find(item => item.type === 'text.delta')).toMatchObject({ text: '文'.repeat(4000) });
+    expect(events.map(item => item.sequence)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('closes a reasoning phase as interrupted before reporting a prompt error', async () => {
+    fixture.chunks = [{ kind: 'agent_thought_chunk', text: '合成思考' }]; fixture.promptError = true;
+    const events = await readEvents(command);
+    expect(events.slice(-2)).toEqual([
+      expect.objectContaining({ type: 'reasoning.completed', outcome: 'interrupted' }),
+      expect.objectContaining({ type: 'run.failed' }),
+    ]);
+  });
+
+  it('reports retained thinking truncation and does not repeat it in the next turn', async () => {
+    fixture.chunks = [{ kind: 'agent_thought_chunk', text: 'x'.repeat(210_000) }, { kind: 'agent_message_chunk', text: 'done' }];
+    const first = await readEvents(command);
+    expect(first.find(item => item.type === 'reasoning.completed')).toMatchObject({ truncated: true });
+    fixture.chunks = [{ kind: 'agent_thought_chunk', text: 'new' }, { kind: 'agent_message_chunk', text: 'reply' }];
+    const second = await readEvents({ ...command, sessionId: 'synthetic-session' });
+    expect(second.find(item => item.type === 'reasoning.completed')).toMatchObject({ truncated: false });
+    expect(second.find(item => item.type === 'reasoning.started')?.eventId).not.toBe(first.find(item => item.type === 'reasoning.started')?.eventId);
+  });
+
+  it('loads the original session before applying its saved model', async () => {
+    await readEvents({ ...command, sessionId: 'synthetic-session', execution: { permissionMode: 'read_only', planMode: 'default', antigravityModel: { model: 'fixture-low' } } });
+    expect(fixture.calls.map(call => call.method)).toEqual(['initialize', 'session/load', 'session/set_model', 'session/prompt']);
+  });
+
+  it('never prompts with an unreported model or after a rejected switch', async () => {
+    const execution = { permissionMode: 'read_only', planMode: 'default', antigravityModel: { model: 'invented-model' } } as const;
+    expect(await readEvents({ ...command, execution })).toContainEqual(expect.objectContaining({ type: 'run.failed', error: expect.objectContaining({ message: expect.stringContaining('重新拉取模型') }) }));
+    expect(fixture.calls.some(call => call.method === 'session/prompt')).toBe(false);
+    fixture.modelFailure = true;
+    await readEvents({ ...command, sessionId: 'synthetic-session', execution: { ...execution, antigravityModel: { model: 'fixture-low' } } });
+    expect(fixture.calls.some(call => call.method === 'session/prompt')).toBe(false);
+  });
+
+  it('deduplicates metadata reads and disposes without sending a prompt', async () => {
+    const service = new AntigravityModelService();
+    const first = service.list('fixture-agy', directory, directory);
+    expect(service.list('fixture-agy', directory, directory)).toBe(first);
+    expect(await first).toMatchObject({ currentModel: 'fixture-high', models: expect.arrayContaining([{ model: 'fixture-low', displayName: 'Fixture Low' }]) });
+    expect(fixture.calls.map(call => call.method)).toEqual(['initialize', 'session/new']);
+    service.dispose();
+    await expect(service.list('fixture-agy', directory, directory)).rejects.toThrow('ANTIGRAVITY_ACP_CLOSED');
+  });
+
+  it('ignores malformed, duplicate and unreported model entries', () => {
+    expect(antigravityModelCatalog({ models: { currentModelId: {}, availableModels: [null, { modelId: '--flag' }, { modelId: 'valid', name: 'Valid' }, { modelId: 'valid', name: 'Duplicate' }] } })).toEqual({ models: [{ model: 'valid', displayName: 'Valid' }] });
+    expect(antigravityModelCatalog({})).toEqual({ models: [] });
+  });
+
   it('cancels only the active ACP session', async () => {
     fixture.stayPending = true;
     const events = adapter.sendMessage(command)[Symbol.asyncIterator]();
@@ -140,5 +237,21 @@ describe('Antigravity ACP text chat', () => {
     expect(fixture.calls.at(-1)).toEqual({ method: 'session/cancel', params: { sessionId: 'synthetic-session' } });
     expect((await events.next()).value).toMatchObject({ type: 'run.cancelled' });
     await events.return?.();
+  });
+
+  it('settles cancellation by closing an unresponsive official request within the existing timeout', async () => {
+    vi.useFakeTimers();
+    fixture.stayPending = true; fixture.ignoreCancel = true;
+    const events = adapter.sendMessage(command)[Symbol.asyncIterator]();
+    try {
+      const first = (await events.next()).value as PartnerEvent;
+      await events.next();
+      const next = events.next();
+      await adapter.cancel({ ...command, type: 'run.cancel', runId: first.runId, sessionId: first.sessionId });
+      await vi.advanceTimersByTimeAsync(2500);
+      expect((await next).value).toMatchObject({ type: 'run.cancelled' });
+      await events.return?.();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { await events.return?.(); vi.useRealTimers(); }
   });
 });

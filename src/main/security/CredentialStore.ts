@@ -15,6 +15,7 @@ interface CredentialFile {
 
 const EMPTY_FILE: CredentialFile = { version: 1, credentials: {} };
 export const API_EXTENSION_CREDENTIAL_PREFIX = 'api-extension-';
+export const OAUTH_CREDENTIAL_PREFIX = 'oauth-session-';
 export type CredentialAccess = Pick<CredentialStore, 'save' | 'get' | 'has' | 'delete'>;
 
 export class CredentialStore {
@@ -46,8 +47,8 @@ export class CredentialStore {
   }
 
   /** Main-only capability. Shares this vault's mutation queue; cannot access ordinary provider/bridge credentials. */
-  forNamespace(prefix: typeof API_EXTENSION_CREDENTIAL_PREFIX): CredentialAccess {
-    if (prefix !== API_EXTENSION_CREDENTIAL_PREFIX) throw new Error('CREDENTIAL_NAMESPACE_INVALID');
+  forNamespace(prefix: typeof API_EXTENSION_CREDENTIAL_PREFIX | typeof OAUTH_CREDENTIAL_PREFIX): CredentialAccess {
+    if (prefix !== API_EXTENSION_CREDENTIAL_PREFIX && prefix !== OAUTH_CREDENTIAL_PREFIX) throw new Error('CREDENTIAL_NAMESPACE_INVALID');
     const requireOwned = (ref: string) => {
       if (!ref.startsWith(prefix) || ref !== ref.trim()) throw new Error('CREDENTIAL_NAMESPACE_RESERVED');
       return ref;
@@ -135,7 +136,7 @@ export class CredentialStore {
 }
 
 function assertPublicReference(ref: string | undefined) {
-  if (ref?.trim().startsWith(API_EXTENSION_CREDENTIAL_PREFIX)) throw new Error('CREDENTIAL_NAMESPACE_RESERVED');
+  if ([API_EXTENSION_CREDENTIAL_PREFIX, OAUTH_CREDENTIAL_PREFIX, 'chatgpt-oauth-'].some(prefix => ref?.trim().startsWith(prefix))) throw new Error('CREDENTIAL_NAMESPACE_RESERVED');
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -141,6 +141,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   className = '',
   cacheParse = false,
   streaming = false,
+  deferLongParse = false,
   studioReferences = noStudioAnnotations,
   studioReferenceAuthors = noStudioAnnotations,
   studioMentions = noStudioAnnotations,
@@ -152,6 +153,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   className?: string;
   cacheParse?: boolean;
   streaming?: boolean;
+  deferLongParse?: boolean;
   studioReferences?: StudioMessageReference[];
   studioReferenceAuthors?: string[];
   studioMentions?: StudioRenderedMention[];
@@ -160,7 +162,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   onLocalArtifactContextMenu?: (href: string, event: ReactMouseEvent<HTMLElement>) => void;
 }) {
   const isUserMessage = className.split(/\s+/).includes('message-content--user');
-  const { source, tree } = useStreamingMarkdown(children, streaming);
+  const { source, tree, plain } = useStreamingMarkdown(children, streaming, deferLongParse);
   const annotations = useMemo(() => createStudioAnnotationPlugin(studioReferences, studioReferenceAuthors, studioMentions), [studioMentions, studioReferenceAuthors, studioReferences]);
   const components = useMemo<Components>(() => ({
     ...markdownComponents,
@@ -204,6 +206,8 @@ export const MarkdownContent = memo(function MarkdownContent({
   const rendersLocalLinks = Boolean(onLocalArtifactLink);
   const remarkPlugins = tree ? undefined : cacheParse ? cachedChatRemarkPlugins : chatRemarkPlugins;
   const body = useMemo(() => {
+    // Keep long, newly opened details readable while the worker parses them.
+    if (plain) return <div style={{ whiteSpace: 'pre-wrap' }}>{source}</div>;
     const rehypePlugins = isUserMessage ? [userMessageBlockSpacing, annotations] : [annotations];
     if (tree) rehypePlugins.unshift(() => () => JSON.parse(tree) as HastNode);
     return <ReactMarkdown
@@ -212,7 +216,7 @@ export const MarkdownContent = memo(function MarkdownContent({
       components={components}
       urlTransform={rendersLocalLinks ? chatLinkUrlTransform : undefined}
     >{tree ? '' : source}</ReactMarkdown>;
-  }, [annotations, components, isUserMessage, remarkPlugins, rendersLocalLinks, source, tree]);
+  }, [annotations, components, isUserMessage, plain, remarkPlugins, rendersLocalLinks, source, tree]);
   return <div className={`markdown-content ${className}`.trim()}>{body}</div>;
 });
 

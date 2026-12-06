@@ -62,6 +62,7 @@ export type PrototypeAction =
   | { type: 'toggleConversationPin'; conversationId: string }
   | { type: 'setConversationPermissionMode'; conversationId: string; mode: PermissionMode }
   | { type: 'setConversationCodexModel'; conversationId: string; selection: import('../../../shared/codexModels').CodexModelSelection }
+  | { type: 'setConversationAntigravityModel'; conversationId: string; selection: import('../../../shared/antigravityModels').AntigravityModelSelection }
   | { type: 'setConversationPlanMode'; conversationId: string; mode: PlanMode }
   | { type: 'switchConversationWorkspace'; conversationId: string; conversation: Conversation }
   | { type: 'createProject'; project: Project }

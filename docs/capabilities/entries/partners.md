@@ -31,7 +31,11 @@
     "src/main/runtime/LocalRuntimeResolver.ts",
     "src/main/runtime/SessionMaintenanceRuntime.ts",
     "src/main/runtime/ExistingThreadService.ts",
-    "src/main/diary/DiaryGenerators.ts"
+    "src/main/diary/DiaryGenerators.ts",
+    "src/main/adapters/AntigravityAdapter.ts",
+    "src/main/adapters/AntigravityTurnStream.ts",
+    "src/main/runtime/AntigravityModelService.ts",
+    "src/renderer/components/ui/AntigravityModelPicker.tsx"
   ],
   "tests": [
     "tests/unit/codexCliAdapter.test.ts",
@@ -49,7 +53,12 @@
     "tests/unit/claudePlanRevision.test.ts",
     "tests/claude-cli-acceptance.mjs",
     "tests/unit/localRuntimeResolver.test.ts",
-    "tests/unit/runInteractionIpc.test.ts"
+    "tests/unit/runInteractionIpc.test.ts",
+    "tests/unit/antigravityAdapter.test.ts",
+    "tests/unit/antigravityTurnStream.test.ts",
+    "tests/unit/antigravityIpc.test.ts",
+    "tests/renderer/AntigravityModelPicker.test.tsx",
+    "tests/antigravity-runtime-acceptance.mjs"
   ],
   "docs": [
     "docs/capabilities/schema.md",
@@ -59,7 +68,9 @@
     "docs/claude-cli-release-blocker.md",
     "docs/agent-ipc-final-service-extraction.md",
     "docs/agent-ipc-final-service-granularity.md",
-    "docs/agent-ipc-final-service-verification-20261124.md"
+    "docs/agent-ipc-final-service-verification-20261124.md",
+    "docs/antigravity-model-selection.md",
+    "docs/antigravity-runtime.md"
   ],
   "lastVerifiedCommit": "4ed57df4cab29444a48ad9f8b128e1dbc0ad5045"
 }
@@ -155,3 +166,9 @@ Antigravity 检测会查询当前资料目录手选的程序、默认安装目�
 当前支持新建单聊、连续发送文字和停止回复。附件、工具调用和已有会话导入暂不开放。星丛启动未修改的官方 `agy acp`，通过标准输入输出收发消息，并关闭自动超额抵扣。额度取决于 Google 账号的 Antigravity 套餐。官方流程见 [Antigravity ACP 接入](https://antigravity.google/docs/cli/acp) 与 [额度规则](https://antigravity.google/docs/plans/)。
 
 开发分支已用 Windows 的官方 Antigravity CLI 1.5.24 验证登录、建会话和 ACP 回传。合成验收覆盖文字回复和续接。首次真实文字请求触发 Google 的账号验证，之后在已通过官方验证的个人账号环境中，从星丛新建单聊并发送合成测试文字，收到 Gemini 的真实回复。付费会员额度未验证。
+
+开发中的单聊模型选择放在右侧伙伴卡，按对话保存、下一轮生效。目录只显示官方 ACP 报告的模型；切换失败不会静默发送到其他模型。独立验收连接已验证目录读取、`session/set_model` 和原会话读回；本轮没有提交新的聊天 prompt。实现与边界见[Antigravity 模型选择](../../antigravity-model-selection.md)。本段尚待代码提交与核验绑定，现有 lastVerifiedCommit 不代表本次代码已绑定；未构建安装包或验证会员计费。
+
+同一开发分支中，聊天列表、头像来源提示、伙伴卡及会话状态将 API 接入类型显示为「直连伙伴」，覆盖 API Key 和 ChatGPT OAuth；伙伴卡进一步展示具体连接方式。仅调整聊天呈现用语，新增伙伴入口、能力中心分类、内部类型及已有资料格式保持不变。
+
+Antigravity 开发中的 Runtime 第一阶段现支持公开思考片段、思考结束／中断和当前模型观测。接入层合并高频片段；共用思考详情折叠时不解析，长详情按需由 Worker 解析。工具执行权限保持原边界。合成回归、独立官方文字与模型实测、长聊和展开性能结果及未验证范围见 [Runtime 记录](../../antigravity-runtime.md)。本段同样待代码提交后绑定核验。

@@ -957,6 +957,8 @@ export function prototypeReducer(state: PrototypeState, action: PrototypeAction)
       return updateConversation(state, action.conversationId, (conversation) => ({ ...conversation, permissionMode: action.mode, updatedAt: new Date().toISOString() }));
     case 'setConversationCodexModel':
       return updateConversation(state, action.conversationId, (conversation) => ({ ...conversation, codexModel: action.selection }));
+    case 'setConversationAntigravityModel':
+      return updateConversation(state, action.conversationId, (conversation) => ({ ...conversation, antigravityModel: action.selection }));
     case 'setConversationPlanMode':
       return updateConversation(state, action.conversationId, (conversation) => ({ ...conversation, planMode: action.mode, planStatus: action.mode === 'plan' ? 'planning' : undefined, updatedAt: new Date().toISOString() }));
     case 'switchConversationWorkspace':
@@ -1275,6 +1277,7 @@ interface PrototypeContextValue {
   setConversationPermissionMode: (conversationId: string, mode: PermissionMode) => void;
   setConversationPlanMode: (conversationId: string, mode: PlanMode) => void;
   setConversationCodexModel: (conversationId: string, selection: import('../../shared/codexModels').CodexModelSelection) => void;
+  setConversationAntigravityModel: (conversationId: string, selection: import('../../shared/antigravityModels').AntigravityModelSelection) => void;
   createProject: (name: string, options?: { description?: string; locationSelectionId?: string }) => Promise<string>;
   updateProject: (project: Project) => Promise<void>;
   createProjectTask: (request: ProjectTaskCreateRequest) => Promise<TaskItem>;
@@ -2106,6 +2109,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
     setConversationPermissionMode: (conversationId, mode) => dispatch({ type: 'setConversationPermissionMode', conversationId, mode }),
     setConversationPlanMode: (conversationId, mode) => dispatch({ type: 'setConversationPlanMode', conversationId, mode }),
     setConversationCodexModel: (conversationId, selection) => dispatch({ type: 'setConversationCodexModel', conversationId, selection }),
+    setConversationAntigravityModel: (conversationId, selection) => dispatch({ type: 'setConversationAntigravityModel', conversationId, selection }),
     prepareConversationWorkspace: async (conversationId, decision) => {
       const conversation = state.conversations.find((item) => item.id === conversationId);
       const partner = state.partners.find((item) => item.id === conversation?.partnerId);

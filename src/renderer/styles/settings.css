@@ -1,7 +1,8 @@
 .settings-shell { display: grid; grid-template-columns: 246px minmax(0,1fr); gap: 12px; width: 100%; height: 100%; }
-.api-model-row { display: flex; align-items: end; gap: 10px; }
-.api-model-row > label { flex: 1; min-width: 0; }
-.api-model-row > button { flex-shrink: 0; }
+.api-model-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.api-model-row > label { flex: 1 1 240px; max-width: 420px; min-width: 0; }
+.api-model-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
+.api-model-actions > button { flex: 0 0 auto; width: auto; white-space: nowrap; }
 .model-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 10px; }
 .api-partner-connection { container: api-connection / inline-size; }
 .api-site-layout { display: grid; grid-template-columns: clamp(255px,45%,540px) minmax(0,1fr); gap: 16px; min-width: 0; }
@@ -23,6 +24,7 @@
 .api-site-saved { color: var(--success); background: color-mix(in srgb,var(--success) 12%,var(--surface-strong)); }
 .api-site-saved::before { display: inline-block; width: 4px; height: 4px; margin-inline-end: 3px; border-radius: 50%; background: currentColor; vertical-align: .16em; content: ''; }
 .api-site-add { width: calc(50% - 4px); min-height: 34px; margin-top: 10px; justify-content: center; }
+.api-site-panel > section[aria-label="OAuth 登录"] > .api-site-add { width: fit-content; max-width: 100%; white-space: nowrap; }
 .api-connection-config { min-width: 0; container: api-configuration / inline-size; }
 .api-config-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 14px; }
 .api-setting-field { display: grid; align-content: start; gap: 6px; min-width: 0; margin-top: 10px; }
@@ -39,6 +41,18 @@
 .api-site-heading, .api-key-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .api-site-heading { min-height: 28px; }
 .api-site-heading h3 { overflow-wrap: anywhere; }
+.chatgpt-oauth-panel { display: grid; gap: 14px; padding-top: 4px; }
+.chatgpt-oauth-panel .chatgpt-oauth-description { margin: 0; color: var(--muted); line-height: 1.65; }
+.chatgpt-oauth-login { display: flex; align-items: center; gap: 8px; }
+.chatgpt-oauth-account { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; font-size: var(--form-label-size); color: var(--muted); }
+.chatgpt-oauth-account strong { min-width: 0; color: var(--text-strong); font-weight: 500; overflow-wrap: anywhere; }
+.chatgpt-oauth-state { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; background: var(--surface-strong); font-size: var(--form-help-size); white-space: nowrap; }
+.chatgpt-oauth-state.is-connected { color: var(--success); background: color-mix(in srgb,var(--success) 10%,var(--surface-strong)); }
+.chatgpt-oauth-state.is-connected::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.chatgpt-oauth-panel > details { margin-top: 0; }
+.chatgpt-oauth-panel .appearance-hint { margin: 0; }
+.chatgpt-oauth-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 2px; padding-top: 14px; border-top: 1px solid var(--border); }
+.chatgpt-oauth-signout { color: var(--muted); }
 @container api-connection (max-width: 490px) {
   .api-site-layout { grid-template-columns: minmax(0,1fr); }
   .api-site-panel { padding: 0 0 12px; border-inline-end: 0; border-block-end: 1px solid var(--border); }

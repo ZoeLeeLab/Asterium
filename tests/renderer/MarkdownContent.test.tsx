@@ -92,6 +92,29 @@ describe('MarkdownContent external links', () => {
     }
   });
 
+  it('defers the first parse of already completed long details while keeping text visible', () => {
+    class DetailsWorker {
+      static instance: DetailsWorker;
+      onmessage?: (event: MessageEvent<string>) => void;
+      postMessage = vi.fn(); terminate = vi.fn();
+      constructor() { DetailsWorker.instance = this; }
+    }
+    vi.stubGlobal('Worker', DetailsWorker);
+    try {
+      const text = '**合成思考** '.repeat(2000);
+      render(<MarkdownContent cacheParse deferLongParse>{text}</MarkdownContent>);
+      const worker = DetailsWorker.instance;
+      expect(worker.postMessage).toHaveBeenCalledWith(text);
+      expect(screen.getByText(text.trim())).toBeInTheDocument();
+      expect(document.querySelector('.markdown-content strong')).toBeNull();
+      act(() => worker.onmessage?.(new MessageEvent('message', { data: JSON.stringify({ type: 'root', children: [
+        { type: 'element', tagName: 'strong', properties: {}, children: [{ type: 'text', value: '后台解析完成' }] },
+      ] }) })));
+      expect(screen.getByText('后台解析完成').tagName).toBe('STRONG');
+      expect(worker.terminate).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('renders Mermaid fences on demand and copies their source', async () => {
     mermaidMocks.render.mockClear();
     const writeText = vi.fn(async () => undefined);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CHATGPT_API_ENDPOINT, isChatGptOAuthReference } from './chatGptOAuth';
 export const API_DEFAULT_TOOLS_ENABLED = true;
 
 /** Creation default for new model profiles. Saved image preferences are persisted separately. */
@@ -45,7 +46,9 @@ export const apiServiceSchema = z.object({
   }, 'API_ENDPOINT_CREDENTIALS_OR_SCHEME_INVALID'), credentialRef: id,
   legacyDeepSeek: z.boolean().optional(),
   settings: apiRequestSettingsSchema.optional(),
-}).strict();
+}).strict().superRefine((service, ctx) => {
+  if (isChatGptOAuthReference(service.credentialRef) && (service.protocol !== 'responses' || service.endpoint !== CHATGPT_API_ENDPOINT || service.legacyDeepSeek || (service.settings && Object.keys(service.settings).length))) ctx.addIssue({ code: 'custom', message: 'CHATGPT_CONNECTION_INVALID' });
+});
 export const apiModelSchema = z.object({
   id, serviceId: id, model: z.string().trim().min(1).max(240), name: z.string().trim().min(1).max(120),
   tools: z.boolean().default(API_DEFAULT_TOOLS_ENABLED), images: z.boolean().default(false),

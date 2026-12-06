@@ -391,6 +391,7 @@ export async function sendSingleChatMessage({
     execution: {
       permissionMode: localPermissionMode(partner, conversation), planMode: conversation.planMode ?? 'default',
       ...(partner.adapterType === 'codex_cli' && conversation.codexModel ? { codexModel: conversation.codexModel } : {}),
+      ...(partner.adapterType === 'antigravity_acp' && conversation.antigravityModel ? { antigravityModel: conversation.antigravityModel } : {}),
     },
     runtimeContext: runtimeContext(partner, conversation, state.userProfile, state.partners),
     ...(attachments?.length ? { attachments } : {}),
@@ -488,6 +489,7 @@ export function regenerateSingleChatTurn({ state, dispatch, bridge, conversation
       execution: {
         permissionMode: localPermissionMode(partner, conversation), planMode: conversation.planMode ?? 'default',
         ...(partner.adapterType === 'codex_cli' && conversation.codexModel ? { codexModel: conversation.codexModel } : {}),
+        ...(partner.adapterType === 'antigravity_acp' && conversation.antigravityModel ? { antigravityModel: conversation.antigravityModel } : {}),
       },
       ...(attachments?.length ? { attachments } : {}),
       runtimeContext: runtimeContext(partner, conversation, state.userProfile, state.partners),

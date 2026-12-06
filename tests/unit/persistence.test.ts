@@ -4,6 +4,16 @@ import { loadPrototypeState, loadTheme, savePrototypeState, saveTheme, STATE_KEY
 import { ASTERIUM_USER_ID } from '../../src/shared/identity';
 
 describe('prototype persistence', () => {
+  it('preserves each conversation Antigravity choice and drops invalid stored selections', () => {
+    const state = createTestState();
+    state.conversations[0].antigravityModel = { model: 'fixture-low' };
+    savePrototypeState(state);
+    expect(loadPrototypeState().conversations[0].antigravityModel).toEqual({ model: 'fixture-low' });
+    const stored = JSON.parse(localStorage.getItem(STATE_KEY)!);
+    stored.conversations[0].antigravityModel = { model: '--unsafe input' };
+    localStorage.setItem(STATE_KEY, JSON.stringify(stored));
+    expect(loadPrototypeState().conversations[0].antigravityModel).toBeUndefined();
+  });
   it('does not leave unapplied API guidance waiting forever after an application restart', () => {
     const state = createTestState();
     state.conversations[0].messages.push({ id: 'queued-guidance', authorId: ASTERIUM_USER_ID, content: 'pending', createdAt: '12:00', isGuidance: true, guidanceState: 'queued', status: 'awaiting_confirmation' });

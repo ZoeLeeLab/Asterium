@@ -13,6 +13,7 @@ import { apiModelsEndpoint } from '../../shared/apiEndpoints';
 export type ApiProviderId = ApiPartnerConnection['provider'];
 
 export interface ApiProviderAdapterOptions {
+  chatGptPlan?: boolean;
   endpoint: string;
   model: string;
   apiKey: string;

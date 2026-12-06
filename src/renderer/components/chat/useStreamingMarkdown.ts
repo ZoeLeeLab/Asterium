@@ -3,17 +3,18 @@ import { useEffect, useRef, useState } from 'react';
 interface MarkdownSnapshot {
   source: string;
   tree?: string;
+  plain?: boolean;
 }
 
 const inlineParseLimit = 8 * 1024;
 const workerTimeoutMs = 5_000;
 
-export function useStreamingMarkdown(source: string, streaming: boolean): MarkdownSnapshot {
+export function useStreamingMarkdown(source: string, streaming: boolean, deferLongParse = false): MarkdownSnapshot {
   const [snapshot, setSnapshot] = useState<MarkdownSnapshot>();
   const [firstLongSource, setFirstLongSource] = useState<string>();
   const [workerFailed, setWorkerFailed] = useState(false);
   const finishing = firstLongSource !== undefined && snapshot?.source !== source;
-  const parseOffThread = (streaming || finishing) && source.length >= inlineParseLimit && typeof Worker === 'function' && !workerFailed;
+  const parseOffThread = (streaming || (deferLongParse && snapshot?.source !== source) || finishing) && source.length >= inlineParseLimit && typeof Worker === 'function' && !workerFailed;
   const enqueue = useRef<((text: string) => void) | undefined>(undefined);
   const matchingSnapshot = snapshot && source.startsWith(snapshot.source) ? snapshot : undefined;
   // Show the first long update immediately, then keep that text visible
@@ -24,7 +25,7 @@ export function useStreamingMarkdown(source: string, streaming: boolean): Markdo
   const display = matchingSnapshot?.source === source
     ? matchingSnapshot
     : parseOffThread
-      ? matchingSnapshot ?? { source: firstLongSource ?? source }
+      ? matchingSnapshot ?? { source: firstLongSource ?? source, plain: deferLongParse }
       : { source };
 
   useEffect(() => {

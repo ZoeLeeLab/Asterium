@@ -28,6 +28,15 @@ const apiPartner: ApiPartner = {
 };
 
 describe('PartnerQuickCard directory presentation', () => {
+  it('labels direct partners and distinguishes ChatGPT OAuth from an API Key connection', () => {
+    const renderCard = (partner: ApiPartner) => <PartnerQuickCard partner={partner} onUpdatePartner={vi.fn()} onUpdateWorkspaceGrants={vi.fn()} />;
+    const view = render(renderCard({ ...apiPartner, credentialRef: 'fixture-key-reference' }));
+    expect(screen.getByLabelText('测试伙伴的头像，直连伙伴')).toBeInTheDocument();
+    expect(screen.getByText('DeepSeek · API Key')).toBeInTheDocument();
+    view.rerender(renderCard({ ...apiPartner, provider: 'responses', credentialRef: 'chatgpt-oauth-00000000-0000-4000-8000-000000000001' }));
+    expect(screen.getByText('ChatGPT · OAuth')).toBeInTheDocument();
+    expect(screen.queryByText('DeepSeek · API Key')).not.toBeInTheDocument();
+  });
   it('queries local Codex when the sidebar becomes visible and retains the last reading on refresh failure', async () => {
     const previous = window.asteriumAgents;
     const partner = { ...testPartners[0], isPrototype: false, location: 'local', connectionKind: 'local_codex' } as const;
@@ -132,7 +141,7 @@ describe('PartnerQuickCard directory presentation', () => {
     render(<PartnerQuickCard partner={{ ...apiPartner, credentialRef: 'credential-test' }} onUpdatePartner={onUpdatePartner} onUpdateWorkspaceGrants={vi.fn()} />);
 
     expect(screen.getByText('选择模型')).toBeInTheDocument();
-    const selector = screen.getByRole('combobox', { name: '选择 API 模型' });
+    const selector = screen.getByRole('combobox', { name: '选择伙伴模型' });
     expect(selector).toHaveValue('deepseek-chat');
     fireEvent.focus(selector);
     await waitFor(() => expect(screen.getByRole('option', { name: 'deepseek-reasoner' })).toBeInTheDocument());
@@ -147,7 +156,7 @@ describe('PartnerQuickCard directory presentation', () => {
     window.asteriumAgents = { ...oldBridge!, apiConnectionsGet: async () => configuration, apiConnectionsMutate: mutate, listApiModels: async () => [{ id: 'next-model' }] } as never;
     try {
       const update = vi.fn(); render(<PartnerQuickCard partner={{ ...apiPartner, provider: 'openai', credentialRef: 'fixture' }} onUpdatePartner={update} onUpdateWorkspaceGrants={vi.fn()} />);
-      const selector = screen.getByRole('combobox', { name: '选择 API 模型' }); fireEvent.focus(selector);
+      const selector = screen.getByRole('combobox', { name: '选择伙伴模型' }); fireEvent.focus(selector);
       await screen.findByRole('option', { name: 'next-model' }); fireEvent.change(selector, { target: { value: 'next-model' } });
       await waitFor(() => expect(update).toHaveBeenCalled());
       expect(mutate.mock.calls[0]?.[0]).toMatchObject({ action: 'model', value: { tools, images: true } });
@@ -163,7 +172,7 @@ describe('PartnerQuickCard directory presentation', () => {
     window.asteriumAgents = { apiConnectionsGet: async () => config, apiConnectionsMutate: mutate, listApiModels: async () => [{ id: 'saved-model' }] } as never;
     try {
       const update = vi.fn(); render(<PartnerQuickCard partner={{ ...apiPartner, provider: 'openai', credentialRef: 'synthetic-ref' }} onUpdatePartner={update} onUpdateWorkspaceGrants={vi.fn()} />);
-      const selector = screen.getByRole('combobox', { name: '选择 API 模型' }); fireEvent.focus(selector); await screen.findByRole('option', { name: 'saved-model' });
+      const selector = screen.getByRole('combobox', { name: '选择伙伴模型' }); fireEvent.focus(selector); await screen.findByRole('option', { name: 'saved-model' });
       fireEvent.change(selector, { target: { value: 'saved-model' } }); await waitFor(() => expect(update).toHaveBeenCalled());
       expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ action: 'model', value: expect.objectContaining({ images }) }));
     } finally { window.asteriumAgents = oldBridge; }
@@ -192,7 +201,7 @@ describe('PartnerQuickCard directory presentation', () => {
         { grantId: 'grant-primary', displayPath: 'K:\\API主目录' },
         { grantId: 'grant-extra', displayPath: 'K:\\新增子目录' },
       ], 'grant-primary'));
-      expect(screen.getByText('子目录已添加；API 伙伴主工作目录保持不变')).toBeInTheDocument();
+      expect(screen.getByText('子目录已添加；直连伙伴主工作目录保持不变')).toBeInTheDocument();
     } finally {
       window.asteriumAgents = originalAgents;
     }

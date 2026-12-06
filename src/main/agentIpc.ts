@@ -1,4 +1,9 @@
-import { app, safeStorage, session, shell, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, net, safeStorage, session, shell, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from 'electron';
+import { ChatGptOAuthService } from './oauth/ChatGptOAuthService';
+import { ChatGptOAuthStore } from './oauth/ChatGptOAuthStore';
+import { OAUTH_CREDENTIAL_PREFIX } from './security/CredentialStore';
+import { isChatGptOAuthReference } from '../shared/chatGptOAuth';
+import { registerChatGptOAuthIpc } from './ipc/chatGptOAuthIpc';
 import path from 'node:path';
 import type { ExistingThreadConnectionStatus, PartnerWorkspaceState, SendMessageCommand } from '../shared/agentProtocol';
 import { DESKTOP_IPC as AGENT_IPC, DESKTOP_INVOKE_CHANNELS } from '../shared/desktopIpc';
@@ -47,6 +52,7 @@ import { registerExtensionsIpc } from './ipc/extensionsIpc';
 import { registerGeneralSettingsIpc } from './ipc/generalSettingsIpc';
 import { registerAntigravityIpc } from './ipc/antigravityIpc';
 import { AntigravityInstallation } from './runtime/AntigravityInstallation';
+import { AntigravityModelService } from './runtime/AntigravityModelService';
 import { registerCodexRuntimeQueryIpc, registerLocalRuntimeDetectionIpc } from './ipc/localRuntimeIpc';
 import { registerMemoryArchiveIpc } from './ipc/memoryArchiveIpc';
 import { registerMemoryBackupExportIpc, registerMemoryBackupImportIpc } from './ipc/memoryBackupIpc';
@@ -379,7 +385,12 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   function withDelegationChatPriority<T>(conversationId: string, start: () => Promise<T>) {
     return delegationHandles.delivery ? delegationHandles.delivery.withUserPriority(conversationId, start) : start();
   }
-  const configuredApiOptions = createApiRuntimeConfiguration(credentials);
+  const chatGptOAuth = new ChatGptOAuthService(new ChatGptOAuthStore(() => path.join(app.getPath('userData'), 'chatgpt-oauth.v1.json'), credentials.forNamespace(OAUTH_CREDENTIAL_PREFIX)), url => shell.openExternal(url), (input, init) => net.fetch(input instanceof URL ? input.href : input, init));
+  const configuredApiOptions = createApiRuntimeConfiguration(credentials, chatGptOAuth);
+  const apiCredentialAccess = {
+    save: credentials.save.bind(credentials), delete: credentials.delete.bind(credentials),
+    has: async (ref: string) => isChatGptOAuthReference(ref) ? (await chatGptOAuth.status()).accounts.some(a => a.id === ref && a.connected) : credentials.has(ref),
+  };
   const contextHandoff = new ContextHandoffService(singleChatMessages, studioRooms, id => {
     const partner = studioRuntimeCatalog.partner(id);
     return Boolean(partner?.available && (partner.runtime.kind === 'local' || partner.runtime.kind === 'api'));
@@ -796,7 +807,18 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     diaryScheduler,
     sendEvent,
   });
-  registerAntigravityIpc(ipcMain, antigravityInstallation, requireSender);
+  const antigravityModels = new AntigravityModelService();
+  registerAntigravityIpc(ipcMain, antigravityInstallation, requireSender, async ({ partnerId }) => {
+    const partner = studioRuntimeCatalog.partner(partnerId);
+    // Antigravity remains unavailable to studio tools. Query only its metadata,
+    // using an existing local partner's authorized workspace, never a UI path.
+    if (partner?.sourceMode !== 'local_cli') throw new Error('LOCAL_PARTNER_REQUIRED');
+    const grants = await partnerWorkspaces.grantIds(partnerId);
+    const rootId = grants?.cwdGrantId;
+    const cwd = rootId && await resolveWorkspaceGrant(rootId);
+    if (!cwd) throw new Error('PARTNER_ROOT_GRANT_REQUIRED');
+    return antigravityModels.list(await antigravityInstallation.executable(), cwd, antigravityInstallation.dataDirectory, await antigravityProxy());
+  });
   registerLocalRuntimeDetectionIpc(
     ipcMain,
     refreshClaudeInstallation,
@@ -837,9 +859,10 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
 
   registerPartnerWorkspaceIpc(ipcMain, partnerWorkspaces, requireSender);
 
-  registerApiCredentialIpc(ipcMain, credentials, apiConnections, requireSender);
+  registerApiCredentialIpc(ipcMain, apiCredentialAccess, apiConnections, requireSender);
+  registerChatGptOAuthIpc(ipcMain, chatGptOAuth, requireSender);
 
-  registerApiConnectionsIpc(ipcMain, apiConnections, credentials, requireSender);
+  registerApiConnectionsIpc(ipcMain, apiConnections, apiCredentialAccess, requireSender);
   const disposeApiConnectionProbe = registerApiConnectionProbeIpc(ipcMain, { apiConnections, apiProviders, configuredApiOptions }, requireSender);
 
   registerWebSearchCredentialIpc(ipcMain, credentials, BRAVE_SEARCH_CREDENTIAL_REF, requireSender);
@@ -889,7 +912,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
 
   registerApiMessageIpc(ipcMain, { contextHandoff, withDelegationChatPriority, startApiRuntime, isAttachmentCapabilities }, requireSender);
 
-  registerApiModelListIpc(ipcMain, { apiProviders, apiConnections, credentials, configuredApiOptions }, requireSender);
+  registerApiModelListIpc(ipcMain, { apiProviders, apiConnections, credentials, configuredApiOptions, chatGptOAuth }, requireSender);
 
   const existingThreads = createExistingThreadService({
     credentials, bridgeCursors, existingThreadWatches, messageAttachments, protectedRoots, hydrateManagedRuntimeProfile,
@@ -962,6 +985,8 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     unsubscribeAutomationWriters();
     unsubscribeAutomations();
     disposeApiConnectionProbe();
+    chatGptOAuth.dispose();
+    antigravityModels.dispose();
     await studioWakeControl.dispose();
     await studioMcpStartup;
     await studioMcpHost.dispose();

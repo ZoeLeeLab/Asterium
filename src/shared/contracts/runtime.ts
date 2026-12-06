@@ -155,6 +155,7 @@ export interface SendMessageCommand extends CommandBase {
     permissionMode: PermissionMode;
     planMode: PlanMode;
     codexModel?: import('../codexModels').CodexModelSelection;
+    antigravityModel?: import('../antigravityModels').AntigravityModelSelection;
   };
 }
 

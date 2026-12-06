@@ -19,7 +19,7 @@ const localCapabilities: BuiltInCapability[] = [
   { id: 'codex-threads', title: '接回 Codex 线程', summary: '导入并续聊本机已有的 Codex 线程。', origin: '来自 Codex', detail: '选择已有线程后按其原生会话标识续聊。星丛可在已连接的线程历史中搜索。' },
   { id: 'codex-model', title: '单聊模型与思考强度', summary: '在伙伴卡里按对话调整模型和思考强度。', origin: '来自 Codex', detail: '模型选项由当前绑定的 Codex 运行时提供。更新后从下一轮开始使用。' },
   { id: 'claude-session', title: '导入 Claude Code 会话', summary: '选择本机的一条已有会话继续。', origin: '来自 Claude Code', detail: '从已授权的会话文件导入，后续对话继续交给同一个原生会话。' },
-  { id: 'antigravity-acp', title: 'Antigravity 文字会话', summary: '通过官方 ACP 接入开始文字对话。', origin: '来自 Antigravity', detail: '登录由官方 agy 管理。星丛在这里展示新建文字会话与停止回复的接入。' },
+  { id: 'antigravity-acp', title: 'Antigravity 文字会话', summary: '通过官方 ACP 接入开始文字对话。', origin: '来自 Antigravity', detail: '登录由官方 agy 管理。支持文字对话、停止回复和按对话选择官方模型，并同步右侧当前模型。官方返回思考片段时显示思考状态，详情默认折叠、展开后解析。此接入暂未开放工具执行。' },
 ];
 
 const reportedCapabilities = [

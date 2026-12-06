@@ -8,6 +8,8 @@ import type { ClaudeInstallation } from '../../src/main/adapters/ClaudeCodeAdapt
 import type { CodexInstallation } from '../../src/main/adapters/CodexCliAdapter';
 import { PartnerProfileStore } from '../../src/main/partner/PartnerProfileStore';
 import { PartnerRuntimeFactory } from '../../src/main/runtime/PartnerRuntimeFactory';
+import { AntigravityInstallation } from '../../src/main/runtime/AntigravityInstallation';
+import { AntigravityModelService } from '../../src/main/runtime/AntigravityModelService';
 import { WorkspaceGrantStore } from '../../src/main/security/WorkspaceGrantStore';
 import { AGENT_PROTOCOL_VERSION } from '../../src/shared/agentProtocol';
 import type { PartnerEvent, SendMessageCommand } from '../../src/shared/agentProtocol';
@@ -33,11 +35,46 @@ vi.mock('electron', () => ({
   dialog: {},
   safeStorage: {},
   shell: {},
+  session: { defaultSession: { resolveProxy: async () => 'DIRECT' } },
 }));
 vi.mock('../../src/main/adapters/ClaudeCodeAdapter', async importOriginal => ({
   ...await importOriginal<typeof import('../../src/main/adapters/ClaudeCodeAdapter')>(),
   detectClaudeCode: fixture.detectClaude,
 }));
+
+it('queries Antigravity metadata only with an existing local partner and its authorized workspace', async () => {
+  const { registerAgentIpc } = await import('../../src/main/agentIpc');
+  const root = await mkdtemp(path.join(os.tmpdir(), 'asterium-antigravity-model-ipc-'));
+  fixture.userData = path.join(root, 'profile');
+  const cwd = path.join(root, 'workspace');
+  await Promise.all([mkdir(fixture.userData), mkdir(cwd)]);
+  const grant = await new WorkspaceGrantStore(path.join(fixture.userData, 'workspace-grants.v1.json')).add(cwd);
+  const sender = { send: vi.fn() };
+  const window = { webContents: sender, isDestroyed: () => false } as unknown as BrowserWindow;
+  type Handler = (event: { sender: object }, value?: unknown) => Promise<unknown>;
+  const handlers = new Map<string, Handler>();
+  const ipcMain = { handle: (channel: string, handler: Handler) => handlers.set(channel, handler), removeHandler: (channel: string) => handlers.delete(channel) } as unknown as IpcMain;
+  const executable = vi.spyOn(AntigravityInstallation.prototype, 'executable').mockResolvedValue('fixture-agy');
+  const list = vi.spyOn(AntigravityModelService.prototype, 'list').mockResolvedValue({ models: [{ model: 'fixture-model', displayName: 'Fixture' }] });
+  const dispose = registerAgentIpc(ipcMain, () => window, { environment: { profile: 'autotest', label: 'Fixture', userDataDirectory: fixture.userData,
+    projectsDirectory: path.join(root, 'projects'), temporaryDirectory: root, appUserModelId: 'Asterium.Test', allowStartup: false, allowUpdates: false, restoreBackgroundServices: false, mcpPort: 0 } });
+  const invoke = (channel: string, value: unknown) => handlers.get(channel)!({ sender }, value);
+  const query = 'asterium:agent:list-antigravity-models';
+  try {
+    await expect(invoke(query, { partnerId: 'unknown' })).rejects.toThrow('LOCAL_PARTNER_REQUIRED');
+    await invoke('asterium:agent:save-partner-profile', {
+      partnerId: 'fixture-antigravity', sourceMode: 'local_cli', connectionSettings: { adapterType: 'antigravity_acp' },
+      publicIdentity: { displayName: '合成伙伴', mentionName: '合成伙伴', introduction: '', expertise: '' },
+      management: { memoryMode: 'self_managed', personality: false, userProfile: false },
+    });
+    await expect(invoke(query, { partnerId: 'fixture-antigravity' })).rejects.toThrow('PARTNER_ROOT_GRANT_REQUIRED');
+    expect(list).not.toHaveBeenCalled();
+    await invoke('asterium:agent:sync-partner-workspace', { partnerId: 'fixture-antigravity', cwdGrantId: grant.grantId, workspaceGrantIds: [] });
+    await expect(invoke(query, { partnerId: 'fixture-antigravity', cwd: 'untrusted-path' })).resolves.toMatchObject({ models: [{ model: 'fixture-model' }] });
+    expect(list).toHaveBeenCalledWith('fixture-agy', cwd, path.join(fixture.userData, 'antigravity-acp'), undefined);
+  } finally { await dispose(); executable.mockRestore(); list.mockRestore(); await testRm(root, { recursive: true, force: true }); }
+  expect(handlers.has(query)).toBe(false);
+});
 vi.mock('../../src/main/adapters/CodexCliAdapter', async importOriginal => ({
   ...await importOriginal<typeof import('../../src/main/adapters/CodexCliAdapter')>(),
   detectCodexCli: fixture.detectCodex,

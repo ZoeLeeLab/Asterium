@@ -56,6 +56,8 @@ import { Brand, MainHeader } from '../components/layout/AppNavigation';
 import { Avatar } from '../components/ui/Avatar';
 import { Composer } from '../components/ui/Composer';
 import { CodexModelPicker } from '../components/ui/CodexModelPicker';
+import { AntigravityModelPicker } from '../components/ui/AntigravityModelPicker';
+import { partnerSourceLabels } from '../app/partnerConnectionPresentation';
 import { Modal } from '../components/ui/Modal';
 import { FileDeletionModal } from '../components/ui/FileDeletionModal';
 import { DiaryModal } from '../components/diary/DiaryModal';
@@ -101,6 +103,7 @@ export function ChatPage() {
     setConversationPermissionMode,
     setConversationPlanMode,
     setConversationCodexModel,
+    setConversationAntigravityModel,
     prepareConversationWorkspace,
     sendChatMessage,
     retryCodexMessage,
@@ -370,7 +373,7 @@ export function ChatPage() {
   const apiRuntimeControls = Boolean(activePartner?.sourceMode === 'api_partner' && !activePartner.isPrototype && activePartner.configured);
   const runtimeControls = localNativeControls || apiRuntimeControls;
   const permissionDisabledReason = runtimeControls ? undefined : activePartner?.sourceMode === 'api_partner'
-    ? '请先完成 API 伙伴配置'
+    ? '请先完成直连伙伴配置'
     : '接回伙伴只展示对方实际提供的审批事件';
   const automaticPermissionAvailable = Boolean(apiRuntimeControls || (localNativeControls && activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'codex_cli'));
   const planAvailable = Boolean(runtimeControls);
@@ -382,7 +385,7 @@ export function ChatPage() {
           : workspaceMismatch ? '请先处理当前对话的工作区变更'
             : pendingGuidance ? '请先处理暂存的中途消息' : undefined;
   const planDisabledReason = activePartner?.sourceMode === 'api_partner'
-    ? '请先完成 API 伙伴配置'
+    ? '请先完成直连伙伴配置'
     : '当前伙伴不提供可控制的原生 Plan';
   const canStageGuidance = Boolean(activeConversation?.activeRun
     && (apiRuntimeControls || localNativeControls));
@@ -1199,7 +1202,7 @@ export function ChatPage() {
                 <div className={`partner-heading ${selected ? 'active' : ''}`}>
                   <button type="button" className="partner-select" onClick={() => togglePartnerGroup(partner.id, collapsed)} aria-expanded={!collapsed} aria-label={`${collapsed ? '展开' : '收起'} ${partner.publicIdentity.displayName} 的对话`}>
                     <Avatar partnerId={partner.id} name={partner.publicIdentity.displayName} src={partner.publicIdentity.avatarDataUrl} accent={partner.accent} size="sm" source={partner.sourceMode} selected={selected} />
-                    <span><strong>{partner.publicIdentity.displayName}</strong><small>{partner.isRemoved ? '伙伴已移除' : partner.isPrototype ? '未连接' : partner.sourceMode === 'api_partner' ? 'API 伙伴' : '本地伙伴'}</small></span>
+                    <span><strong>{partner.publicIdentity.displayName}</strong><small>{partner.isRemoved ? '伙伴已移除' : partner.isPrototype ? '未连接' : partnerSourceLabels[partner.sourceMode]}</small></span>
                   </button>
                   {!partner.isRemoved && partner.sourceMode !== 'existing_thread' && <button className="icon-button" type="button" onClick={() => createPartnerConversation(partner.id)} title={`直接新建和 ${partner.publicIdentity.displayName} 的对话`} aria-label={`直接新建和 ${partner.publicIdentity.displayName} 的对话`}><Plus size={18} /></button>}
                   {partner.isRemoved && conversations.length > 0 && <button className="icon-button" type="button" onClick={() => { setPartnerArchiveTargetId(partner.id); setOverlay('archive-partner'); }} title={`归档 ${partner.publicIdentity.displayName} 及其全部对话`} aria-label={`归档 ${partner.publicIdentity.displayName} 及其全部对话`}><Archive size={17} /></button>}
@@ -1487,7 +1490,13 @@ export function ChatPage() {
               currentModel={activeConversation.runtimeModel?.model}
               disabled={Boolean(partnerRemoved || activeConversation.isDisabled || nativeThreadUnavailable || compacting)}
               onChange={selection => setConversationCodexModel(activeConversation.id, selection)}
-            /> : undefined}
+            /> : activeConversation && activePartner?.sourceMode === 'local_cli' && activePartner.connectionKind === 'local_antigravity'
+              && window.asteriumAgents?.listAntigravityModels ? <AntigravityModelPicker
+                key={`${activePartner.id}:${activeConversation.id}`}
+                partnerId={activePartner.id} selection={activeConversation.antigravityModel}
+                disabled={Boolean(partnerRemoved || activeConversation.isDisabled || activeConversation.activeRun)}
+                onChange={selection => setConversationAntigravityModel(activeConversation.id, selection)}
+              /> : undefined}
         />
         <section className={`side-section${collapsedResourceSections.artifacts ? ' side-section--collapsed' : ''}`}>
           <header><button className="side-section-toggle" type="button" aria-expanded={!collapsedResourceSections.artifacts} aria-controls="chat-artifact-list" aria-label={`${collapsedResourceSections.artifacts ? '展开' : '折叠'}文件与交付`} onClick={() => toggleResourceSection('artifacts')}><span><FileText size={20} />文件与交付</span>{collapsedResourceSections.artifacts ? <ChevronRight size={17} /> : <ChevronDown size={17} />}</button></header>

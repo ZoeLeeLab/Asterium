@@ -1,4 +1,5 @@
 import { isCodexModelSelection } from './codexModels';
+import { isAntigravityModelSelection } from './antigravityModels';
 import { AGENT_PROTOCOL_VERSION, type AgentCommand, type JsonValue, type PartnerEvent } from './agentProtocol';
 import { MAX_MESSAGE_ATTACHMENT_BYTES } from './contracts/attachments';
 
@@ -123,7 +124,8 @@ function isExecution(value: unknown) {
   return isRecord(value)
     && ['read_only', 'manual', 'automatic', 'full'].includes(String(value.permissionMode))
     && (value.planMode === 'default' || value.planMode === 'plan')
-    && (value.codexModel === undefined || isCodexModelSelection(value.codexModel));
+    && (value.codexModel === undefined || isCodexModelSelection(value.codexModel))
+    && (value.antigravityModel === undefined || isAntigravityModelSelection(value.antigravityModel));
 }
 
 function isMessageAttachments(value: unknown) {

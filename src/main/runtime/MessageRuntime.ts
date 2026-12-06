@@ -103,6 +103,8 @@ export function createMessageRuntime(dependencies: Dependencies) {
       || request.command.attachments?.length || request.command.contextHandoff || request.command.forkFromTurnId)) throw new Error('ANTIGRAVITY_TEXT_ONLY');
     if (request.command.execution?.codexModel && (request.adapterType !== 'codex_cli'
       || (request.command.route && request.command.route.scope !== 'single'))) throw new Error('CODEX_MODEL_SELECTION_UNAVAILABLE');
+    if (request.command.execution?.antigravityModel && (request.adapterType !== 'antigravity_acp'
+      || (request.command.route && request.command.route.scope !== 'single'))) throw new Error('ANTIGRAVITY_MODEL_SELECTION_UNAVAILABLE');
     const imported = !request.command.route || request.command.route.scope === 'single'
       ? await importedCodexBinding(request.command.partnerId, request.command.conversationId, request.command.sessionId) : undefined;
     const importedDirectory = imported && await availableImportedDirectory(imported.workspace.directory, imported.workspace.canonicalDirectory);

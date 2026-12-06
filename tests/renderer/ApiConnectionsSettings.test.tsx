@@ -28,6 +28,54 @@ function Form({ value = initial, onChange = () => undefined, submit = () => unde
 }
 
 describe('API partner site configuration', () => {
+  it('keeps OAuth accounts in their own cards, reuses authorization and never asks for an API Key', async () => {
+    const { list, save } = setup();
+    const account = { id: 'chatgpt-oauth-00000000-0000-4000-8000-000000000001', label: 'ChatGPT · 合成账号 · 0001', connected: true };
+    const status = { accounts: [account], phase: 'idle' as const };
+    const begin = vi.fn(async () => ({ ...status, phase: 'waiting' as const }));
+    window.asteriumAgents!.chatGptOAuth = { status: async () => status, begin, cancel: async () => ({ ...status, phase: 'cancelled' }), signOut: async () => status, manageUsage: async () => status };
+    render(<Form />);
+    fireEvent.click(await screen.findByRole('button', { name: account.label }));
+    const panel = screen.getByRole('region', { name: 'ChatGPT 授权' });
+    const accountRow = within(panel).getByLabelText('当前登录账号');
+    expect(accountRow).toHaveTextContent('合成账号 · 0001');
+    expect(within(panel).getByText('已连接')).toBeInTheDocument();
+    const login = within(panel).getByRole('button', { name: 'Continue with ChatGPT' });
+    const modelField = within(panel).getByRole('combobox', { name: '模型' });
+    const advanced = within(panel).getByText('高级模型设置');
+    const signOut = within(panel).getByRole('button', { name: '退出此账号' });
+    const usage = within(panel).getByRole('button', { name: '管理 ChatGPT 用量' });
+    expect(usage.parentElement).toBe(within(panel).getByRole('button', { name: '拉取模型' }).parentElement);
+    expect(usage.closest('footer')).toBeNull();
+    for (const [before, after] of [[login, accountRow], [accountRow, modelField], [modelField, advanced], [advanced, signOut]]) {
+      expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(screen.queryByLabelText('API Key')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '编辑自定义站点' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '拉取模型' }));
+    await screen.findByRole('option', { name: 'model-a' });
+    expect(list).toHaveBeenCalledWith('responses', 'https://api.openai.com/v1', account.id, undefined, undefined);
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('高级模型设置'));
+    expect(screen.queryByLabelText('温度')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with ChatGPT' }));
+    await waitFor(() => expect(begin).toHaveBeenCalledWith(account.id));
+    expect(await screen.findByRole('button', { name: '取消登录' })).toBeInTheDocument();
+  });
+  it('keeps remote revocation warnings visible after signing out', async () => {
+    setup();
+    const account = { id: 'chatgpt-oauth-00000000-0000-4000-8000-000000000001', label: 'ChatGPT · 合成账号', connected: true };
+    const status = { accounts: [account], phase: 'idle' as const };
+    window.asteriumAgents!.chatGptOAuth = {
+      status: async () => status, begin: async () => status, cancel: async () => status, manageUsage: async () => status,
+      signOut: async () => ({ accounts: [{ ...account, connected: false }], phase: 'idle', message: '本机已退出，未能确认远端撤销。请在 ChatGPT 设置中断开星丛。' }),
+    };
+    render(<Form />);
+    fireEvent.click(await screen.findByRole('button', { name: account.label }));
+    fireEvent.click(screen.getByRole('button', { name: '退出此账号' }));
+    await screen.findByText(/本机已退出，未能确认远端撤销/);
+    expect(screen.queryByRole('button', { name: '退出此账号' })).not.toBeInTheDocument();
+  });
   it('loads the saved DeepSeek site in StrictMode and saves default-on image input with its existing credential', async () => {
     const saved = { ...apiSitePreset('preset-deepseek')!, credentialRef: 'existing-deepseek-key' };
     const previous = { ...newApiModel(saved, 'deepseek-existing'), id: 'first-model' };

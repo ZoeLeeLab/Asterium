@@ -132,6 +132,7 @@ export interface AsteriumAgentsApi {
   compactSession?: (request: import('./sessionCompaction').SessionCompactRequest) => Promise<import('./sessionCompaction').SessionCompactResult>;
   detectAntigravity?: () => Promise<import('./agentProtocol').AntigravityDetectionResult>;
   chooseAntigravity?: () => Promise<import('./agentProtocol').AntigravityDetectionResult | undefined>;
+  listAntigravityModels?: (request: import('./antigravityModels').AntigravityModelListRequest) => Promise<import('./antigravityModels').AntigravityModelCatalog>;
   detectClaude: () => Promise<ClaudeDetectionResult>;
   detectCodex?: () => Promise<CodexDetectionResult>;
   listCodexModels?: (request: import('./codexModels').CodexModelListRequest) => Promise<import('./codexModels').CodexModelOption[]>;
@@ -158,6 +159,7 @@ export interface AsteriumAgentsApi {
   resolveAuthorization?: (command: ResolveAuthorizationCommand) => Promise<void>;
   resolveUserInput?: (command: ResolveUserInputCommand) => Promise<void>;
   apiConnectionsGet?: () => Promise<import('./apiConnections').ApiConfiguration>;
+  chatGptOAuth?: import('./chatGptOAuth').ChatGptOAuthBridge;
   apiConnectionsProbe?: (modelId: string, tools?: boolean) => Promise<{ text: string; toolCall: boolean }>;
   apiConnectionsCancelProbe?: (modelId: string) => Promise<void>;
   apiConnectionsMutate?: (request: import('./apiConnections').ApiConfigurationMutation) => Promise<import('./apiConnections').ApiConfiguration>;

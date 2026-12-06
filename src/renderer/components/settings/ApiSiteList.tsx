@@ -10,7 +10,9 @@ const siteLogos: Partial<Record<string, string>> = {
   'preset-siliconflow': siliconFlowLogo,
 };
 
-export function ApiSiteList({ presets, customSites, selectedId, editing, onSelect, onAdd }: {
+export function ApiSiteList({ presets, customSites, selectedId, editing, onSelect, onAdd, oauthSites = [], onAddOAuth }: {
+  oauthSites?: ApiService[];
+  onAddOAuth?: () => void;
   presets: ApiService[];
   customSites: ApiService[];
   selectedId: string;
@@ -18,8 +20,8 @@ export function ApiSiteList({ presets, customSites, selectedId, editing, onSelec
   onSelect: (service: ApiService) => void;
   onAdd: () => void;
 }) {
-  const card = (site: ApiService, custom = false) => {
-    const auth = site.settings?.auth === 'none' ? '无需 Key' : 'API Key';
+  const card = (site: ApiService, custom = false, oauth = false) => {
+    const auth = oauth ? 'OAuth' : site.settings?.auth === 'none' ? '无需 Key' : 'API Key';
     const saved = auth === 'API Key' && Boolean(site.credentialRef);
     const logo = custom ? undefined : siteLogos[site.id];
     return <button className="api-site-card" type="button" key={site.id} aria-label={site.name}
@@ -40,7 +42,8 @@ export function ApiSiteList({ presets, customSites, selectedId, editing, onSelec
   return <nav className="api-site-panel" aria-label="API 站点">
     <section aria-label="OAuth 登录">
       <h3>OAuth 登录</h3>
-      <small>暂无可用站点</small>
+      <div className="api-site-grid">{oauthSites.map(site => card(site, false, true))}</div>
+      {onAddOAuth ? <button className="secondary-button api-site-add" type="button" disabled={editing} onClick={onAddOAuth}><Plus size={15} />{oauthSites.length ? '添加 ChatGPT 账号' : 'ChatGPT'}</button> : <small>暂无可用站点</small>}
     </section>
     <section aria-label="API Key 连接">
       <h3>API Key 连接</h3>

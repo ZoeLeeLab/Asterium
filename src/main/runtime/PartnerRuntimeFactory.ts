@@ -25,6 +25,8 @@ import type { ConversationAttachmentStore } from '../security/ConversationAttach
 import type { CredentialStore } from '../security/CredentialStore';
 
 export interface ApiRuntimeRequest {
+  chatGptPlan?: boolean;
+  fetcher?: typeof fetch;
   command: SendMessageCommand;
   provider: ApiPartnerConnection['provider'];
   endpoint: string;
@@ -100,6 +102,8 @@ export class PartnerRuntimeFactory {
       endpoint: request.endpoint,
       model: request.model,
       apiKey: request.apiKey,
+      chatGptPlan: request.chatGptPlan,
+      fetcher: request.fetcher,
       bindingKey: request.bindingKey,
       toolsEnabled: request.toolsEnabled,
       requestSettings: request.requestSettings,
