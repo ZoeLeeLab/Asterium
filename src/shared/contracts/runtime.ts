@@ -245,6 +245,8 @@ export interface SessionBoundEvent extends AdapterEventBase {
   toolProtocolVersion?: number;
   model?: string;
   modelSource?: 'runtime' | 'native_thread';
+  /** Present only for adapters reporting verified session permission choices. */
+  nativePermissionModes?: PermissionMode[];
 }
 
 export interface MessageAcceptedEvent extends AdapterEventBase {

@@ -20,6 +20,8 @@ export class AntigravityPermissions {
 
   request(params: Record<string, unknown>): Promise<Record<string, unknown>> {
     if (this.closed || params.sessionId !== this.sessionId) return Promise.resolve(cancelled());
+    const tool = record(params.toolCall);
+    if (typeof tool?.toolCallId !== 'string' || !tool.toolCallId || tool.toolCallId.length > 512) return Promise.resolve(cancelled());
     const options: Options = [];
     for (const value of Array.isArray(params.options) ? params.options : []) {
       const option = record(value);
@@ -30,6 +32,15 @@ export class AntigravityPermissions {
     }
     if (!options.length || options.length > 16 || new Set(options.map(option => option.optionId)).size !== options.length
       || this.queue.length >= 32) return Promise.resolve(cancelled());
+    if (this.command.execution?.permissionMode === 'read_only' && !['read', 'search', 'think'].includes(String(record(params.toolCall)?.kind))) {
+      this.denied = true;
+      const reject = options.find(option => option.kind === 'reject_once');
+      return Promise.resolve(reject ? { outcome: { outcome: 'selected', optionId: reject.optionId } } : cancelled());
+    }
+    if (this.command.execution?.permissionMode === 'full') {
+      const allow = options.find(option => option.kind === 'allow_once');
+      return Promise.resolve(allow ? { outcome: { outcome: 'selected', optionId: allow.optionId } } : cancelled());
+    }
     return new Promise(resolve => {
       this.queue.push({ id: `antigravity-auth-${randomUUID()}`, options, tool: record(params.toolCall) ?? {}, resolve });
       if (this.queue.length === 1) this.show();

@@ -214,6 +214,8 @@ export function isPartnerEvent(value: unknown): value is PartnerEvent {
   if (!validBase) return false;
   switch (value.type) {
     case 'session.bound': return typeof value.isNew === 'boolean'
+      && (value.nativePermissionModes === undefined || (Array.isArray(value.nativePermissionModes) && value.nativePermissionModes.length <= 4
+        && value.nativePermissionModes.every(mode => ['read_only', 'manual', 'automatic', 'full'].includes(String(mode)))))
       && (value.toolProtocolVersion === undefined || (Number.isSafeInteger(value.toolProtocolVersion) && (value.toolProtocolVersion as number) > 0));
     case 'message.accepted': return true;
     case 'guidance.applied': return value.connectionSource === 'api_partner' && hasString(value, 'guidanceClientMessageId')

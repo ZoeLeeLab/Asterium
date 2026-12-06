@@ -260,7 +260,7 @@ export class ConversationAttachmentStore {
     }));
   }
 
-  async prepareSend(command: SendMessageCommand, protectedRoots: readonly string[]) {
+  async prepareSend(command: SendMessageCommand, protectedRoots: readonly string[], preserveLocalReferences = false) {
     const allowReferences = (command.connectionSource === 'local_cli' || command.connectionSource === 'existing_thread' || command.connectionSource === 'api_partner')
       && (!command.route || command.route.scope === 'single');
     const attachments = await this.canonicalize(command.conversationId, command.attachments, allowReferences ? command.messageId : undefined);
@@ -271,7 +271,7 @@ export class ConversationAttachmentStore {
       await assertCanonicalPathOutsideProtectedRoots(source, protectedRoots);
       return source;
     }));
-    if (command.connectionSource === 'api_partner') return { ...command, attachments };
+    if (command.connectionSource === 'api_partner' || preserveLocalReferences) return { ...command, attachments };
     const pathsText = ['本地文件路径', ...paths.map(source => `- ${source}`)].join('\n');
     const text = [command.content.text, pathsText].filter(Boolean).join('\n\n');
     if (command.connectionSource === 'existing_thread' && text.length > 8_000) throw new Error('CYBERBOSS_CHAT_TEXT_TOO_LONG');

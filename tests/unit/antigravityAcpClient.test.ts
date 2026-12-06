@@ -3,22 +3,37 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AntigravityAcpClient } from '../../src/main/adapters/AntigravityAcpClient';
+import type { PermissionMode } from '../../src/shared/agentProtocol';
+import { ANTIGRAVITY_READ_ONLY_DENY } from '../../src/main/adapters/AntigravityPermissionPolicy';
 
 const fixture = vi.hoisted(() => ({ spawn: vi.fn() }));
 vi.mock('node:child_process', () => ({ spawn: fixture.spawn }));
 afterEach(() => { vi.useRealTimers(); fixture.spawn.mockReset(); });
 
-function connection(native = false, dataDirectory: string | undefined = undefined) {
+function connection(native = false, dataDirectory: string | undefined = undefined, mode: PermissionMode = 'manual') {
   const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() });
   fixture.spawn.mockReturnValue(child);
   const sent: Record<string, unknown>[] = [];
   child.stdin.on('data', data => sent.push(JSON.parse(data.toString())));
-  const client = new AntigravityAcpClient('synthetic-agy', '.', dataDirectory, undefined, native);
+  const client = new AntigravityAcpClient('synthetic-agy', '.', dataDirectory, undefined, native, mode);
   const receive = (message: Record<string, unknown>) => child.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n');
   return { client, child, receive, sent };
 }
 
 describe('ACP connection policy and asynchronous requests', () => {
+  it('scopes Full and read-only flags to the negotiated conversation while keeping metadata restrictions', () => {
+    for (const [native, mode] of [[true, 'full'], [true, 'read_only'], [false, 'full'], [true, 'manual']] as const) {
+      const { client } = connection(native, undefined, mode);
+      const args = fixture.spawn.mock.calls.at(-1)![1] as string[];
+      expect(args.includes('--dangerously-skip-permissions')).toBe(native && mode === 'full');
+      const settings = JSON.parse(args[1]);
+      expect(settings.useG1Credits).toBe(false);
+      if (native && mode === 'read_only') expect(settings.permissions.deny).toEqual(ANTIGRAVITY_READ_ONLY_DENY);
+      if (!native) expect(settings.permissions.deny).toContain('read_file(*)');
+      if (native && mode === 'manual') expect(settings.permissions).toBeUndefined();
+      client.close();
+    }
+  });
   it('leaves account and personal configuration discovery to the official CLI by default', () => {
     const product = connection(true);
     expect(fixture.spawn.mock.calls[0][1]).not.toContain('--gemini-dir');

@@ -1,5 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import type { PermissionMode } from '../../shared/agentProtocol';
+import { ANTIGRAVITY_READ_ONLY_DENY } from './AntigravityPermissionPolicy';
 
 type RecordValue = Record<string, unknown>;
 export function record(value: unknown): RecordValue | undefined {
@@ -29,18 +31,19 @@ export class AntigravityAcpClient {
   onRequest?: (method: string, params: RecordValue) => Promise<RecordValue>;
   onClose?: () => void;
 
-  constructor(executable: string, cwd: string, dataDirectory?: string, proxy?: string, private readonly nativeApproval = false) {
+  constructor(executable: string, cwd: string, dataDirectory?: string, proxy?: string, private readonly nativeApproval = false, permissionMode: PermissionMode = 'manual') {
     // Default/probe/metadata connections retain their existing restrictive policy.
     // Only a negotiated conversation with a live permission owner opts in.
     const settings = { useG1Credits: false, ...(!nativeApproval ? { permissions: { deny: [
       'command(*)', 'unsandboxed(*)', 'read_file(*)', 'write_file(*)',
       'read_url(*)', 'execute_url(*)', 'download_url(*)', 'mcp(*)',
-    ] } } : {}) };
+    ] } } : permissionMode === 'read_only' ? { permissions: { deny: ANTIGRAVITY_READ_ONLY_DENY } } : {}) };
     this.child = spawn(executable, [
       '--settings', JSON.stringify(settings), 'acp',
       // Product connections use the official default. Explicit directory is for isolated harnesses only.
       ...(dataDirectory ? ['--gemini-dir', dataDirectory] : []),
       ...(!nativeApproval ? ['--include-default-customizations=false', '--sandbox'] : []),
+      ...(nativeApproval && permissionMode === 'full' ? ['--dangerously-skip-permissions'] : []),
     ], { cwd, windowsHide: true, env: antigravityEnvironment(proxy) });
     this.child.stderr.resume();
     const lines = createInterface({ input: this.child.stdout, crlfDelay: Infinity });

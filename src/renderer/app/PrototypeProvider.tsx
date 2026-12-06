@@ -328,7 +328,7 @@ function applyAgentEventToConversation(conversation: Conversation, event: Partne
   const runIds = Object.keys(eventSequences);
   for (const staleRunId of runIds.slice(0, Math.max(0, runIds.length - 32))) delete eventSequences[staleRunId];
   let next: Conversation = { ...conversation, eventSequences, lastRunId: event.runId, lastSequence: event.sequence, updatedAt: event.occurredAt };
-  if (event.type === 'session.bound') return { ...next, sessionId: event.sessionId, runtimeModel: boundModel(event) ?? next.runtimeModel, nativeThreadState: 'active', nativeThreadStateCheckedAt: event.occurredAt, nativeThreadNotice: undefined, ...(event.toolProtocolVersion ? { nativeToolProtocolVersion: event.toolProtocolVersion } : {}), activeRun: { runId: event.runId, clientMessageId: event.clientMessageId }, runNotice: undefined };
+  if (event.type === 'session.bound') return { ...next, sessionId: event.sessionId, ...(event.nativePermissionModes ? { nativePermissionModes: event.nativePermissionModes } : {}), runtimeModel: boundModel(event) ?? next.runtimeModel, nativeThreadState: 'active', nativeThreadStateCheckedAt: event.occurredAt, nativeThreadNotice: undefined, ...(event.toolProtocolVersion ? { nativeToolProtocolVersion: event.toolProtocolVersion } : {}), activeRun: { runId: event.runId, clientMessageId: event.clientMessageId }, runNotice: undefined };
   if (event.type === 'message.accepted') return { ...next, activeRun: { runId: event.runId, clientMessageId: event.clientMessageId } };
   if (event.type === 'guidance.applied') {
     const guidance = next.messages.find((message) => message.clientMessageId === event.guidanceClientMessageId && message.isGuidance);

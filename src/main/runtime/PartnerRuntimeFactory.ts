@@ -163,6 +163,13 @@ export class PartnerRuntimeFactory {
       if (!request.antigravityData) throw new Error('ANTIGRAVITY_CONFIGURATION_REQUIRED');
       return this.options.host.set(request.adapterKey, new AntigravityAdapter(
         request.executablePath, request.partnerRoot, undefined, request.antigravityData.proxy,
+        async (item, command) => {
+          const info = await this.options.attachments.inspect(item.id, command.conversationId);
+          if (!command.messageId || !info.sends.some(send => send.messageId === command.messageId)) throw new Error('ATTACHMENT_MESSAGE_MISMATCH');
+          return info.localReference
+            ? this.options.attachments.referencePathFor(item.id, command.conversationId, this.options.protectedRoots)
+            : this.options.attachments.pathFor(item.id, command.conversationId);
+        }, this.options.protectedRoots,
       ));
     }
     const resolveAttachment = (attachmentId: string, conversationId: string) => this.options.attachments.pathFor(attachmentId, conversationId);

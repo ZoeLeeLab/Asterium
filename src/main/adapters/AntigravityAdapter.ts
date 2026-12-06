@@ -9,6 +9,10 @@ import { AntigravityTurnStream } from './AntigravityTurnStream';
 
 import { AntigravityPermissions } from './AntigravityPermissions';
 import { AntigravityNativeEvents } from './AntigravityNativeEvents';
+import { antigravityPrompt, type AntigravityAttachmentResolver } from './AntigravityAttachments';
+import { AntigravityFileResults } from './AntigravityFileResults';
+import { AntigravityPermissionPolicy, antigravityPermissionProfile } from './AntigravityPermissionPolicy';
+import type { PermissionMode } from '../../shared/agentProtocol';
 
 interface ActiveTurn {
   runId: string;
@@ -18,7 +22,7 @@ interface ActiveTurn {
   permissions?: AntigravityPermissions;
 }
 
-type AntigravityPhase = 'connect' | 'initialize' | 'session/new' | 'session/load' | 'session/set_model' | 'session/prompt';
+type AntigravityPhase = 'connect' | 'initialize' | 'session/new' | 'session/load' | 'session/set_config_option' | 'session/set_model' | 'attachments' | 'session/prompt';
 // Native session setup includes extension discovery. It is separate from both
 // the short protocol handshake and the unbounded, user-cancellable prompt.
 const SESSION_SETUP_TIMEOUT = 60_000;
@@ -27,12 +31,15 @@ export class AntigravityAdapter implements PartnerAdapter {
   readonly connectionSource = 'local_cli' as const;
   readonly capabilities = {
     streamingText: true, cancellation: true, sessionResume: false, toolEvents: true,
-    fileEvents: false, authorizationBridge: true, nativeAuthorizationOptions: true, startFailureEvents: true, extensions: [],
+    fileEvents: true, authorizationBridge: true, nativeAuthorizationOptions: true, startFailureEvents: true, extensions: [],
   };
 
   private client?: AntigravityAcpClient;
   private sessionId?: string;
   private models: AntigravityModelCatalog = { models: [] };
+  private imageSupported = false;
+  private permissionPolicy?: AntigravityPermissionPolicy;
+  private permissionProfile?: ReturnType<typeof antigravityPermissionProfile>;
   private active?: ActiveTurn;
 
   constructor(
@@ -40,6 +47,8 @@ export class AntigravityAdapter implements PartnerAdapter {
     private readonly cwd: string,
     private readonly dataDirectory?: string,
     private readonly proxy?: string,
+    private readonly resolveAttachment?: AntigravityAttachmentResolver,
+    private readonly protectedRoots: readonly string[] = [],
   ) {}
 
   async *sendMessage(command: SendMessageCommand): AsyncIterable<PartnerEvent> {
@@ -58,20 +67,30 @@ export class AntigravityAdapter implements PartnerAdapter {
     let phase: AntigravityPhase = 'connect';
     try {
       if (this.active) throw new Error('ANTIGRAVITY_ACP_BUSY');
-      if (command.attachments?.length || command.contextHandoff || command.forkFromTurnId || (command.route && command.route.scope !== 'single')) {
+      if (command.contextHandoff || command.forkFromTurnId || (command.route && command.route.scope !== 'single')) {
         throw new Error('ANTIGRAVITY_TEXT_ONLY');
       }
       active = { runId, cancelled: false };
       this.active = active;
-      client = await this.connect(command.sessionId, next => { phase = next; });
+      const permissionMode = command.execution?.permissionMode ?? 'manual';
+      client = await this.connect(command.sessionId, permissionMode, next => { phase = next; });
       sessionId = this.sessionId!;
       yield event({ type: 'session.bound', isNew: !command.sessionId,
+        nativePermissionModes: this.permissionPolicy!.available(),
         ...(this.models.currentModel ? { model: this.models.currentModel, modelSource: 'runtime' as const } : {}),
       });
       if (active.cancelled) {
         yield event({ type: 'run.cancelled', reason: 'Antigravity 对话已停止。' });
         return;
       }
+      phase = 'session/set_config_option';
+      try { await this.permissionPolicy!.apply(client, sessionId, permissionMode); }
+      catch (error) { client.close(); throw error; }
+      if (active.cancelled) {
+        yield event({ type: 'run.cancelled', reason: 'Antigravity 对话已停止。' });
+        return;
+      }
+      phase = 'session/set_model';
       const selected = command.execution?.antigravityModel?.model;
       if (selected) {
         if (!this.models.models.some(item => item.model === selected)) throw new Error('ANTIGRAVITY_MODEL_UNAVAILABLE');
@@ -87,9 +106,16 @@ export class AntigravityAdapter implements PartnerAdapter {
         yield event({ type: 'run.cancelled', reason: 'Antigravity 对话已停止。' });
         return;
       }
+      phase = 'attachments';
+      const prompt = await antigravityPrompt(command, this.imageSupported, this.resolveAttachment);
+      if (active.cancelled) {
+        yield event({ type: 'run.cancelled', reason: 'Antigravity 对话已停止。' });
+        return;
+      }
       const stream = new AntigravityTurnStream(error => client?.close(error));
       active.stream = stream;
       const nativeEvents = new AntigravityNativeEvents();
+      const files = new AntigravityFileResults(this.cwd, this.protectedRoots);
       const permissions = new AntigravityPermissions(command, runId, sessionId, value => stream.control(value));
       active.permissions = permissions;
       client.onRequest = (method, params) => {
@@ -104,6 +130,7 @@ export class AntigravityAdapter implements PartnerAdapter {
       client.onUpdate = params => {
         const update = record(params.update);
         if (params.sessionId !== sessionId || !update) return;
+        files.update(update);
         for (const value of nativeEvents.update(update)) stream.control(value);
         const content = record(update?.content);
         if (params.sessionId !== sessionId || !['agent_message_chunk', 'agent_thought_chunk'].includes(String(update?.sessionUpdate))
@@ -120,7 +147,7 @@ export class AntigravityAdapter implements PartnerAdapter {
       try {
         phase = 'session/prompt';
         void client.request('session/prompt', {
-          sessionId, prompt: [{ type: 'text', text: command.content.text }],
+          sessionId, prompt,
         }, 0).then(
           result => stream.finish({ stopReason: result.stopReason }),
           error => stream.finish({ error }),
@@ -166,10 +193,16 @@ export class AntigravityAdapter implements PartnerAdapter {
           if ('error' in update.end) throw update.end.error;
           if (update.end.stopReason === 'cancelled') {
             yield event({ type: 'run.cancelled', reason: 'Antigravity 对话已停止。' });
-          } else if (outputLength) {
-            yield event({ type: 'run.completed', finishReason: 'end_turn' });
           } else {
-            throw new Error(permissions.denied ? 'ANTIGRAVITY_PERMISSION_DENIED' : 'ANTIGRAVITY_ACP_EMPTY');
+            let produced = false;
+            for await (const file of files.finish()) {
+              if (active.cancelled) break;
+              produced ||= file.type === 'file.produced';
+              yield event(file);
+            }
+            if (active.cancelled) { yield event({ type: 'run.cancelled', reason: 'Antigravity 对话已停止。' }); return; }
+            if (!outputLength && !produced) throw new Error(permissions.denied ? 'ANTIGRAVITY_PERMISSION_DENIED' : 'ANTIGRAVITY_ACP_EMPTY');
+            yield event({ type: 'run.completed', finishReason: 'end_turn' });
           }
           return;
         }
@@ -189,8 +222,9 @@ export class AntigravityAdapter implements PartnerAdapter {
     }
   }
 
-  private async connect(sessionId: string | undefined, observePhase: (phase: AntigravityPhase) => void) {
-    if (this.client && !this.client.closed && this.sessionId && this.sessionId === sessionId) return this.client;
+  private async connect(sessionId: string | undefined, mode: PermissionMode, observePhase: (phase: AntigravityPhase) => void) {
+    const profile = antigravityPermissionProfile(mode);
+    if (this.client && !this.client.closed && this.sessionId && this.sessionId === sessionId && this.permissionProfile === profile) return this.client;
     this.client?.close();
     this.sessionId = undefined;
     this.models = { models: [] };
@@ -205,17 +239,20 @@ export class AntigravityAdapter implements PartnerAdapter {
     try {
       if (!supportsNativeBridge(await probe.request('initialize', initialization))) throw new Error('ANTIGRAVITY_NATIVE_BRIDGE_UNAVAILABLE');
     } finally { probe.close(); }
-    const client = new AntigravityAcpClient(this.executable, this.cwd, this.dataDirectory, this.proxy, true);
+    const client = new AntigravityAcpClient(this.executable, this.cwd, this.dataDirectory, this.proxy, true, mode);
     this.client = client;
     try {
       observePhase('initialize');
       const init = await client.request('initialize', initialization);
       if (!supportsNativeBridge(init)) throw new Error('ANTIGRAVITY_NATIVE_BRIDGE_UNAVAILABLE');
+      this.imageSupported = record(record(init.agentCapabilities)?.promptCapabilities)?.image === true;
       const config = { cwd: this.cwd, mcpServers: [] };
       if (sessionId) {
         if (record(init.agentCapabilities)?.loadSession !== true) throw new Error('ANTIGRAVITY_RESUME_UNAVAILABLE');
         observePhase('session/load');
-        this.models = antigravityModelCatalog(await client.request('session/load', { ...config, sessionId }, SESSION_SETUP_TIMEOUT));
+        const result = await client.request('session/load', { ...config, sessionId }, SESSION_SETUP_TIMEOUT);
+        this.models = antigravityModelCatalog(result);
+        this.permissionPolicy = new AntigravityPermissionPolicy(result);
       } else {
         observePhase('session/new');
         const result = await client.request('session/new', config, SESSION_SETUP_TIMEOUT);
@@ -224,8 +261,10 @@ export class AntigravityAdapter implements PartnerAdapter {
         }
         sessionId = result.sessionId;
         this.models = antigravityModelCatalog(result);
+        this.permissionPolicy = new AntigravityPermissionPolicy(result);
       }
       this.sessionId = sessionId;
+      this.permissionProfile = profile;
       return client;
     } catch (error) {
       client.close();
@@ -267,6 +306,15 @@ function supportsNativeBridge(init: Record<string, unknown>) {
 
 function antigravityError(error: unknown, phase: AntigravityPhase) {
   const code = error instanceof Error ? error.message : '';
+  if (phase === 'session/set_config_option') return {
+    code: 'ANTIGRAVITY_PERMISSION_MODE_FAILED', message: '官方 CLI 未能确认所选权限模式，本轮尚未发送。请换用可用档位或检查官方连接后重试。', stage: 'authorization' as const, retryable: true,
+    technicalDetail: /^ANTIGRAVITY_[A-Z_]{1,80}$/.test(code) ? code : 'ANTIGRAVITY_PERMISSION_MODE_UNCONFIRMED',
+  };
+  if (code.startsWith('ATTACHMENT_') || code === 'ANTIGRAVITY_IMAGE_UNAVAILABLE' || code === 'PROFILE_DATA_ACCESS_DENIED') return {
+    code, message: code === 'ANTIGRAVITY_IMAGE_UNAVAILABLE' ? '当前官方 ACP 连接未报告图片输入能力，本轮没有发送。'
+      : code === 'ATTACHMENT_TOO_LARGE' ? '附件超过 20 MB，请缩小文件后重试。'
+      : '附件不存在、已变化或不属于本次发送，请重新选择后重试。', stage: 'adapter' as const, retryable: true,
+  };
   if (code === 'ANTIGRAVITY_VERIFICATION_REQUIRED') return {
     code, message: 'Google 要求验证账号。请在官方 Antigravity App 完成验证，再回来重试。', stage: 'authorization' as const, retryable: true,
   };
@@ -283,9 +331,9 @@ function antigravityError(error: unknown, phase: AntigravityPhase) {
   return {
     code: 'ANTIGRAVITY_CHAT_FAILED',
     technicalDetail: `${/^ANTIGRAVITY_[A-Z_]{1,80}$/.test(code) ? code : 'ANTIGRAVITY_ACP_UNKNOWN'} · ${phase}`,
-    message: code === 'ANTIGRAVITY_MODEL_UNAVAILABLE' ? '官方 CLI 当前未提供所选模型，请重新拉取模型后选择。'
+    message: code === 'ANTIGRAVITY_MODEL_UNAVAILABLE' ? '官方 CLI 当前未提供所选模型，请重新打开模型选择框后选择。'
       : code === 'ANTIGRAVITY_ACP_TIMEOUT' && phase !== 'session/prompt' ? 'Antigravity 建立会话超时，本轮尚未提交给模型。请检查官方连接后手动重试。'
-      : code === 'ANTIGRAVITY_TEXT_ONLY' ? 'Antigravity 当前接入范围是单聊文字。'
+      : code === 'ANTIGRAVITY_TEXT_ONLY' ? 'Antigravity 当前仅支持单聊，尚未接入群聊、上下文交接与分支。'
       : code === 'ANTIGRAVITY_RESUME_UNAVAILABLE' ? '官方 CLI 无法续接这条会话。'
         : 'Antigravity 未能完成这一轮，请检查官方 CLI 的连接后重试。',
     stage: 'adapter' as const,

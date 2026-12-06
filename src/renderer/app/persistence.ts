@@ -180,6 +180,7 @@ function normalizePartner(value: unknown): Partner | null {
     return {
     ...common,
     sourceMode: 'local_cli',
+    ...(value.adapterType === 'antigravity_acp' ? { attachmentCapabilities: { ...ANTIGRAVITY_ATTACHMENT_CAPABILITIES } } : {}),
     adapterType: value.adapterType === 'antigravity_acp' ? 'antigravity_acp' : value.adapterType === 'codex_cli' ? 'codex_cli' : 'claude_code',
     location: value.location === 'remote' ? 'remote' : 'local',
     sessionMode: value.sessionMode === 'resume' ? 'resume' : 'new',
@@ -350,6 +351,8 @@ function normalizeState(value: unknown): PrototypeState | null {
         planMode: storedConversation.planMode === 'plan' ? 'plan' as const : 'default' as const,
         codexModel: isCodexModelSelection(storedConversation.codexModel) ? storedConversation.codexModel : undefined,
         antigravityModel: isAntigravityModelSelection(storedConversation.antigravityModel) ? storedConversation.antigravityModel : undefined,
+        nativePermissionModes: Array.isArray(storedConversation.nativePermissionModes)
+          ? storedConversation.nativePermissionModes.filter(mode => ['read_only', 'manual', 'automatic', 'full'].includes(mode)).slice(0, 4) : undefined,
         messages: storedConversation.messages.map((message, index) => {
           const normalized = { ...message, authorId: normalizeAsteriumUserAuthorId(message.authorId), ...(message.attachments ? { attachments: message.attachments.map(normalizeMessageAttachment).filter((item): item is MessageAttachment => item !== null) } : {}) };
           if (seenMessageIds.has(normalized.id)) {
@@ -522,3 +525,4 @@ export function loadTheme(): ThemeMode {
 export function saveTheme(theme: ThemeMode) {
   localStorage.setItem(THEME_KEY, theme);
 }
+import { ANTIGRAVITY_ATTACHMENT_CAPABILITIES } from '../../shared/antigravityAttachments';

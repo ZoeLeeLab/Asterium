@@ -32,6 +32,7 @@ interface ComposerProps {
   permissionMode?: PermissionMode;
   permissionDisabledReason?: string;
   permissionLabelOverride?: string;
+  permissionDescriptionOverrides?: Partial<Record<PermissionMode, string>>;
   automaticPermissionAvailable?: boolean;
   automaticPermissionDisabledReason?: string;
   onPermissionModeChange?: (mode: PermissionMode) => void;
@@ -56,7 +57,7 @@ const permissionOptions: Array<{ mode: PermissionMode; label: string; descriptio
   { mode: 'full', label: '完整权限', description: '使用伙伴可提供的最高权限', icon: Flame },
 ];
 
-export function Composer({ placeholder, onSend, draftKey, compact = false, busy = false, allowBusySend = false, pendingGuidance, onSendPendingGuidance, onDiscardPendingGuidance, pendingGuidanceSendDisabled = false, disabled = false, onCancel, attachmentsEnabled = false, allowLocalReferences, cyberBossChat = false, cyberBossFileCapabilities, attachmentDisabledReason = '当前伙伴暂不支持附件', attachmentCapabilities, permissionMode = 'manual', permissionDisabledReason, permissionLabelOverride, automaticPermissionAvailable = true, automaticPermissionDisabledReason = '当前伙伴不支持自动审批', onPermissionModeChange, planMode = 'default', planAvailable = false, planDisabledReason = '当前伙伴暂不支持计划模式', onPlanModeChange, onSessionCommand, onCompactSession, compactDisabledReason, reloadDisabledReason, focusRequestKey = 0, pendingQuote, onRemovePendingQuote, clearOnSubmit = false }: ComposerProps) {
+export function Composer({ placeholder, onSend, draftKey, compact = false, busy = false, allowBusySend = false, pendingGuidance, onSendPendingGuidance, onDiscardPendingGuidance, pendingGuidanceSendDisabled = false, disabled = false, onCancel, attachmentsEnabled = false, allowLocalReferences, cyberBossChat = false, cyberBossFileCapabilities, attachmentDisabledReason = '当前伙伴暂不支持附件', attachmentCapabilities, permissionMode = 'manual', permissionDisabledReason, permissionLabelOverride, permissionDescriptionOverrides, automaticPermissionAvailable = true, automaticPermissionDisabledReason = '当前伙伴不支持自动审批', onPermissionModeChange, planMode = 'default', planAvailable = false, planDisabledReason = '当前伙伴暂不支持计划模式', onPlanModeChange, onSessionCommand, onCompactSession, compactDisabledReason, reloadDisabledReason, focusRequestKey = 0, pendingQuote, onRemovePendingQuote, clearOnSubmit = false }: ComposerProps) {
   const { settings: { sendShortcut }, available: sendShortcutReady } = useGeneralSettings();
   const draft = useAttachmentDraft(draftKey);
   const { text: { value }, attachments, operation } = draft;
@@ -216,8 +217,9 @@ export function Composer({ placeholder, onSend, draftKey, compact = false, busy 
               <button className={`composer-tool-button permission-button permission-button--${permissionMode}`} type="button" disabled={disabled || busy || !onPermissionModeChange} title={permissionDisabledReason ?? `权限模式：${permissionLabel}`} aria-label={`权限模式：${permissionLabel}`} aria-expanded={openMenu === 'permission'} onClick={() => setOpenMenu((current) => current === 'permission' ? null : 'permission')}><PermissionIcon size={18} /><span>{permissionLabel}</span></button>
               {openMenu === 'permission' && <div className="composer-popover composer-permission-menu" role="menu" aria-label="选择权限模式">{permissionOptions.map((option) => {
                 const Icon = option.icon;
+                const description = permissionDescriptionOverrides?.[option.mode] ?? option.description;
                 const unavailable = option.mode === 'automatic' && !automaticPermissionAvailable;
-                return <button type="button" role="menuitemradio" aria-checked={permissionMode === option.mode} disabled={unavailable} title={unavailable ? automaticPermissionDisabledReason : option.description} key={option.mode} onClick={() => { onPermissionModeChange?.(option.mode); setOpenMenu(null); }}><Icon size={16} /><span><strong>{option.label}</strong><small>{unavailable ? automaticPermissionDisabledReason : option.description}</small></span>{permissionMode === option.mode && <Check size={14} />}</button>;
+                return <button type="button" role="menuitemradio" aria-checked={permissionMode === option.mode} disabled={unavailable} title={unavailable ? automaticPermissionDisabledReason : description} key={option.mode} onClick={() => { onPermissionModeChange?.(option.mode); setOpenMenu(null); }}><Icon size={16} /><span><strong>{option.label}</strong><small>{unavailable ? automaticPermissionDisabledReason : description}</small></span>{permissionMode === option.mode && <Check size={14} />}</button>;
               })}</div>}
             </div>
             <div className="composer-menu-anchor">

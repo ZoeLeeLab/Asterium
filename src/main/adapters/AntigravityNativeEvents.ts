@@ -6,7 +6,7 @@ export type AntigravityEventPayload = Payload<PartnerEvent>;
 
 /** Protocol data is display-only. Never execute a command or infer approval here. */
 export class AntigravityNativeEvents {
-  private readonly tools = new Map<string, { title: string; kind: string; status: string; name: string }>();
+  private readonly tools = new Map<string, { title: string; kind: string; status: string; name: string; detail?: string }>();
 
   update(update: Record<string, unknown>): AntigravityEventPayload[] {
     if (!['tool_call', 'tool_call_update'].includes(String(update.sessionUpdate))) return [];
@@ -19,17 +19,18 @@ export class AntigravityNativeEvents {
     const name = typeof update.name === 'string' && update.name ? update.name.slice(0, 512) : previous?.name ?? title;
     const status = typeof update.status === 'string' ? update.status : previous?.status ?? 'pending';
     if (previous && ['completed', 'failed'].includes(previous.status)) return [];
-    this.tools.set(id, { title, kind, status, name });
+    const detail = toolDetail(update) ?? previous?.detail;
+    this.tools.set(id, { title, kind, status, name, detail });
     const events: AntigravityEventPayload[] = [];
     if (!previous) events.push({ type: 'tool.started', toolCallId: id, toolName: name,
       presentationName: ({ read: 'read_file', edit: 'write_file', delete: 'delete_file', execute: 'shell_command', search: 'search', fetch: 'web_fetch' } as Record<string, string>)[kind] ?? title,
       summary: title, mutatesExternalState: !['read', 'search', 'think'].includes(kind),
-      detail: toolDetail(update),
+      detail,
     });
     if (['completed', 'failed'].includes(status)) events.push({ type: 'tool.completed', toolCallId: id,
-      outcome: status === 'failed' ? 'failure' : 'success', summary: title, detail: toolDetail(update) });
+      outcome: status === 'failed' ? 'failure' : 'success', summary: title, detail });
     else if (previous && (status !== previous.status || update.content !== undefined)) events.push({
-      type: 'tool.progress', toolCallId: id, summary: title, detail: toolDetail(update),
+      type: 'tool.progress', toolCallId: id, summary: title, detail,
     });
     return events;
   }
@@ -43,6 +44,10 @@ export function toolDetail(tool: Record<string, unknown>) {
   }
   // Only bounded public protocol content, never private native logs or reasoning files.
   for (const block of Array.isArray(tool.content) ? tool.content.slice(0, 16) : []) {
+    const diff = record(block);
+    if (diff?.type === 'diff' && typeof diff.path === 'string' && typeof diff.newText === 'string') {
+      lines.push(`--- ${diff.path.slice(0, 2048)}\n+++ ${diff.path.slice(0, 2048)}\n${typeof diff.oldText === 'string' ? diff.oldText.slice(0, 4000).split('\n').map(line => '-' + line).join('\n') : ''}\n${diff.newText.slice(0, 4000).split('\n').map(line => '+' + line).join('\n')}`);
+    }
     const content = record(record(block)?.content);
     if (content?.type === 'text' && typeof content.text === 'string') lines.push(content.text.slice(0, 8000));
   }

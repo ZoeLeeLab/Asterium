@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AntigravityPermissions } from '../../src/main/adapters/AntigravityPermissions';
 import type { AntigravityEventPayload } from '../../src/main/adapters/AntigravityNativeEvents';
 import { AGENT_PROTOCOL_VERSION, type ResolveAuthorizationCommand, type SendMessageCommand } from '../../src/shared/agentProtocol';
@@ -20,6 +20,20 @@ function fixture() {
 }
 
 describe('native ACP approval ownership', () => {
+  it('denies basic mutations in read-only and approves only current, valid one-time requests in Full', async () => {
+    const emit = vi.fn();
+    const readOnly = new AntigravityPermissions({ ...command, execution: { permissionMode: 'read_only', planMode: 'default' } }, 'run', 'session', emit);
+    expect(await readOnly.request(request)).toEqual({ outcome: { outcome: 'selected', optionId: 'original-no' } });
+    expect(readOnly.denied).toBe(true); expect(emit).not.toHaveBeenCalled();
+    const full = new AntigravityPermissions({ ...command, execution: { permissionMode: 'full', planMode: 'default' } }, 'run', 'session', emit);
+    expect(await full.request({ ...request, sessionId: 'other' })).toEqual({ outcome: { outcome: 'cancelled' } });
+    expect(await full.request({ ...request, toolCall: {} })).toEqual({ outcome: { outcome: 'cancelled' } });
+    expect(await full.request({ ...request, options: options.filter(option => option.kind !== 'allow_once') })).toEqual({ outcome: { outcome: 'cancelled' } });
+    expect(await full.request(request)).toEqual({ outcome: { outcome: 'selected', optionId: 'original-yes' } });
+    full.close();
+    expect(await full.request(request)).toEqual({ outcome: { outcome: 'cancelled' } });
+    expect(emit).not.toHaveBeenCalled();
+  });
   it('returns the exact original option, rejects mismatched identities and duplicates', async () => {
     const { owner, response, events } = fixture();
     const pending = owner.request(request), answer = response();

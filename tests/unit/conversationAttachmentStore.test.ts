@@ -174,6 +174,11 @@ describe('ConversationAttachmentStore', () => {
     const forApiPartner = await restarted.prepareSend({ ...command, connectionSource: 'api_partner' }, []);
     expect(forApiPartner.content).toEqual(command.content);
     expect(forApiPartner.attachments).toEqual(attachments);
+    const forNativeAcp = await restarted.prepareSend(command, [], true);
+    expect(forNativeAcp.content).toEqual(command.content);
+    expect(forNativeAcp.attachments).toEqual(attachments);
+    await expect(restarted.prepareSend({ ...command, messageId: 'another-message' }, [], true)).rejects.toThrow('ATTACHMENT_REFERENCE_SCOPE_INVALID');
+    await expect(restarted.prepareSend(command, [root], true)).rejects.toThrow('PROFILE_DATA_ACCESS_DENIED');
     await expect(restarted.prepareSend({ ...command, messageId: 'another-message' }, [])).rejects.toThrow('ATTACHMENT_REFERENCE_SCOPE_INVALID');
     await expect(restarted.prepareSend(command, [root])).rejects.toThrow('PROFILE_DATA_ACCESS_DENIED');
     await expect(restarted.read(attachments[0].id, 'conversation-a')).rejects.toThrow('ATTACHMENT_REFERENCE_HAS_NO_SNAPSHOT');

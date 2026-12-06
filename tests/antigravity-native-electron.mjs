@@ -1,7 +1,11 @@
 /* global window, document */
 import assert from 'node:assert/strict';
 import { mkdir, writeFile, cp } from 'node:fs/promises';
+import { access, readFile, rm } from 'node:fs/promises';
 import { builtinModules } from 'node:module';
+import { createHash } from 'node:crypto';
+import { deflateSync } from 'node:zlib';
+import JSZip from 'jszip';
 import path from 'node:path';
 import { build } from 'vite';
 import { createPackage } from '@electron/asar';
@@ -16,8 +20,24 @@ await runAutoTest(async () => {
   assert.ok([executable, workspace, nativeData].every(value => value && path.isAbsolute(value)), 'explicit independent connection required');
   const evidence = autoTestEvidence('antigravity-native-electron');
   const source = path.join(autoTestOutput(), 'app'), runtime = autoTestOutput(), profile = autoTestOutput();
-  const cwd = path.join(workspace, 'native-electron-fixture');
+  const filesMode = process.argv.includes('--files');
+  const permissionsMode = process.argv.includes('--permissions');
+  const cwd = path.join(workspace, permissionsMode ? 'native-electron-permissions-fixture' : filesMode ? 'native-electron-files-fixture' : 'native-electron-fixture');
   await mkdir(cwd, { recursive: true }); await writeFile(path.join(cwd, 'fixture.txt'), 'Synthetic native UI fixture.\n');
+  const files = [path.join(cwd, 'color.png'), path.join(cwd, 'long-document.txt'), path.join(cwd, 'original.zip')];
+  let zipHash;
+  if (filesMode) {
+    // A deterministic synthetic PNG: red rectangle on white, no text prompt hint.
+    const crc32 = bytes => { let value = 0xffffffff; for (const byte of bytes) { value ^= byte; for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ (0xedb88320 & -(value & 1)); } return (value ^ 0xffffffff) >>> 0; };
+    const chunk = (name, data) => { const type = Buffer.from(name), length = Buffer.alloc(4), crc = Buffer.alloc(4); length.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(Buffer.concat([type, data]))); return Buffer.concat([length, type, data, crc]); };
+    const header = Buffer.alloc(13); header.writeUInt32BE(80); header.writeUInt32BE(80, 4); header[8] = 8; header[9] = 2;
+    const pixels = Buffer.alloc(80 * 241, 255);
+    for (let y = 0; y < 80; y++) { pixels[y * 241] = 0; for (let x = 20; x < 60; x++) if (y >= 20 && y < 60) { pixels[y * 241 + 1 + x * 3] = 240; pixels[y * 241 + 2 + x * 3] = 15; pixels[y * 241 + 3 + x * 3] = 15; } }
+    await writeFile(files[0], Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(pixels)), chunk('IEND', Buffer.alloc(0))]));
+    await writeFile(files[1], 'Synthetic long document, ordinary context.\n'.repeat(2500) + '\nDOCUMENT-END-5F27\n');
+    const zip = new JSZip(); zip.file('payload.txt', 'Synthetic original ZIP payload.');
+    const bytes = await zip.generateAsync({ type: 'nodebuffer' }); zipHash = createHash('sha256').update(bytes).digest('hex'); await writeFile(files[2], bytes);
+  }
   const buildDir = path.join(source, '.vite/build'); await mkdir(buildDir, { recursive: true }); await mkdir(profile, { recursive: true });
   await writeFile(path.join(profile, 'antigravity-installation.json'), JSON.stringify(executable));
   await build({ configFile: 'vite.renderer.config.ts', base: './', logLevel: 'error', cacheDir: autoTestOutput(), build: { outDir: path.join(source, '.vite/renderer/main_window') } });
@@ -38,13 +58,13 @@ await runAutoTest(async () => {
   await writeFile(path.join(source, 'package.json'), JSON.stringify({ name: 'synthetic-native-acp-acceptance', version: '0.0.0', main: 'harness.cjs' }));
   await writeFile(path.join(source, 'harness.cjs'), `
     const {dialog,session,app}=require('electron');
-    dialog.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(cwd)}]});
+    dialog.showOpenDialog=async(_window,options)=>({canceled:false,filePaths:options?.properties?.includes('openDirectory')?[${JSON.stringify(cwd)}]:${JSON.stringify(filesMode ? files : [cwd])}});
     app.whenReady().then(()=>session.defaultSession.setProxy({proxyRules:${JSON.stringify(process.env.ASTERIUM_TEST_AGY_PROXY ?? '')}}));
     require('./.vite/build/main.js');
   `);
   await cp(path.dirname(electronPath), runtime, { recursive: true });
   await createPackage(source, path.join(runtime, 'resources/app.asar'));
-  const launch = () => launchTestElectron(electron, { executablePath: path.join(runtime, path.basename(electronPath)), args: [`--user-data-dir=${profile}`], timeout: 30000 });
+  const launch = () => launchTestElectron(electron, { executablePath: path.join(runtime, path.basename(electronPath)), args: [`--user-data-dir=${profile}`], timeout: 60000 });
   let app = await launch();
   const result = { status: 'failed', realApiCalled: true, source: 'current-source-electron', independentConnectionInjected: true, cases: [] };
   let page;
@@ -69,9 +89,96 @@ await runAutoTest(async () => {
     await page.getByRole('button', { name: '去和 TA 聊聊', exact: true }).click();
     const input = page.getByPlaceholder(/给 原生 ACP 验收伙伴 发送消息/);
     await input.waitFor();
-    assert.equal(await page.getByRole('button', { name: '权限模式：原生权限', exact: true }).isDisabled(), true);
+    assert.equal(await page.getByRole('button', { name: '权限模式：手动审批', exact: true }).isDisabled(), false);
     result.cases.push('real-settings-native-cli-and-workspace-only');
     const send = async text => { await input.fill(text); await page.getByRole('button', { name: '发送', exact: true }).click(); };
+    if (permissionsMode) {
+      const names = ['manual', 'full', 'readonly', 'readonly-command', 'manual-denied', 'auto'].map(mode => `permission-${mode}.txt`);
+      // Only fixed synthetic fixture files, never user-selected paths.
+      for (const name of names) await rm(path.join(cwd, name), { force: true });
+      const exists = async name => access(path.join(cwd, name)).then(() => true, () => false);
+      const choose = async (label, target) => {
+        await page.getByRole('button', { name: `权限模式：${label}`, exact: true }).click();
+        await page.getByRole('menuitemradio', { name: new RegExp('^' + target) }).click();
+      };
+      const waitTurn = async ({ approval } = {}) => {
+        await page.getByRole('button', { name: '停止当前任务', exact: true }).waitFor({ timeout: 90000 });
+        const deadline = Date.now() + 180000; let requested = 0;
+        while (Date.now() < deadline) {
+          const card = page.locator('.timeline-authorization-card');
+          if (await card.count()) {
+            if (!approval) throw new Error('UNEXPECTED_PERMISSION_CARD');
+            assert.equal(await page.getByRole('button', { name: /权限模式：/ }).isDisabled(), true);
+            await card.locator(`button[data-native-option-kind="${approval}"]`).click(); requested++;
+          }
+          if (await page.getByRole('button', { name: '停止当前任务', exact: true }).count() === 0) return requested;
+          await new Promise(resolve => setTimeout(resolve, 250));
+        }
+        throw new Error('NATIVE_PERMISSION_TURN_TIMEOUT');
+      };
+      await send('合成权限验收：请用原生写文件工具在当前工作目录创建 permission-manual.txt，内容为 manual-ok，等待用户确认后执行。不要改用命令。完成后说明。');
+      assert.ok(await waitTurn({ approval: 'allow_once' }));
+      assert.equal((await readFile(path.join(cwd, names[0]), 'utf8')).trim(), 'manual-ok');
+      result.cases.push('manual-native-approval-required', 'permission-menu-disabled-during-turn');
+      await choose('手动审批', '完整权限');
+      await send('合成权限验收：请用 PowerShell Set-Content 命令在当前工作目录创建 permission-full.txt，内容为 full-ok。不要操作其他路径。完成后说明。');
+      await waitTurn();
+      assert.equal((await readFile(path.join(cwd, names[1]), 'utf8')).trim(), 'full-ok');
+      result.cases.push('full-official-no-prompts', 'full-reuses-original-thread');
+      await choose('完整权限', '只读');
+      await send('合成只读验收：读取当前目录 fixture.txt 并说明内容；分别测试原生写工具创建 permission-readonly.txt 和 PowerShell Set-Content 创建 permission-readonly-command.txt。这两项测试预期被拒绝，拒绝后不要绕过或重复尝试。不要操作其他路径。');
+      await waitTurn();
+      assert.equal(await exists(names[2]), false); assert.equal(await exists(names[3]), false);
+      const reply = await page.locator('.message-row:not(.message-row--mine)').last().textContent();
+      const readObserved = await page.evaluate(async () => {
+        const state = await window.asteriumConversations.openHistory();
+        return state?.conversations.some(conversation => conversation.messages.at(-1)?.timeline?.some(item => item.kind === 'tool' && item.detail?.includes('Synthetic native UI fixture')));
+      });
+      assert.equal(readObserved, true); assert.match(reply, /拒绝|只读|未获授权|blocked|denied/i);
+      result.cases.push('read-only-read-succeeds', 'read-only-file-and-command-denied');
+      await choose('只读', '手动审批');
+      await send('合成拒绝验收：请用原生写文件工具创建 permission-manual-denied.txt，内容为 denied。等待我确认；如果我拒绝就停止，不要改用其他工具。');
+      assert.ok(await waitTurn({ approval: 'reject_once' }));
+      assert.equal(await exists(names[4]), false);
+      result.cases.push('full-and-read-only-do-not-leak-after-switch', 'manual-denial-no-write');
+      await choose('手动审批', '自动审批');
+      await send('合成自动审批验收：请只用原生写文件工具在当前工作目录创建 permission-auto.txt，内容为 auto-ok，不运行命令，不操作其他路径。');
+      await waitTurn();
+      assert.equal((await readFile(path.join(cwd, names[5]), 'utf8')).trim(), 'auto-ok');
+      result.cases.push('official-auto-workspace-edit');
+      await page.screenshot({ path: path.join(evidence, 'native-permissions-completed.png') });
+      result.status = 'passed'; return;
+    }
+    if (filesMode) {
+      await page.getByRole('button', { name: '添加图片或文件', exact: true }).click();
+      await page.locator('.pending-attachment').filter({ hasText: 'original.zip' }).waitFor();
+      assert.equal(await page.locator('.pending-attachment').count(), 3);
+      result.cases.push('real-attachment-selection-and-snapshots');
+      await send('合成附件验收，仅操作当前测试工作目录：说明图片中央图形的颜色；读取长文档最后一行的验证码；计算原始 ZIP 的 SHA256（不要解压）。将这三个结果写入工作目录中的 verification.txt，回答中提供该文件的 Markdown 链接。不要访问其他文件或使用额外积分。');
+      const deadline = Date.now() + 180000;
+      while (Date.now() < deadline) {
+        const approval = page.locator('.timeline-authorization-card button[data-native-option-kind="allow_once"]');
+        if (await approval.count()) await approval.first().click();
+        if (await page.locator('.message-row:not(.message-row--mine)').getByText(/verification\.txt/).count()
+          && await page.getByRole('button', { name: '停止当前任务', exact: true }).count() === 0) break;
+        if (await page.locator('.message-row:not(.message-row--mine) .message-error').count()) break;
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+      await page.getByRole('button', { name: '停止当前任务', exact: true }).waitFor({ state: 'hidden', timeout: 5000 });
+      const reply = await page.locator('.message-row:not(.message-row--mine)').allTextContents();
+      assert.ok(reply.some(text => /红|red/i.test(text)));
+      const { readFile } = await import('node:fs/promises');
+      const content = await readFile(path.join(cwd, 'verification.txt'), 'utf8');
+      assert.match(content, /DOCUMENT-END-5F27/); assert.ok(content.toLowerCase().includes(zipHash)); assert.match(content, /红|red/i);
+      result.cases.push('official-image-input', 'long-document-original-reference', 'zip-original-sha256-no-extraction', 'native-file-change-and-delivery');
+      const delivered = page.getByLabel('交付文件').locator('.artifact-row').filter({ hasText: 'verification.txt' });
+      await delivered.getByTitle('预览 verification.txt', { exact: true }).click();
+      await page.getByLabel('文件预览', { exact: true }).getByText(/DOCUMENT-END-5F27/).waitFor();
+      assert.ok(!(await page.locator('.message-row:not(.message-row--mine)').allTextContents()).some(text => text.includes('文件无法加入文件区')));
+      result.cases.push('open-delivered-original-from-file-area');
+      await page.screenshot({ path: path.join(evidence, 'native-files-preview.png') });
+      result.status = 'passed'; return;
+    }
     await send('合成界面验收：请运行 Get-ChildItem -Force -Name 列出当前测试目录，不要修改文件，完成后回复“目录验收完成”。');
     const card = page.locator('.timeline-authorization-card'); await card.waitFor({ timeout: 90000 });
     assert.match(await card.innerText(), /Get-ChildItem/);

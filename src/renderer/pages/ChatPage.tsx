@@ -368,18 +368,18 @@ export function ChatPage() {
   const attachmentsEnabled = Boolean(activeConversation && activePartner && (
     cyberBossConnected
     || (activePartner.sourceMode === 'api_partner' && !activePartner.isPrototype && activePartner.configured)
-    || (activePartner.sourceMode === 'local_cli' && (activePartner.connectionKind === 'local_claude' || activePartner.connectionKind === 'local_codex'))
+    || (activePartner.sourceMode === 'local_cli' && (activePartner.connectionKind === 'local_claude' || activePartner.connectionKind === 'local_codex' || activePartner.connectionKind === 'local_antigravity'))
   ));
   const localNativeControls = activePartner?.sourceMode === 'local_cli' && (activePartner.connectionKind === 'local_claude' || activePartner.connectionKind === 'local_codex');
   const antigravityPreparing = activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'antigravity_acp' && chatHistoryReady === false;
   const apiRuntimeControls = Boolean(activePartner?.sourceMode === 'api_partner' && !activePartner.isPrototype && activePartner.configured);
   const runtimeControls = localNativeControls || apiRuntimeControls;
-  const permissionDisabledReason = runtimeControls ? undefined : activePartner?.sourceMode === 'api_partner'
+  const antigravityPermissionControls = activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'antigravity_acp';
+  const permissionControls = runtimeControls || antigravityPermissionControls;
+  const permissionDisabledReason = permissionControls ? undefined : activePartner?.sourceMode === 'api_partner'
     ? '请先完成直连伙伴配置'
-    : activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'antigravity_acp'
-      ? '沿用官方 Antigravity 权限规则；需要确认时在对话里处理原生审批。星丛权限档位尚未映射。'
-      : '接回伙伴只展示对方实际提供的审批事件';
-  const automaticPermissionAvailable = Boolean(apiRuntimeControls || (localNativeControls && activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'codex_cli'));
+    : '接回伙伴只展示对方实际提供的审批事件';
+  const automaticPermissionAvailable = Boolean((antigravityPermissionControls && (activeConversation?.nativePermissionModes?.includes('automatic') ?? true)) || apiRuntimeControls || (localNativeControls && activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'codex_cli'));
   const planAvailable = Boolean(runtimeControls);
   const compactDisabledReason = !runtimeControls ? '当前伙伴不提供可控制的会话压缩'
     : activePartner?.sourceMode === 'api_partner' && !activePartner.apiSessionHistoryEnabled ? '请先开启此伙伴的会话记录'
@@ -1454,10 +1454,10 @@ export function ChatPage() {
           attachmentDisabledReason="请先完成伙伴连接"
           permissionMode={activeConversation?.permissionMode ?? activePartner?.defaultPermissionMode ?? 'manual'}
           permissionDisabledReason={permissionDisabledReason}
-          permissionLabelOverride={activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'antigravity_acp' ? '原生权限' : undefined}
+          permissionDescriptionOverrides={antigravityPermissionControls ? { read_only: '基本只读：禁止写改文件、命令执行与 MCP 调用', manual: '官方 Default：按原生规则询问', automatic: '官方 Auto：安全操作自动通过，高风险操作仍询问', full: '官方免审批：工具请求自动通过，从下一轮生效' } : undefined}
           automaticPermissionAvailable={automaticPermissionAvailable}
-          automaticPermissionDisabledReason={activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'claude_code' ? '尚未确认当前 Claude 账号与模型支持 auto' : '当前伙伴不支持自动审批'}
-          onPermissionModeChange={runtimeControls && activeConversation ? (mode) => setConversationPermissionMode(activeConversation.id, mode) : undefined}
+          automaticPermissionDisabledReason={antigravityPermissionControls ? '当前官方 Antigravity 会话未提供自动审批' : activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'claude_code' ? '尚未确认当前 Claude 账号与模型支持 auto' : '当前伙伴不支持自动审批'}
+          onPermissionModeChange={permissionControls && activeConversation && !(antigravityPermissionControls && activeConversation.awaitingFirstResponse) ? (mode) => setConversationPermissionMode(activeConversation.id, mode) : undefined}
           planMode={activeConversation?.planMode ?? 'default'}
           planAvailable={planAvailable}
           planDisabledReason={planDisabledReason}

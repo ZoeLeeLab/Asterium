@@ -100,7 +100,7 @@ export function createMessageRuntime(dependencies: Dependencies) {
   async function startLocalRuntime(request: LocalCliSendRequest, background = false) {
     if (request.adapterType === 'antigravity_acp' && (background || request.projectRootOverride
       || (request.command.route && request.command.route.scope !== 'single') || request.partnerId !== request.command.partnerId
-      || request.command.attachments?.length || request.command.contextHandoff || request.command.forkFromTurnId)) throw new Error('ANTIGRAVITY_TEXT_ONLY');
+      || request.command.contextHandoff || request.command.forkFromTurnId)) throw new Error('ANTIGRAVITY_TEXT_ONLY');
     if (request.command.execution?.codexModel && (request.adapterType !== 'codex_cli'
       || (request.command.route && request.command.route.scope !== 'single'))) throw new Error('CODEX_MODEL_SELECTION_UNAVAILABLE');
     if (request.command.execution?.antigravityModel && (request.adapterType !== 'antigravity_acp'
@@ -111,7 +111,7 @@ export function createMessageRuntime(dependencies: Dependencies) {
     if (imported && !importedDirectory) throw new Error(CODEX_IMPORTED_DIRECTORY_UNAVAILABLE);
     if (imported && (request.adapterType !== 'codex_cli' || !request.command.sessionId || request.command.forkFromTurnId)) throw new Error('CODEX_IMPORTED_THREAD_MISMATCH');
     await attachAutomationCommand(request.command);
-    request.command = await messageAttachments.prepareSend(request.command, protectedRoots);
+    request.command = await messageAttachments.prepareSend(request.command, protectedRoots, request.adapterType === 'antigravity_acp');
     if (request.command.sourceMessage) await singleChatMessages.upsertMessage(request.command.conversationId, request.command.partnerId, request.command.sourceMessage);
     const storedProfile = await hydrateManagedRuntimeProfile(request.command);
     let partnerRoot: string;
