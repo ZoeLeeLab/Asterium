@@ -40,7 +40,13 @@
     "src/main/adapters/AntigravityPermissionPolicy.ts",
     "src/main/adapters/AntigravityAttachments.ts",
     "src/main/adapters/AntigravityFileResults.ts",
+    "src/main/adapters/AntigravityPromptTurn.ts",
+    "src/main/adapters/AntigravitySessionConfig.ts",
+    "src/main/adapters/AntigravitySessionState.ts",
+    "src/main/adapters/AntigravityUserInput.ts",
     "src/main/runtime/AntigravityModelService.ts",
+    "src/main/runtime/AntigravitySessionService.ts",
+    "src/renderer/components/settings/AntigravitySessionPicker.tsx",
     "src/renderer/components/ui/AntigravityModelPicker.tsx"
   ],
   "tests": [
@@ -71,7 +77,12 @@
     "tests/unit/antigravityPermissions.test.ts",
     "tests/unit/antigravityNativeEvents.test.ts",
     "tests/antigravity-native-acceptance.mjs",
-    "tests/antigravity-native-electron.mjs"
+    "tests/antigravity-native-electron.mjs",
+    "tests/antigravity-load-browser.mjs",
+    "tests/unit/antigravityPromptTurn.test.ts",
+    "tests/unit/antigravitySessionInteractions.test.ts",
+    "tests/renderer/AntigravityGuidanceOrder.test.tsx",
+    "tests/renderer/AntigravityInteractions.test.tsx"
   ],
   "docs": [
     "docs/capabilities/schema.md",
@@ -83,9 +94,11 @@
     "docs/agent-ipc-final-service-granularity.md",
     "docs/agent-ipc-final-service-verification-20261124.md",
     "docs/antigravity-model-selection.md",
-    "docs/antigravity-runtime.md"
+    "docs/antigravity-runtime.md",
+    "docs/antigravity-session-interactions.md",
+    "docs/antigravity-acceptance.md"
   ],
-  "lastVerifiedCommit": "3db785c74404e8a23e7048d52255817937887fc5"
+  "lastVerifiedCommit": "946fafa714c09b6f7c22908aeca251ca502dde90"
 }
 ---
 
@@ -198,3 +211,5 @@ Antigravity 阶段 2 开发中：单聊附件支持官方协商图片块及文�
 当前开发分支的阶段 3 增加官方模型/思考配置、Plan、命令菜单、会话列表/恢复/关闭、额外目录、原生提问表单和运行中插话。表单按官方标签显示并回传原始选项值，支持回答、拒绝及停止；插话使用同一会话的官方 `session/prompt`，等待所有关联回执后才结束当前运行，审批或提问未答时不发送。不把终端插话、原生提问与 MCP 表单混为一谈：CLI 1.5.24 的 MCP 表单路径仍未转发，原生提问已在独立连接验证。分支及重新生成按用户确认暂缓。源码与独立窗口已验证的范围、原始失败和待验收项见[原生会话交互](../../antigravity-session-interactions.md)。本轮尚未提交，`lastVerifiedCommit` 保持上轮已核验基线。
 
 阶段 4 的离线回归、真实附件/权限/会话、长对话及高频更新结果见[综合验收记录](../../antigravity-acceptance.md)。连续交互组的两次超时已由隔离官方日志定位到模型容量不足的 HTTP 503 及官方内部重试，仍保留失败状态，待容量恢复后复测；不以成功重试替代完整组通过，也未完成安装候选和用户安装验收。
+
+阶段 3 及综合验收中的两项边界修复已形成代码提交 `946fafa714c09b6f7c22908aeca251ca502dde90`。本次纯文档核验将能力引用绑定该已存在提交；以上未提交表述是此前验收时点的记录。用户已授权暂缓容量问题并构建本地测试安装候选，授权不包含合并、远端推送或发布；安装结果以对应候选审计及用户反馈为准。
