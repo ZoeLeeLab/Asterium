@@ -4,7 +4,7 @@
 >
 > 保留关系与记忆，也让 Codex、Claude Code 和不同模型一起把想法做出来。
 
-[下载 Beta.10](https://github.com/ZoeLeeLab/Asterium/releases/tag/v0.1.0-beta.10) · [本次更新](docs/releases/0.1.0-beta.10.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
+[下载 v1.0.0-beta.11](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.0.0-beta.11) · [本次更新](docs/releases/1.0.0-beta.11.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
 
 星丛是一款面向长期 AI 伙伴与多 Agent 协作的 Windows 桌面应用。
 
@@ -12,15 +12,15 @@
 
 能使用记忆工具的伙伴，也可以在相处中自行判断什么值得记住，并在需要时主动回想，让关系与经历在不同会话之间继续生长。
 
-## Beta.10 更新
+## Beta.11 更新
 
-- **桌面卡片提醒**：星丛在后台时，任务完成、等待审批和自动化失败会在右下角提醒，点击回到对应位置。卡片跟随当前主题，也可切换为 Windows 系统通知。
-- **伙伴能力中心**：按本地伙伴、API 伙伴和接回伙伴查看可确认的内置能力、工具名与运行提示，集中配置 MCP、Skills 和联网方式。
-- **API 站点卡片**：直接选择站点，在右侧配置模型；已保存的站点 Key 可供多个伙伴复用，自定义站点也能保存为卡片。
-- **伙伴资料包**：把星丛托管的人设、头像、记忆和选中的 Skills 导出为 ZIP，供其他工具使用，或以后导回星丛。
-- **连接与聊天体验**：新增接回连接和 Antigravity 本地 ACP 文字接入，整理常用控件；普通单聊发送后先显示待发送消息，处理失败时恢复草稿与附件。
+- **ChatGPT OAuth 登录**：在伙伴管理中选择 ChatGPT，经官方网页授权后使用自己的套餐。可用模型、资格和额度以官方授权为准。
+- **Antigravity 原生 ACP**：在星丛中承接官方 CLI 的消息、附件、工具状态、审批与文件结果；支持模型和思考强度、会话恢复、原生提问及运行中插话。账号、规则、MCP 和 Skills 仍由官方 CLI 管理。
+- **直连伙伴**：聊天中统一涵盖 OAuth 与 API Key，并显示具体连接方式；两种方式仍在原有伙伴管理入口配置。
+- **安静的桌面提醒**：自动提醒仅在完成启动后的最小化或托盘状态显示，正常打开和切换到其他软件时不弹出。手动预览继续可用。
+- **版本与升级**：采用 `1.0.0-beta.11` 格式，Beta 安装身份和资料目录保持不变。已有 Beta 用户开启测试版更新后可检查新版本。
 
-完整范围与使用条件见 [Beta.10 发行说明](docs/releases/0.1.0-beta.10.md)。
+完整范围、安装包校验和已知限制见 [Beta.11 发行说明](docs/releases/1.0.0-beta.11.md)。Antigravity 的分支与重新生成暂缓；已测 MCP 提问表单未由当前官方 CLI 转发，原生提问已接通。
 
 ## 为什么做星丛
 
@@ -69,6 +69,8 @@
 连接电脑上已有的 Codex CLI、Claude Code，或配置不同供应商的 API 与模型，继续使用熟悉的开发方式和原生能力。
 
 API 伙伴提供 DeepSeek、Kimi、OpenAI、Anthropic 和硅基流动的预设站点，也可通过「自定义链接」填写其他服务。左侧以卡片选择站点，右侧配置 Key 与模型。保存过 Key 的站点可以直接复用，伙伴各自的人设、记忆和会话独立。具体设置见 [API 连接与模型](docs/api-connections-guide.md)。
+
+同一入口也支持 ChatGPT 官方 OAuth：在左侧 OAuth 分组选择 ChatGPT，完成官方网页登录，选择授权账号和模型后保存伙伴。聊天中这两类连接统称「直连伙伴」。详见 [ChatGPT OAuth](docs/chatgpt-oauth.md)。
 
 「邀请本地伙伴」也支持官方 Google Antigravity CLI 的 ACP 接入。检测或选择 `agy` 并完成官方登录后，可在星丛收发消息与附件、处理原生审批和提问、选择模型与思考强度，并接回官方会话。账号、规则、MCP 与 Skills 继续由官方 CLI 管理；具体能力以当前 CLI、账号和协商结果为准。星丛不捆绑官方 CLI。使用与限制见 [Antigravity 本地伙伴](docs/capabilities/entries/partners.md#antigravity-本地文字伙伴)及[原生会话交互](docs/antigravity-session-interactions.md)。
 
@@ -130,7 +132,7 @@ API 伙伴提供 DeepSeek、Kimi、OpenAI、Anthropic 和硅基流动的预设�
 
 ### ✦ 收到伙伴的桌面提醒
 
-星丛最小化或在后台时，任务完成、等待审批和自动化失败可以在桌面右下角显示卡片。点击卡片回到对应位置，审批卡片保留到处理或关闭。进入「设置 → 通用 → 桌面提醒」可以预览效果、选择提醒类别，或改用 Windows 系统通知。
+星丛完成启动后，仅在最小化或收进托盘时，任务完成、等待审批和自动化失败可以在桌面右下角显示卡片。正常显示的窗口即使失去焦点也不自动提醒。点击卡片回到对应位置，审批卡片保留到处理或关闭。进入「设置 → 通用 → 桌面提醒」可以预览效果、选择提醒类别，或改用 Windows 系统通知。
 
 ### ✦ 管理项目与文件
 
@@ -140,7 +142,7 @@ API 伙伴提供 DeepSeek、Kimi、OpenAI、Anthropic 和硅基流动的预设�
 
 ### 1. 下载并安装
 
-前往 [Beta.10 发行页](https://github.com/ZoeLeeLab/Asterium/releases/tag/v0.1.0-beta.10)，下载 Windows x64 安装包。已有 Beta 用户可在「关于」中开启「接收测试版更新」，再点击「检查更新」。发行页也提供对应源码包和 SHA-256 校验文件。
+前往 [Beta.11 发行页](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.0.0-beta.11)，下载 Windows x64 安装包。已有 Beta 用户可在「关于」中开启「接收测试版更新」，再点击「检查更新」。发行页也提供对应源码包和 SHA-256 校验文件。
 
 当前安装包尚未进行代码签名，Windows 或浏览器可能提示“未知发布者”或“下载不常见”。请从本仓库的 Releases 下载，并核对发行页提供的哈希。
 
@@ -150,7 +152,8 @@ API 伙伴提供 DeepSeek、Kimi、OpenAI、Anthropic 和硅基流动的预设�
 
 - 已安装并登录的 Codex CLI
 - 已安装并登录的 Claude Code
-- 官方 Google Antigravity CLI（ACP 文字连接）
+- 官方 Google Antigravity CLI（原生 ACP 连接）
+- ChatGPT 官方 OAuth 登录
 - 自己的 API 服务、模型与 Key
 - 通过 CyberBoss 等受支持宿主接回已有伙伴线程，或试用 RikkaHub、Operit 的文字连接
 
@@ -180,6 +183,8 @@ Beta.9 新增「片羽匣」，扩展了伙伴委派的附件范围，并改善�
 
 Beta.10 新增桌面卡片提醒和伙伴能力中心，整理常用设置与 API 站点界面，并提供伙伴资料包导入导出。提醒卡片跟随主题，可点击返回对应对话或任务。
 
+Beta.11 增加 ChatGPT OAuth，完善 Antigravity 原生 ACP 接入，并把自动提醒限制为最小化或托盘状态。官方模型容量不足的连续交互复测暂缓；安装覆盖升级和长期使用仍欢迎反馈，不能把自动检查等同于所有账号与日常场景均已验收。
+
 如果你也有一个陪了你很久的 AI 伙伴，又想和它一起做点什么，希望星丛能给你们放下一张办公桌。若它刚好帮到了你，欢迎点一颗 ⭐，让我们知道这间小工作室值得继续长大。
 
 ## 开发
@@ -202,6 +207,8 @@ npm start
 ## 文档
 
 - [API 连接与模型](docs/api-connections-guide.md)
+- [ChatGPT OAuth](docs/chatgpt-oauth.md)
+- [Antigravity 原生接入与使用范围](docs/antigravity-session-interactions.md)
 - [MCP 与 Skills](docs/api-extensions-guide.md)
 - [伙伴资料包](docs/partner-bundles.md)
 - [群聊附件](docs/studio-attachments.md)
