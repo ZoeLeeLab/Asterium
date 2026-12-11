@@ -4,6 +4,8 @@ import type { ContextHandoff } from '../../shared/contextHandoff';
 import type { ArtifactInfo } from '../../shared/desktopBridge';
 import { latestDeliveriesBySource, updateDeliveryInfo } from './conversationArtifacts';
 import { useAppearance } from './useAppearance';
+import { hydratePartnerProfiles } from './partnerProfileHydration';
+import { usePartnerProfileRefresh } from './usePartnerProfileRefresh';
 import { clearAttachmentDraft } from './attachmentDrafts';
 import type { AppearanceSettings, AppearanceUpdate } from './appearance';
 /* eslint-disable react-refresh/only-export-components -- reducer and hook are intentionally colocated with this small prototype provider. */
@@ -570,33 +572,8 @@ export function prototypeReducer(state: PrototypeState, action: PrototypeAction)
       }) };
     case 'updateUserProfile':
       return { ...state, userProfile: action.profile };
-    case 'hydratePartnerProfiles': {
-      const snapshots = new Map(action.profiles.partners.map((profile) => [profile.partnerId, profile]));
-      return {
-        ...state,
-        userProfile: { ...state.userProfile, ...action.profiles.user, audience: 'all' },
-        partners: state.partners.map((partner) => {
-          const profile = snapshots.get(partner.id);
-          if (!profile) return partner;
-          return {
-            ...partner,
-            publicIdentity: profile.publicIdentity,
-            profileManagement: profile.management,
-            profileRevision: profile.revision,
-            recentModel: profile.recentModel,
-            ...(profile.management.personality
-              ? partner.sourceMode === 'api_partner'
-                ? { personality: profile.personality ?? '', systemPrompt: profile.systemPrompt || undefined }
-                : { managedPersonality: profile.personality ?? '', managedSystemPrompt: profile.systemPrompt || undefined }
-              : {}),
-          } as Partner;
-        }),
-        conversations: state.conversations.map((conversation) => {
-          const model = snapshots.get(conversation.partnerId)?.conversationModels[conversation.id];
-          return model ? { ...conversation, runtimeModel: model } : conversation;
-        }),
-      };
-    }
+    case 'hydratePartnerProfiles':
+      return hydratePartnerProfiles(state, action.profiles);
     case 'removePartner': {
       const partners = state.partners.map((partner) => partner.id === action.partnerId
         ? {
@@ -1700,9 +1677,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'syncPartnerWorkspaceState', workspace });
   }), []);
 
-  useEffect(() => window.asteriumAgents?.onPartnerProfilesChanged?.((profiles) => {
-    dispatch({ type: 'hydratePartnerProfiles', profiles });
-  }), []);
+  const refreshProfiles = usePartnerProfileRefresh(dispatch);
 
   useEffect(() => {
     const agents = window.asteriumAgents;
@@ -1928,11 +1903,6 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
     return { ok: true };
   }, [state]);
 
-  const refreshProfiles = useCallback(async () => {
-    const profiles = await window.asteriumAgents?.refreshPartnerProfiles?.();
-    if (profiles) dispatch({ type: 'hydratePartnerProfiles', profiles });
-    return profiles;
-  }, []);
   useEffect(() => {
     const refresh = () => { void refreshProfiles().catch(() => undefined); };
     if (location.pathname === '/profile' || location.pathname.startsWith('/settings')) refresh();

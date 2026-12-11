@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { appendFile, lstat, mkdir, mkdtemp, open, readFile, readdir, rename, rm, stat, truncate, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { Worker } from 'node:worker_threads';
 import projectionWorkerSource from './historyProjectionWorker.cjs?raw';
 import type { Conversation, Message } from '../../renderer/types/domain';
@@ -448,6 +449,11 @@ export class SingleChatHistoryStore {
 
     const log = await this.readTip(conversationId);
     if (metadata && metadata.partnerId !== log.metadata.partnerId) throw new Error('SINGLE_CHAT_HISTORY_WRONG_PARTNER');
+    // A metadata refresh must not append identical checkpoints or fsync/index
+    // every conversation. Real message, ordering, busy and recovery writes remain.
+    if (!log.tail.length && !upsert.length && !remove.length && order === undefined
+      && (busy === undefined || busy === log.pending)
+      && (!metadata || metadataOnCreateOnly || isDeepStrictEqual(withoutDeliveryState(metadata), log.metadata))) return;
     await this.append(conversationId, log, {
       type: 'checkpoint', metadata: metadataOnCreateOnly ? undefined : metadata, upsert, remove, busy, order,
     });
