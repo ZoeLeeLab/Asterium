@@ -84,6 +84,18 @@
 .capability-config-panel > .settings-heading h3 { margin: 0; color: var(--text-strong); font-size: calc(16px * var(--ui-font-scale,1)); font-weight: 650; }
 .capability-config-panel > .mcp-settings-view { overflow: visible; padding: 0; }
 .studio-capability-settings { display: grid; gap: 10px; }
+.connection-settings { display: grid; gap: var(--space-3,12px); }
+.connection-settings h3, .connection-settings h4, .connection-settings p { margin: 0; }
+.connection-settings input, .connection-settings select { width: 100%; }
+.connection-service-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.connection-primary-action { justify-self: start; }
+.connection-notice { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm,8px); color: var(--text); background: var(--surface); }
+.connection-identifier { display: block; overflow-wrap: anywhere; margin-top: 8px; }
+.connection-legacy > summary { font-weight: 600; cursor: pointer; }
+.connection-legacy > p { color: var(--muted); margin: 10px 0; }
+.connection-settings label.group-bridge-room-choice { flex-direction: row; margin-top: 0; }
+.connection-settings label.group-bridge-room-choice > span { color: var(--text); }
+.connection-settings .studio-mcp-credentials small { display: block; color: var(--muted); margin-top: 4px; }
 .group-bridge-field-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--space-3,12px); align-items: start; }
 .group-bridge-settings { display: grid; gap: var(--space-3,12px); }
 .group-bridge-settings h3, .group-bridge-settings p { margin: 0; }

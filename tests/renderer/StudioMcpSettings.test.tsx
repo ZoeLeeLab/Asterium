@@ -1,105 +1,73 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudioMcpSettings } from '../../src/renderer/components/settings/StudioMcpSettings';
 import type { ExistingThreadPartner } from '../../src/renderer/types/domain';
-import type { StudioMcpStatus } from '../../src/shared/studioMcp';
+import type { StudioMcpStatus, StudioMcpCredential } from '../../src/shared/studioMcp';
 
-const partner: ExistingThreadPartner = {
-  id: 'chuan', sourceMode: 'existing_thread', serviceType: 'cyberboss_server', serviceUrl: 'https://server.tail-test.ts.net', threadId: 'thread-existing',
-  publicIdentity: { displayName: '外部伙伴', introduction: '', expertise: '', mentionName: '外部伙伴' },
-  status: 'online', accent: '#fff', createdAt: new Date(0).toISOString(), isPrototype: false, configured: true, connectionLabel: '服务器', connectionStatus: 'connected',
-};
+const partner: ExistingThreadPartner = { id: 'fixture-external', sourceMode: 'existing_thread', serviceType: 'cyberboss_server', serviceUrl: 'https://host.example.test', threadId: 'fixture-thread', publicIdentity: { displayName: '合成伙伴', introduction: '', expertise: '', mentionName: '合成伙伴' }, status: 'online', accent: '#fff', createdAt: new Date(0).toISOString(), isPrototype: false, configured: true, connectionLabel: '合成连接', connectionStatus: 'connected' };
+const single = { credentialId: 'fixture-single', partnerId: partner.id, createdAt: '', singleChat: { conversationId: 'fixture-chat', threadId: 'fixture-thread' } };
+const group = { credentialId: 'fixture-group', partnerId: partner.id, createdAt: '' };
 afterEach(() => { window.asteriumStudioMcp = undefined; });
-
-function setup() {
-  let status: StudioMcpStatus = { running: false, configuration: { enabled: false, port: 17361, publicOrigin: '' }, credentials: [] };
-  const credential = { credentialId: 'credential-one', partnerId: partner.id, createdAt: new Date(0).toISOString() };
+function setup(mode: 'single' | 'legacy' | 'service' = 'single', credentials: StudioMcpCredential[] = []) {
+  let status: StudioMcpStatus = { running: false, configuration: { enabled: false, port: 17361, publicOrigin: '' }, credentials };
   const api = {
     status: vi.fn(async () => structuredClone(status)),
-    configure: vi.fn(async (configuration) => { status = { ...status, configuration, running: configuration.enabled }; return structuredClone(status); }),
-    issueCredential: vi.fn(async () => { status.credentials.push(credential); return { credential, token: 'one-time-secret' }; }),
+    configure: vi.fn(async configuration => { status = { ...status, configuration, running: configuration.enabled }; return structuredClone(status); }),
+    issueCredential: vi.fn(async (partnerId: string, scope?: 'single') => { const credential = { credentialId: 'fixture-new', partnerId, createdAt: '', ...(scope === 'single' ? { singleChat: single.singleChat } : {}) }; status.credentials.push(credential); return { credential, token: 'fixture-one-time-secret' }; }),
     copyCredential: vi.fn<(token: string) => Promise<void>>(async () => {}),
-    revokeCredential: vi.fn(async () => { status.credentials = [{ ...credential, revokedAt: new Date().toISOString() }]; return structuredClone(status); }),
+    revokeCredential: vi.fn(async id => { status.credentials = status.credentials.map(item => item.credentialId === id ? { ...item, revokedAt: new Date().toISOString() } : item); return structuredClone(status); }),
   } satisfies NonNullable<Window['asteriumStudioMcp']>;
   window.asteriumStudioMcp = api;
-  const view = render(<StudioMcpSettings partners={[partner, { ...partner, id: 'removed', isRemoved: true }]} />);
-  return { api, view };
+  const openService = vi.fn(), dirty = vi.fn();
+  const view = render(<StudioMcpSettings mode={mode} partners={[partner, { ...partner, id: 'removed', isRemoved: true }]} onOpenService={openService} onDirtyChange={dirty} />);
+  return { api, openService, dirty, view };
 }
 
-describe('group MCP connection settings', () => {
-  it('loads default-off status without starting a service or issuing credentials', async () => {
-    const { api } = setup();
-    await waitFor(() => expect(screen.getByText('群聊 MCP 接入 · 服务已关闭')).toBeInTheDocument());
-    expect(api.configure).not.toHaveBeenCalled();
-    expect(api.issueCredential).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('群聊 MCP 接入 · 服务已关闭'));
-    expect(screen.getAllByRole('option')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: '开启群聊接入' })).toBeEnabled();
+describe('external tools with separate scopes', () => {
+  it('does nothing on entry and exposes only single tools on the single page', async () => {
+    const { api, openService } = setup('single', [single, group]);
+    const generate = screen.getByRole('button', { name: '生成单聊工具凭据' }); await waitFor(() => expect(generate).toBeEnabled());
+    expect(api.configure).not.toHaveBeenCalled(); expect(api.issueCredential).not.toHaveBeenCalled(); expect(api.revokeCredential).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('option')).toHaveLength(1); expect(screen.queryByRole('button', { name: '生成旧群聊凭据' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('撤销旧群聊凭据 fixture-group')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '工具服务设置' })); expect(openService).toHaveBeenCalledOnce();
+    fireEvent.click(generate); await screen.findByLabelText('单聊工具凭据（仅显示一次）'); expect(api.issueCredential).toHaveBeenCalledWith(partner.id, 'single');
   });
-
-  it('shows enabled only after Main confirms and retains off state on a failed start', async () => {
-    const { api } = setup();
-    fireEvent.click(screen.getByText('群聊 MCP 接入 · 服务已关闭'));
-    await waitFor(() => expect(screen.getByRole('button', { name: '开启群聊接入' })).toBeEnabled());
-    api.configure.mockRejectedValueOnce(new Error('STUDIO_MCP_LISTEN_FAILED'));
-    fireEvent.click(screen.getByRole('button', { name: '开启群聊接入' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('端口');
-    expect(screen.getByText('群聊 MCP 接入 · 服务已关闭')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('私网 HTTPS 地址'), { target: { value: 'https://computer.tail-test.ts.net/' } });
-    fireEvent.click(screen.getByRole('button', { name: '开启群聊接入' }));
-    await screen.findByText('群聊 MCP 接入 · 服务已开启');
+  it('does not expose single credentials or a shared-service stop in legacy groups', async () => {
+    const { api } = setup('legacy', [single, group]); const generate = screen.getByRole('button', { name: '生成旧群聊凭据' }); await waitFor(() => expect(generate).toBeEnabled());
+    expect(screen.queryByRole('button', { name: /生成单聊|停用/ })).not.toBeInTheDocument(); expect(screen.queryByLabelText('撤销单聊工具凭据 fixture-single')).not.toBeInTheDocument();
+    fireEvent.click(generate); await screen.findByLabelText('旧群聊凭据（仅显示一次）'); expect(api.issueCredential).toHaveBeenCalledWith(partner.id);
+  });
+  it('retains an issued secret after failed copy, prevents duplicate clicks, and forgets it on leaving', async () => {
+    const { api, view } = setup(); const generate = screen.getByRole('button', { name: '生成单聊工具凭据' }); await waitFor(() => expect(generate).toBeEnabled()); fireEvent.click(generate);
+    const secret = await screen.findByLabelText('单聊工具凭据（仅显示一次）'); expect(secret).toHaveAttribute('type', 'password'); expect(JSON.stringify(localStorage)).not.toContain('fixture-one-time-secret');
+    let finish!: () => void; api.copyCredential.mockRejectedValueOnce(new Error('clipboard unavailable')).mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+    const copy = screen.getByRole('button', { name: '复制单聊工具凭据' }); fireEvent.click(copy); expect(await screen.findByRole('alert')).toHaveTextContent('复制失败'); expect(secret).toHaveValue('fixture-one-time-secret');
+    fireEvent.click(copy); expect(screen.getByRole('button', { name: '隐藏凭据' })).toBeDisabled(); await act(async () => finish()); expect(await screen.findByRole('status')).toHaveTextContent('已复制');
+    view.unmount(); render(<StudioMcpSettings partners={[partner]} />); expect(screen.queryByLabelText('单聊工具凭据（仅显示一次）')).not.toBeInTheDocument();
+  });
+  it.each(['single', 'legacy'] as const)('confirms the actual %s credential scope and leaves the other scope untouched', async mode => {
+    const { api } = setup(mode, [single, group]); const label = mode === 'single' ? '单聊工具' : '旧群聊', id = mode === 'single' ? single.credentialId : group.credentialId;
+    const revoke = await screen.findByLabelText(`撤销${label}凭据 ${id}`); fireEvent.click(revoke); let dialog = await screen.findByRole('dialog'); expect(dialog).toHaveTextContent(mode === 'single' ? '文件交付与委派' : '单聊工具和新群聊连接不受影响'); expect(api.revokeCredential).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' })); expect(api.revokeCredential).not.toHaveBeenCalled(); fireEvent.click(revoke); dialog = await screen.findByRole('dialog'); fireEvent.click(within(dialog).getByRole('button', { name: `确认撤销${label}凭据` }));
+    await waitFor(() => expect(api.revokeCredential).toHaveBeenCalledExactlyOnceWith(id)); expect(await screen.findByText(`已撤销的${label}凭据（1）`)).toBeInTheDocument();
+  });
+  it('keeps failed service drafts and requires confirmation to stop the shared service', async () => {
+    const { api, dirty } = setup('service'); const start = screen.getByRole('button', { name: '开启 MCP 工具服务' }); await waitFor(() => expect(start).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('MCP 私网 HTTPS 地址'), { target: { value: 'https://computer.tail-test.ts.net/' } }); expect(dirty).toHaveBeenLastCalledWith(true);
+    api.configure.mockRejectedValueOnce(new Error('STUDIO_MCP_LISTEN_FAILED')); fireEvent.click(start); expect(await screen.findByRole('alert')).toHaveTextContent('端口'); expect(screen.getByText('MCP 工具服务已关闭')).toBeInTheDocument();
+    fireEvent.click(start); await screen.findByText('MCP 工具服务已开启'); expect(dirty).toHaveBeenLastCalledWith(false);
     expect(api.configure).toHaveBeenLastCalledWith({ enabled: true, port: 17361, publicOrigin: 'https://computer.tail-test.ts.net', automationManagementEnabled: false });
-    fireEvent.click(screen.getByRole('switch', { name: '允许外部伙伴管理自己的自动化（每次变更仍需我确认）' }));
-    fireEvent.click(screen.getByRole('button', { name: '保存连接设置' }));
-    await waitFor(() => expect(api.configure).toHaveBeenLastCalledWith(expect.objectContaining({ automationManagementEnabled: true })));
+    api.configure.mockClear(); fireEvent.click(screen.getByRole('button', { name: '停用 MCP 工具服务' })); const dialog = await screen.findByRole('dialog'); expect(dialog).toHaveTextContent('单聊文件交付、委派和旧群聊'); expect(api.configure).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: '确认停用共用服务' })); await waitFor(() => expect(api.configure).toHaveBeenCalledWith(expect.objectContaining({ enabled: false })));
   });
-
-  it('copies a newly issued credential immediately and keeps it available after a copy failure', async () => {
-    const { api } = setup();
-    fireEvent.click(screen.getByText('群聊 MCP 接入 · 服务已关闭'));
-    const generate = screen.getByRole('button', { name: '生成伙伴接入凭据' });
-    await waitFor(() => expect(generate).toBeEnabled());
-    let finishCopy!: () => void;
-    api.copyCredential.mockRejectedValueOnce(new Error('clipboard unavailable'))
-      .mockImplementationOnce(() => new Promise<void>(resolve => { finishCopy = resolve; }));
-    fireEvent.click(generate);
-
-    const copy = await screen.findByRole('button', { name: '复制接入凭据' });
-    expect(copy).toBeEnabled();
-    fireEvent.click(copy);
-    expect(await screen.findByRole('alert')).toHaveTextContent('复制失败，请重试');
-    expect(screen.getByLabelText('新接入凭据（仅显示一次）')).toHaveValue('one-time-secret');
-
-    fireEvent.click(copy);
-    const hide = screen.getByRole('button', { name: '隐藏接入凭据' });
-    expect(hide).toBeDisabled();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    await act(async () => finishCopy());
-    expect(screen.getByRole('status')).toHaveTextContent('已复制');
-    expect(hide).toBeEnabled();
-    expect(api.copyCredential.mock.calls).toEqual([['one-time-secret'], ['one-time-secret']]);
-    expect(api.issueCredential).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText('新接入凭据（仅显示一次）')).toHaveValue('one-time-secret');
-    fireEvent.click(hide);
-    expect(screen.queryByLabelText('新接入凭据（仅显示一次）')).not.toBeInTheDocument();
-    expect(api.copyCredential).toHaveBeenCalledTimes(2);
-  });
-
-  it('keeps the issued credential only in component state and supports revocation', async () => {
-    const { api, view } = setup();
-    fireEvent.click(screen.getByText('群聊 MCP 接入 · 服务已关闭'));
-    const generate = screen.getByRole('button', { name: '生成伙伴接入凭据' });
-    await waitFor(() => expect(generate).toBeEnabled());
-    fireEvent.click(generate);
-    const input = await screen.findByLabelText('新接入凭据（仅显示一次）');
-    expect(input).toHaveValue('one-time-secret');
-    expect(input).toHaveAttribute('type', 'password');
-    expect(JSON.stringify(localStorage)).not.toContain('one-time-secret');
-    fireEvent.click(screen.getByRole('button', { name: '撤销群聊凭据 credential-one' }));
-    await waitFor(() => expect(screen.queryByLabelText('新接入凭据（仅显示一次）')).not.toBeInTheDocument());
-    expect(api.revokeCredential).toHaveBeenCalledWith('credential-one');
-    view.unmount();
-    render(<StudioMcpSettings partners={[partner]} />);
-    expect(screen.queryByLabelText('新接入凭据（仅显示一次）')).not.toBeInTheDocument();
+  it('keeps the newly issued secret visible when revoking an older credential for the same partner', async () => {
+    const { api } = setup('single', [single]);
+    const generate = screen.getByRole('button', { name: '生成单聊工具凭据' }); await waitFor(() => expect(generate).toBeEnabled()); fireEvent.click(generate);
+    const secret = await screen.findByLabelText('单聊工具凭据（仅显示一次）');
+    fireEvent.click(screen.getByLabelText('撤销单聊工具凭据 fixture-single'));
+    fireEvent.click(await screen.findByRole('button', { name: '确认撤销单聊工具凭据' }));
+    await waitFor(() => expect(api.revokeCredential).toHaveBeenCalledWith('fixture-single'));
+    expect(secret).toHaveValue('fixture-one-time-secret');
   });
 });

@@ -33,8 +33,8 @@ export function StudioWakeSettings({ partners, initiallyOpen }: { partners: Part
   }
   const control = (action: StudioWakeAction, triggerId?: string) => void perform(() => api.control(selectedId, action, triggerId));
   return <details className="form-section studio-wake-settings" open={initiallyOpen}>
-    <summary>群聊自动唤醒 · {entry ? labels[entry.state] : '尚未配置'}</summary>
-    <p>让群消息提醒伙伴回到原线程。需要服务器安装群唤醒接口，沿用现有小门登录。</p>
+    <summary>旧群聊自动唤醒 · {entry ? labels[entry.state] : '尚未配置'}</summary>
+    <p>仅供旧群聊 MCP 使用，让群消息提醒伙伴回到原线程。新群聊连接会自行领取任务，不需要配置此处；这里不管理单聊工具。</p>
     <label>唤醒伙伴<select aria-label="群唤醒伙伴" value={selectedId} disabled={busy || !candidates.length} onChange={(event) => setPartnerId(event.target.value)}>
       {!candidates.length && <option value="">请先接回一个现有伙伴</option>}
       {candidates.map((partner) => <option value={partner.id} key={partner.id}>{partner.publicIdentity.displayName}</option>)}

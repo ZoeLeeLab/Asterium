@@ -13,7 +13,7 @@ function setup() {
   const api = {
     status: vi.fn(async () => structuredClone(status)),
     configure: vi.fn(async config => { status = { ...status, configuration: config, running: config.enabled }; return structuredClone(status); }),
-    create: vi.fn(async () => issued), update: vi.fn(async () => structuredClone(status)), resetKey: vi.fn(async () => issued), revoke: vi.fn(async () => structuredClone(status)), copy: vi.fn<(value: string) => Promise<void>>(async () => undefined),
+    create: vi.fn(async () => { status.connections.push({ connectionId: issued.connectionId, partnerId: partner.id, revision: 1, enabled: true, revoked: false, scopes: [{ roomId: 'fixture-room', membershipGeneration: 1, afterSeq: 0 }], connected: false, recentJobs: [] }); return issued; }), update: vi.fn(async () => structuredClone(status)), resetKey: vi.fn(async () => issued), revoke: vi.fn(async () => structuredClone(status)), copy: vi.fn<(value: string) => Promise<void>>(async () => undefined),
   } satisfies NonNullable<Window['asteriumGroupBridge']>;
   window.asteriumGroupBridge = api;
   const dirty = vi.fn();
@@ -26,7 +26,7 @@ describe('group connection configuration from capability detail', () => {
     await screen.findByRole('button', { name: '保存服务设置' });
     await waitFor(() => expect(api.status).toHaveBeenCalledOnce());
     expect(api.configure).not.toHaveBeenCalled(); expect(api.create).not.toHaveBeenCalled();
-    expect(screen.getByText('旧群聊 MCP 与 Wake 接入')).toBeInTheDocument();
+    expect(screen.getByText('旧群聊兼容')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '生成连接 ID 和 Key' })).toBeDisabled();
   });
   it('explicitly selects a public group, copies connection configuration and hides the one-time key', async () => {
@@ -55,5 +55,21 @@ describe('group connection configuration from capability detail', () => {
     await screen.findByRole('alert');
     expect(screen.getByRole('switch', { name: /开启群聊消息桥/ })).toBeChecked();
     expect(screen.getByText('服务已关闭')).toBeInTheDocument();
+    expect(screen.getByText(/群聊服务设置尚未保存/)).toBeInTheDocument();
+  });
+  it('does not reset or revoke a group credential before its scope confirmation', async () => {
+    const { api } = setup();
+    await waitFor(() => expect(screen.getByRole('button', { name: '保存服务设置' })).toBeEnabled());
+    fireEvent.change(screen.getByRole('combobox', { name: '通用连接绑定伙伴' }), { target: { value: partner.id } });
+    fireEvent.click(screen.getByRole('button', { name: '生成连接 ID 和 Key' }));
+    fireEvent.click(await screen.findByRole('button', { name: '重置 Key' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('单聊工具凭据不受影响');
+    expect(api.resetKey).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    fireEvent.click(screen.getByRole('button', { name: '撤销群聊连接' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('单聊工具和聊天记录不受影响');
+    expect(api.revoke).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '确认撤销群聊连接' }));
+    await waitFor(() => expect(api.revoke).toHaveBeenCalledOnce());
   });
 });

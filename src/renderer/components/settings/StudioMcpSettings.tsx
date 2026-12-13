@@ -1,33 +1,41 @@
-import { SwitchInput } from '../ui/SwitchInput';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { STUDIO_MCP_DEFAULT_PORT, type StudioMcpStatus } from '../../../shared/studioMcp';
 import type { Partner } from '../../types/domain';
+import { SwitchInput } from '../ui/SwitchInput';
+import { ConnectionActionConfirmation, type ConnectionAction } from './ConnectionActionConfirmation';
+import { StudioMcpCredentials } from './StudioMcpCredentials';
 
-export function StudioMcpSettings({ partners, initiallyOpen }: { partners: Partner[]; initiallyOpen?: boolean }) {
+export function StudioMcpSettings({ partners, mode = 'single', onOpenService, onDirtyChange }: {
+  partners: Partner[];
+  mode?: 'single' | 'legacy' | 'service';
+  onOpenService?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const api = window.asteriumStudioMcp;
-  const automationHelpId = useId();
-  const candidates = partners.filter((partner) => !partner.isRemoved && !partner.isPrototype && partner.sourceMode === 'existing_thread');
+  const candidates = partners.filter(partner => !partner.isRemoved && !partner.isPrototype && partner.sourceMode === 'existing_thread');
   const [status, setStatus] = useState<StudioMcpStatus>();
-  const [port, setPort] = useState(STUDIO_MCP_DEFAULT_PORT);
-  const [publicOrigin, setPublicOrigin] = useState('');
+  const [port, setPort] = useState(STUDIO_MCP_DEFAULT_PORT), [publicOrigin, setPublicOrigin] = useState('');
   const [automationManagementEnabled, setAutomationManagementEnabled] = useState(false);
   const [partnerId, setPartnerId] = useState('');
-  const [issued, setIssued] = useState<{ partnerId: string; token: string; single?: boolean }>();
+  const [issued, setIssued] = useState<{ partnerId: string; credentialId: string; token: string }>();
   const [copyResult, setCopyResult] = useState<'success' | 'failure'>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const locked = useRef(false);
-
+  const [confirmation, setConfirmation] = useState<ConnectionAction>();
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const locked = useRef(false), single = mode === 'single';
+  const configurationDirty = Boolean(status && (port !== status.configuration.port || publicOrigin !== status.configuration.publicOrigin
+    || automationManagementEnabled !== Boolean(status.configuration.automationManagementEnabled)));
+  const applyStatus = (value: StudioMcpStatus) => {
+    setStatus(value); setPort(value.configuration.port); setPublicOrigin(value.configuration.publicOrigin);
+    setAutomationManagementEnabled(Boolean(value.configuration.automationManagementEnabled));
+  };
   useEffect(() => {
     let cancelled = false;
-    void api?.status().then((value) => {
-      if (cancelled) return;
-      setStatus(value); setPort(value.configuration.port); setPublicOrigin(value.configuration.publicOrigin);
-      setAutomationManagementEnabled(Boolean(value.configuration.automationManagementEnabled));
-    }).catch(() => { if (!cancelled) setError('群聊连接设置暂时无法读取。'); });
+    void api?.status().then(value => { if (!cancelled) applyStatus(value); })
+      .catch(() => { if (!cancelled) setError('MCP 工具服务状态暂时无法读取。'); });
     return () => { cancelled = true; };
   }, [api]);
-
+  useEffect(() => { if (mode === 'service') onDirtyChange?.(configurationDirty); }, [configurationDirty, mode, onDirtyChange]);
+  if (!api) return <p>请在星丛桌面应用中配置接回伙伴工具。</p>;
   async function perform(operation: () => Promise<void>) {
     if (locked.current) return;
     locked.current = true; setBusy(true); setError('');
@@ -36,61 +44,69 @@ export function StudioMcpSettings({ partners, initiallyOpen }: { partners: Partn
       setError(code.includes('STUDIO_MCP_PRIVATE_ORIGIN_REQUIRED') ? '请填写没有路径的 Tailscale 私网 HTTPS 地址。'
         : code.includes('STUDIO_MCP_LISTEN_FAILED') ? '服务未能启动，请检查本地端口是否被占用。'
           : code.includes('PARTNER_TOOLS_BINDING_UNAVAILABLE') ? '请先打开此伙伴已连接的单聊，再生成单聊工具凭据。'
-            : '操作未完成，请刷新连接状态后重试。');
+            : '操作未完成，请刷新状态后重试。');
     } finally { locked.current = false; setBusy(false); }
   }
-
-  if (!api) return null;
-  const selectedPartnerId = partnerId || candidates[0]?.id || '';
-  const issue = (scope?: 'single') => perform(async () => {
-    const value = scope ? await api.issueCredential(selectedPartnerId, scope) : await api.issueCredential(selectedPartnerId);
-    setCopyResult(undefined);
-    setIssued({ partnerId: value.credential.partnerId, token: value.token, single: scope === 'single' });
-    setStatus(current => current && { ...current, credentials: [...current.credentials, value.credential] });
-  });
-  return <details className="form-section studio-mcp-settings" open={initiallyOpen}>
-    <summary>群聊 MCP 接入 · {status?.running ? '服务已开启' : '服务已关闭'}</summary>
-    <p>让现有伙伴在原来的前端读取群消息、公开发言。文字工具可主动调用，自动唤醒需另行配置。</p>
-    <label>本地服务端口<input type="number" min={1024} max={65535} value={port} disabled={busy} onChange={(event) => setPort(Number(event.target.value))} /></label>
-    <label>私网 HTTPS 地址<input type="url" value={publicOrigin} disabled={busy} placeholder="https://你的电脑.tailnet.ts.net" onChange={(event) => setPublicOrigin(event.target.value.trim().replace(/\/$/, ''))} /></label>
-    <label className="studio-mcp-automation">
-      <SwitchInput checked={automationManagementEnabled} disabled={busy} aria-describedby={automationHelpId} onChange={event => setAutomationManagementEnabled(event.target.checked)} />
-      允许外部伙伴管理自己的自动化（每次变更仍需我确认）
-    </label>
-    <p className="studio-mcp-automation-help" id={automationHelpId}>默认关闭。勾选后点击「保存连接设置」。开启只授予任务管理，不代表外部宿主已支持定时执行，也不改变群聊或目录权限。</p>
-    <p>服务只监听本机。跨设备接入需要配置 Tailscale Serve；此页面不会自动修改网络配置。开启状态会保存，重启星丛后自动恢复；手动停止也会保存。启动异常时可点击开启重试。</p>
-    <div className="studio-mcp-actions">
-      <button className="secondary-button" type="button" disabled={busy || !status} onClick={() => void perform(async () => { setStatus(await api.configure({ enabled: !status!.running, port, publicOrigin, automationManagementEnabled })); })}>{status?.running ? '停止群聊接入' : '开启群聊接入'}</button>
-      <button className="secondary-button" type="button" disabled={busy || !status} onClick={() => void perform(async () => { setStatus(await api.configure({ enabled: Boolean(status?.running), port, publicOrigin, automationManagementEnabled })); })}>保存连接设置</button>
-      <button className="text-button" type="button" disabled={busy} onClick={() => void perform(async () => { setStatus(await api.status()); })}>刷新群聊连接</button>
+  const selectedPartnerId = candidates.some(partner => partner.id === partnerId) ? partnerId : candidates[0]?.id ?? '';
+  const configure = async (enabled: boolean) => applyStatus(await api.configure({ enabled, port, publicOrigin, automationManagementEnabled }));
+  return <section className="form-section studio-mcp-settings connection-settings" aria-label={mode === 'service' ? 'MCP 工具服务设置' : single ? '单聊工具配置' : '旧群聊 MCP 凭据'}>
+    <h3>{mode === 'service' ? 'MCP 工具服务' : single ? '接回伙伴的单聊工具' : '旧群聊 MCP 凭据'}</h3>
+    <p>{mode === 'service' ? '此服务由单聊工具和旧群聊 MCP 共用。停用会同时影响这两项；新群聊连接使用独立服务。'
+      : single ? '让接回伙伴在当前单聊交付文件、图片和 ZIP，或委派任务。这里的凭据只用于绑定的单聊与原线程，与群聊连接分开。'
+        : '仅用于旧方式读取群消息与发言。已经使用新群聊连接的群无需这类凭据，单聊工具在能力中心单独管理。'}</p>
+    <div className="connection-service-status"><span>{status?.running ? 'MCP 工具服务已开启' : 'MCP 工具服务已关闭'}</span>
+      {mode !== 'service' && <button className="text-button" type="button" onClick={onOpenService} disabled={!onOpenService || busy}>工具服务设置</button>}
     </div>
-    {status?.error && <p role="alert" className="form-error">群聊 MCP 未能启动，请检查本地端口是否被占用，然后点击开启重试。</p>}
-    {status?.running && <p>接入地址：{status.configuration.publicOrigin ? `${status.configuration.publicOrigin}/mcp` : '尚未填写私网地址，仅可在本机测试'}</p>}
-    {status?.lastAuthenticatedAt && <p>最近一次认证请求：{new Date(status.lastAuthenticatedAt).toLocaleString()}。这表示工具请求到达，不代表伙伴正在运行。</p>}
-    <label>绑定伙伴<select aria-label="群聊接入绑定伙伴" disabled={busy || !candidates.length} value={selectedPartnerId} onChange={(event) => setPartnerId(event.target.value)}>{!candidates.length && <option value="">请先接回一个现有伙伴</option>}{candidates.map((partner) => <option key={partner.id} value={partner.id}>{partner.publicIdentity.displayName}</option>)}</select></label>
-    <div className="studio-mcp-actions">
-      <button className="secondary-button" type="button" disabled={busy || !status || !selectedPartnerId} onClick={() => void issue()}>生成伙伴接入凭据</button>
-      <button className="secondary-button" type="button" disabled={busy || !status || !selectedPartnerId} onClick={() => void issue('single')}>生成单聊工具凭据</button>
-    </div>
-    {issued && <div className="studio-mcp-issued">
-      <label>新接入凭据（仅显示一次）<input type="password" readOnly value={issued.token} /></label>
-      <p>{issued.single ? '交给已绑定伙伴的星丛工具。此凭据用于当前单聊的文件交付和委派，换线程后请重新生成。' : '只交给绑定伙伴的 MCP 配置，它仅能访问该伙伴已加入的群。'} 离开此页面后不再显示。</p>
-      <div className="studio-mcp-actions">
-        <button className="secondary-button studio-mcp-copy" type="button" disabled={busy} onClick={() => void perform(async () => {
-          setCopyResult(undefined);
-          try {
-            await api.copyCredential(issued.token);
-            setCopyResult('success');
-          } catch {
-            setCopyResult('failure');
-          }
-        })}>复制接入凭据</button>
-        <button className="secondary-button" type="button" disabled={busy} onClick={() => setIssued(undefined)}>隐藏接入凭据</button>
-        {copyResult === 'success' && <small className="studio-mcp-copy-status" role="status">已复制</small>}
-        {copyResult === 'failure' && <small className="studio-mcp-copy-status studio-mcp-copy-status--error" role="alert">复制失败，请重试</small>}
+    {mode === 'service' ? <>
+      <div className="group-bridge-field-grid">
+        <label>MCP 本地服务端口<input type="number" min={1024} max={65535} value={port} disabled={busy} onChange={event => setPort(Number(event.target.value))} /></label>
+        <label>MCP 私网 HTTPS 地址<input type="url" value={publicOrigin} disabled={busy} placeholder="https://设备名.网络名.ts.net" onChange={event => setPublicOrigin(event.target.value.trim().replace(/\/$/u, ''))} /></label>
       </div>
-    </div>}
-    {!!status?.credentials.length && <ul className="studio-mcp-credentials">{status.credentials.map((credential) => <li key={credential.credentialId}><span>{partners.find((partner) => partner.id === credential.partnerId)?.publicIdentity.displayName ?? '已移除伙伴'} · {credential.singleChat ? '单聊工具' : '群聊'} · {credential.revokedAt ? '已撤销' : '有效凭据'}</span>{!credential.revokedAt && <button className="text-button text-button--danger" type="button" disabled={busy} aria-label={`撤销${credential.singleChat ? '单聊' : '群聊'}凭据 ${credential.credentialId}`} onClick={() => void perform(async () => { setStatus(await api.revokeCredential(credential.credentialId)); if (issued?.partnerId === credential.partnerId) setIssued(undefined); })}>撤销</button>}</li>)}</ul>}
-    {error && <p role="alert" className="form-error">{error}</p>}
-  </details>;
+      <small>只填写 HTTPS 域名，不加路径或端口。单聊工具使用 /partner-tools，旧群聊使用 /mcp；两条私网转发均需指向此本地端口。</small>
+      <label className="group-bridge-room-choice"><span>允许外部伙伴管理自己的自动化<small>每次变更仍需确认；不改变目录或群聊权限。</small></span><SwitchInput checked={automationManagementEnabled} disabled={busy} onChange={event => setAutomationManagementEnabled(event.target.checked)} /></label>
+      <div className="studio-mcp-actions">
+        <button className="secondary-button" type="button" disabled={busy || !status} onClick={() => {
+          if (!status?.running) void perform(() => configure(true));
+          else setConfirmation({ title: '停用共用的 MCP 工具服务？', description: '单聊文件交付、委派和旧群聊 MCP 将暂时不可用。已有凭据会保留，新群聊连接不受影响。', confirmLabel: '确认停用共用服务', run: () => configure(false) });
+        }}>{status?.running ? '停用 MCP 工具服务' : '开启 MCP 工具服务'}</button>
+        <button className="secondary-button" type="button" disabled={busy || !status} onClick={() => void perform(() => configure(Boolean(status?.running)))}>保存工具服务设置</button>
+        <button className="text-button" type="button" disabled={busy} onClick={() => void perform(async () => { setStatus(await api.status()); })}>刷新工具服务状态</button>
+      </div>
+      {configurationDirty && <small role="status">服务设置尚未保存；当前运行状态以上方提示为准。</small>}
+      <small>此处不会自动配置私网转发，也不会生成或撤销任何伙伴凭据。手动停用状态会保留到下次启动。</small>
+    </> : <>
+      {!status?.running && <p className="connection-notice">生成凭据不会开启服务。请在“工具服务设置”中开启共用的 MCP 工具服务。</p>}
+      {single ? <label>单聊工具配置地址（Origin）<input readOnly value={status?.configuration.publicOrigin ?? ''} placeholder="尚未配置私网地址" /></label>
+        : <label>旧群聊 MCP 地址<input readOnly value={status?.configuration.publicOrigin ? `${status.configuration.publicOrigin}/mcp` : ''} placeholder="尚未配置私网地址" /></label>}
+      <label>{single ? '单聊工具绑定伙伴' : '旧群聊绑定伙伴'}<select disabled={busy || !candidates.length} value={selectedPartnerId} onChange={event => setPartnerId(event.target.value)}>
+        {!candidates.length && <option value="">请先接回一个现有伙伴</option>}{candidates.map(partner => <option key={partner.id} value={partner.id}>{partner.publicIdentity.displayName}</option>)}
+      </select></label>
+      {single && <small>先在星丛打开这位伙伴已连接的单聊，再生成凭据。原线程改变后需重新生成。</small>}
+      <button className="secondary-button connection-primary-action" type="button" disabled={busy || !status || !selectedPartnerId} onClick={() => void perform(async () => {
+        const value = single ? await api.issueCredential(selectedPartnerId, 'single') : await api.issueCredential(selectedPartnerId);
+        setCopyResult(undefined); setIssued({ partnerId: value.credential.partnerId, credentialId: value.credential.credentialId, token: value.token }); setStatus(await api.status());
+      })}>{single ? '生成单聊工具凭据' : '生成旧群聊凭据'}</button>
+      {issued && <div className="studio-mcp-issued">
+        <label>{single ? '单聊工具凭据（仅显示一次）' : '旧群聊凭据（仅显示一次）'}<input type="password" readOnly value={issued.token} /></label>
+        <small>{single ? '此凭据用于当前单聊的文件交付与委派，不是群聊 Key。' : '此凭据用于旧群聊 MCP，不是单聊工具凭据或新群聊 Key。'} 复制到对应宿主的受保护配置；离开页面后不再显示。</small>
+        <div className="studio-mcp-actions">
+          <button className="secondary-button" type="button" disabled={busy} onClick={() => void perform(async () => {
+            setCopyResult(undefined);
+            try { await api.copyCredential(issued.token); setCopyResult('success'); } catch { setCopyResult('failure'); }
+          })}>复制{single ? '单聊工具' : '旧群聊'}凭据</button>
+          <button className="text-button" type="button" disabled={busy} onClick={() => setIssued(undefined)}>隐藏凭据</button>
+          {copyResult && <small role={copyResult === 'success' ? 'status' : 'alert'}>{copyResult === 'success' ? '已复制' : '复制失败，请重试'}</small>}
+        </div>
+      </div>}
+      <StudioMcpCredentials credentials={status?.credentials ?? []} partners={partners} single={single} busy={busy} onRevoke={(credential, name) => setConfirmation({
+        title: `撤销${name}的${single ? '单聊工具' : '旧群聊'}凭据？`,
+        description: single ? '此凭据将立即失效，使用它的单聊文件交付与委派会不可用。需要重新生成并更新宿主配置；群聊连接不受影响。' : '此凭据将立即失效，使用它的旧群聊 MCP 会不可用。单聊工具和新群聊连接不受影响。',
+        confirmLabel: single ? '确认撤销单聊工具凭据' : '确认撤销旧群聊凭据',
+        run: async () => { setStatus(await api.revokeCredential(credential.credentialId)); if (issued?.credentialId === credential.credentialId) setIssued(undefined); },
+      })} />
+    </>}
+    {status?.error && <p role="alert" className="form-error">MCP 工具服务启动失败，请在工具服务设置中检查端口。</p>}
+    {error && !confirmation && <p role="alert" className="form-error">{error}</p>}
+    <ConnectionActionConfirmation action={confirmation} busy={busy} error={error} onCancel={() => setConfirmation(undefined)} onConfirm={() => void perform(async () => { await confirmation!.run(); setConfirmation(undefined); })} />
+  </section>;
 }

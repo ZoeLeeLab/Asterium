@@ -31,6 +31,8 @@ function detailTitle(configuration: CapabilityConfiguration) {
     case 'mcp': return 'MCP';
     case 'skills': return 'Skills';
     case 'studio-mcp': return '群聊接入';
+    case 'partner-tools': return '单聊工具';
+    case 'studio-service': return 'MCP 工具服务';
     case 'network': return networkProviders[configuration.provider].title;
   }
 }
@@ -44,6 +46,7 @@ export function PartnerCapabilitiesView({ partners, shortcut, onBackToOverview, 
 }) {
   const [source, setSource] = useState<CapabilitySource>('local_cli');
   const [detail, setDetail] = useState<CapabilityConfiguration>();
+  const [detailTrail, setDetailTrail] = useState<CapabilityConfiguration[]>([]);
   const scrollArea = useRef<HTMLDivElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
   const overviewScroll = useRef(0);
@@ -54,13 +57,20 @@ export function PartnerCapabilitiesView({ partners, shortcut, onBackToOverview, 
   useLayoutEffect(() => {
     if (scrollArea.current) scrollArea.current.scrollTop = inDetail ? 0 : overviewScroll.current;
     if (inDetail) backButton.current?.focus({ preventScroll: true });
-  }, [inDetail]);
+  }, [inDetail, activeConfiguration]);
 
   const openDetail = (configuration: CapabilityConfiguration) => requestNavigation(() => {
     overviewScroll.current = scrollArea.current?.scrollTop ?? 0;
+    setDetailTrail([]);
+    setDetail(configuration);
+  });
+  const openRelated = (configuration: CapabilityConfiguration) => requestNavigation(() => {
+    if (activeConfiguration) setDetailTrail(trail => [...trail, activeConfiguration]);
     setDetail(configuration);
   });
   const returnToOverview = () => requestNavigation(() => {
+    const parent = detailTrail.at(-1);
+    if (parent) { setDetail(parent); setDetailTrail(trail => trail.slice(0, -1)); return; }
     setDetail(undefined);
     if (shortcut) onBackToOverview();
   });
@@ -71,9 +81,9 @@ export function PartnerCapabilitiesView({ partners, shortcut, onBackToOverview, 
     </header>
     <div className="partner-capability-center" ref={scrollArea}>
       {activeConfiguration ? <section className="capability-config-panel" aria-labelledby="capability-detail-heading">
-        <button className="secondary-button capability-detail-back" type="button" ref={backButton} onClick={returnToOverview}><ArrowLeft size={16} />返回能力中心</button>
+        <button className="secondary-button capability-detail-back" type="button" ref={backButton} onClick={returnToOverview}><ArrowLeft size={16} />{detailTrail.length ? `返回${detailTitle(detailTrail.at(-1)!)}` : '返回能力中心'}</button>
         <h2 id="capability-detail-heading">{detailTitle(activeConfiguration)}</h2>
-        <CapabilityConfigurationDetail configuration={activeConfiguration} partners={partners} onDirtyChange={onDirtyChange} />
+        <CapabilityConfigurationDetail configuration={activeConfiguration} partners={partners} onDirtyChange={onDirtyChange} onOpen={openRelated} />
       </section> : <>
         <section aria-labelledby="partner-built-in-heading">
           <div className="capability-section-header">

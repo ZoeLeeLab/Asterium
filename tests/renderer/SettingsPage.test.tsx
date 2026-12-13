@@ -187,12 +187,21 @@ describe('SettingsPage partner workflows', () => {
     expect(mcp.queryByRole('button', { name: '群聊自动唤醒' })).not.toBeInTheDocument();
     fireEvent.click(mcp.getByRole('button', { name: '群聊接入' }));
     const detail = within(screen.getByRole('region', { name: '群聊接入' }));
-    fireEvent.click(detail.getByText('旧群聊 MCP 与 Wake 接入'));
-    await waitFor(() => expect(detail.getByRole('button', { name: '开启群聊接入' })).toBeEnabled());
-    fireEvent.click(detail.getByText(/群聊自动唤醒 ·/));
+    fireEvent.click(detail.getByText('旧群聊兼容'));
+    await waitFor(() => expect(detail.getByRole('button', { name: '工具服务设置' })).toBeEnabled());
+    expect(detail.queryByRole('button', { name: '生成单聊工具凭据' })).not.toBeInTheDocument();
+    fireEvent.click(detail.getByText(/旧群聊自动唤醒 ·/));
     expect(detail.getByRole('combobox', { name: '群唤醒伙伴' })).toBeVisible();
     expect(window.asteriumStudioMcp.configure).not.toHaveBeenCalled();
     expect(window.asteriumStudioWake.control).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '返回能力中心' }));
+    fireEvent.click(screen.getByRole('button', { name: '单聊工具' }));
+    expect(await screen.findByRole('button', { name: '生成单聊工具凭据' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '生成旧群聊凭据' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '工具服务设置' }));
+    expect(await screen.findByRole('button', { name: '开启 MCP 工具服务' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '返回单聊工具' }));
+    expect(await screen.findByRole('button', { name: '生成单聊工具凭据' })).toBeInTheDocument();
   });
   it('opens an existing MCP and Skill from individual configuration cards', async () => {
     const mcp = { id: 'mcp-fixture', kind: 'mcp' as const, name: '第一个 MCP', enabled: true, configuration: { type: 'mcp_http' as const, url: 'https://first.example.test/mcp' }, hasSecrets: false, secretNames: [], generation: 1, inventoryKnown: false, trust: 'untrusted' as const };

@@ -33,6 +33,19 @@ await runAutoTest(async () => {
           revoke: async () => { status.connections[0].revoked = true; return structuredClone(status); },
           copy: async value => { window.fixtureBridgeActions.push(['copy', value]); },
         };
+        const mcp = { running: true, configuration: { enabled: true, port: 17361, publicOrigin: 'https://computer.tail-test.ts.net' }, credentials: [
+          { credentialId: 'fixture-single', partnerId: 'fixture-remote', createdAt: new Date(0).toISOString(), singleChat: { conversationId: 'fixture-chat', threadId: 'fixture-native' } },
+          { credentialId: 'fixture-group', partnerId: 'fixture-remote', createdAt: new Date(0).toISOString() },
+        ] };
+        window.fixtureMcpActions = [];
+        window.asteriumStudioMcp = {
+          status: async () => structuredClone(mcp),
+          configure: async value => { window.fixtureMcpActions.push('configure'); mcp.configuration = value; mcp.running = value.enabled; return structuredClone(mcp); },
+          issueCredential: async () => { throw Error('Not required in layout acceptance'); },
+          copyCredential: async () => {},
+          revokeCredential: async () => { window.fixtureMcpActions.push('revoke'); return structuredClone(mcp); },
+        };
+        window.asteriumStudioWake = { status: async () => ({ entries: [] }), configure: async () => ({ entries: [] }), control: async () => { throw Error('No host calls in layout acceptance'); } };
       }, { fixture, mode });
       await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/#/chat`);
       await page.getByRole('button', { name: '伙伴能力中心', exact: true }).click();
@@ -43,6 +56,8 @@ await runAutoTest(async () => {
       await page.getByRole('switch', { name: /启用连接/ }).click();
       await page.getByText('已停用', { exact: true }).waitFor();
       await page.getByRole('button', { name: '重置 Key' }).click();
+      assert.ok(await page.getByRole('dialog', { name: '重置这条群聊连接的 Key？' }).isVisible());
+      await page.getByRole('button', { name: '确认重置群聊 Key' }).click();
       await page.getByRole('button', { name: '复制连接配置' }).click();
       const copied = await page.evaluate(() => window.fixtureBridgeActions.find(value => Array.isArray(value) && value[0] === 'copy')[1]);
       assert.equal(JSON.parse(copied).connectionId, '00000001-0000-4000-8000-000000000001');
@@ -59,12 +74,40 @@ await runAutoTest(async () => {
         layouts.push({ mode, viewportWidth: width, ...layout });
         await page.screenshot({ path: path.join(evidence, `group-bridge-${mode}-${width}.png`) });
       }
+      await page.getByText('旧群聊兼容', { exact: true }).click();
+      assert.equal(await page.getByRole('button', { name: '生成单聊工具凭据' }).count(), 0);
+      assert.ok(await page.getByRole('button', { name: '生成旧群聊凭据' }).isVisible());
+      assert.equal(await page.getByLabel('撤销单聊工具凭据 fixture-single').count(), 0);
+      await page.getByRole('button', { name: '返回能力中心' }).click();
+      await page.getByRole('button', { name: '单聊工具', exact: true }).click();
+      await page.getByRole('button', { name: '生成单聊工具凭据' }).waitFor();
+      assert.equal(await page.getByRole('button', { name: '生成旧群聊凭据' }).count(), 0);
+      for (const width of [2560, 1200]) {
+        await page.setViewportSize({ width, height: 1440 });
+        await page.screenshot({ path: path.join(evidence, `single-tools-${mode}-${width}.png`) });
+      }
+      await page.getByRole('button', { name: '工具服务设置' }).click();
+      await page.getByRole('button', { name: '停用 MCP 工具服务' }).waitFor();
+      await page.setViewportSize({ width: 2560, height: 1440 });
+      await page.screenshot({ path: path.join(evidence, `shared-service-${mode}.png`) });
+      await page.getByRole('button', { name: '停用 MCP 工具服务' }).click();
+      assert.ok(await page.getByRole('dialog', { name: '停用共用的 MCP 工具服务？' }).isVisible());
+      assert.deepEqual(await page.evaluate(() => window.fixtureMcpActions), []);
+      await page.getByRole('button', { name: '取消', exact: true }).click();
+      await page.getByLabel('MCP 私网 HTTPS 地址', { exact: true }).fill('https://isolated.tail-test.ts.net');
+      await page.getByRole('button', { name: '返回单聊工具' }).click();
+      await page.getByRole('dialog', { name: '放弃未保存的修改？' }).waitFor();
+      await page.getByRole('button', { name: '继续编辑' }).click();
+      assert.equal(await page.getByLabel('MCP 私网 HTTPS 地址', { exact: true }).inputValue(), 'https://isolated.tail-test.ts.net');
+      await page.getByRole('button', { name: '返回单聊工具' }).click();
+      await page.getByRole('button', { name: '放弃修改', exact: true }).click();
+      await page.getByRole('button', { name: '生成单聊工具凭据' }).waitFor();
       await page.getByRole('button', { name: '返回能力中心' }).click();
       await page.getByRole('button', { name: '群聊接入', exact: true }).waitFor();
       await page.close();
     }
     assert.deepEqual(errors, []);
-    const result = { status: 'passed', mode: 'renderer-only-synthetic-IPC', realApiCalled: false, layouts, cases: ['normal-chat-capability-entry', 'independent-group-detail', 'no-auto-enable', 'per-connection-disable', 'key-copy-hide', 'overview-return', 'light-dark', '2560-and-1200-no-horizontal-overflow'] };
+    const result = { status: 'passed', mode: 'renderer-only-synthetic-IPC', realApiCalled: false, layouts, cases: ['normal-chat-capability-entry', 'group-and-single-credential-separation', 'shared-service-return-to-source', 'service-draft-keep-and-discard', 'service-stop-confirmation-and-cancel', 'group-key-confirmation', 'no-auto-enable', 'per-connection-disable', 'key-copy-hide', 'overview-return', 'light-dark', '2560-and-1200-no-horizontal-overflow'] };
     await writeFile(path.join(evidence, 'result.json'), JSON.stringify(result, null, 2));
     console.log(JSON.stringify({ ...result, evidence }));
   } finally { await browser.close(); await server.close(); }
