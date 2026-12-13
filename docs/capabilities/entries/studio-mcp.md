@@ -17,13 +17,24 @@
     "src/main/studio/StudioMcpHost.ts",
     "src/main/studio/StudioMcpAccessStore.ts",
     "src/main/agentIpc.ts",
-    "src/renderer/components/settings/StudioMcpSettings.tsx"
+    "src/renderer/components/settings/StudioMcpSettings.tsx",
+    "src/main/studio/GroupBridgeAccessStore.ts",
+    "src/main/studio/GroupBridgeHost.ts",
+    "src/main/studio/GroupBridgeService.ts",
+    "src/main/studio/GroupBridgeJobStore.ts",
+    "src/main/studio/GroupBridgeConnector.ts",
+    "src/main/ipc/groupBridgeIpc.ts",
+    "src/renderer/components/settings/GroupBridgeSettings.tsx"
   ],
   "tests": [
     "tests/unit/studioMcp.test.ts",
     "tests/renderer/StudioMcpSettings.test.tsx",
     "tests/unit/studioExternalRoom.test.ts",
-    "tests/unit/runtimeEnvironment.test.ts"
+    "tests/unit/runtimeEnvironment.test.ts",
+    "tests/unit/groupBridge.test.ts",
+    "tests/renderer/GroupBridgeSettings.test.tsx",
+    "tests/group-bridge-electron-worker.mjs",
+    "tests/group-bridge-browser.mjs"
   ],
   "docs": [
     "docs/capabilities/schema.md",
@@ -32,9 +43,13 @@
     "docs/development-data-isolation-s1.md",
     "docs/automatic-test-isolation.md",
     "docs/development-data-isolation-progress.md",
-    "docs/development-data-isolation-s5.md"
+    "docs/development-data-isolation-s5.md",
+    "docs/group-bridge.md",
+    "docs/group-bridge-host-adapter.md",
+    "docs/group-bridge-validation.md",
+    "docs/group-bridge-validation-round2.md"
   ],
-  "lastVerifiedCommit": "a8c1a7838c732fa834d23cc463dff39d393f44cb"
+  "lastVerifiedCommit": "49fedff7dfd600f0bd452aca3b82648fcb85973e"
 }
 ---
 
@@ -75,8 +90,12 @@
 
 lastVerifiedCommit 保留原已提交基线，不代表本轮未提交实现已绑定。仅完成启动隔离与最小并行核验，不继承旧候选验收；结果与后续停点见 [S1 记录](../../development-data-isolation-s1.md)。
 
-## 2026-12-13 群聊通用接入开发增量（未提交）
+## 2026-12-13 群聊通用接入开发增量
 
 新增独立群聊消息桥，默认关闭且只监听本机；独立 ID/Key、成员代次和授权群校验。每群独立原生线程，结果单入口幂等回写；旧 MCP/Wake 保留，单聊文件交付不迁移。停止或撤销不自动切回旧接法。
 
-使用与边界见[群聊接入说明](../../group-bridge.md)，宿主接线见[适配契约](../../group-bridge-host-adapter.md)。现有 lastVerifiedCommit 仍只绑定原已提交基线，不代表本轮未提交源码或真实外部宿主已验收。自动检查、模拟宿主和实际宿主结果分别记录；本轮不操作服务器。
+使用与边界见[群聊接入说明](../../group-bridge.md)，宿主接线见[适配契约](../../group-bridge-host-adapter.md)。本轮代码与核验绑定见下方，实际宿主验收边界单独记录。自动检查、模拟宿主和实际宿主结果分别记录；本轮不操作服务器。
+
+## Beta.13 代码核验
+
+本条更新绑定已存在代码提交 `49fedff7dfd600f0bd452aca3b82648fcb85973e`，已核对实现、权限边界与相关测试。代码提交后 42 项相关回归和类型检查通过；同一实现的全套离线回归为 327 文件、2333 项通过、2 项既有 TODO。真实独立宿主的模型查询、PASS、邀请、停止和线程隔离见[第二轮验收记录](../../group-bridge-validation-round2.md)；合法邀请的受邀方为合成宿主，审批往返仍待测。冻结候选的完整检查、安装器与用户安装验收分别记录，不继承旧安装包的验收归属。

@@ -27,7 +27,9 @@
     "src/renderer/components/studio/ProjectFileTree.tsx",
     "src/main/studio/StudioTurnRuntime.ts",
     "src/main/runtime/RuntimeRunHooks.ts",
-    "src/main/project/ProjectWorkflowGenerationRuntime.ts"
+    "src/main/project/ProjectWorkflowGenerationRuntime.ts",
+    "src/main/studio/GroupBridgeService.ts",
+    "src/main/studio/GroupQueryService.ts"
   ],
   "tests": [
     "tests/unit/studioRoomStore.test.ts",
@@ -41,7 +43,8 @@
     "tests/unit/projectBrowserService.test.ts",
     "tests/unit/projectNotebookIpc.test.ts",
     "tests/unit/studioRoundIpc.test.ts",
-    "tests/unit/projectWorkflowGenerationIpc.test.ts"
+    "tests/unit/projectWorkflowGenerationIpc.test.ts",
+    "tests/unit/groupBridge.test.ts"
   ],
   "docs": [
     "docs/capabilities/schema.md",
@@ -54,9 +57,13 @@
     "docs/development-data-isolation-s5.md",
     "docs/agent-ipc-final-service-extraction.md",
     "docs/agent-ipc-final-service-granularity.md",
-    "docs/agent-ipc-final-service-verification-20261124.md"
+    "docs/agent-ipc-final-service-verification-20261124.md",
+    "docs/group-bridge.md",
+    "docs/group-bridge-host-adapter.md",
+    "docs/group-bridge-validation.md",
+    "docs/group-bridge-validation-round2.md"
   ],
-  "lastVerifiedCommit": "4ed57df4cab29444a48ad9f8b128e1dbc0ad5045"
+  "lastVerifiedCommit": "49fedff7dfd600f0bd452aca3b82648fcb85973e"
 }
 ---
 
@@ -87,8 +94,12 @@
 
 最终业务辅助逻辑收尾的源码与合成回归核验绑定 `4ed57df4cab29444a48ad9f8b128e1dbc0ad5045`。模块归属与颗粒度审查见新增文档；既有工具、权限、协议和界面行为保持不变。该核验不扩展真实服务验收范围。
 
-## 2026-12-13 群聊通用接入开发增量（未提交）
+## 2026-12-13 群聊通用接入开发增量
 
 新桥伙伴进入现有轮次队列，保留发言模式、禁言、邀请、PASS 和讨论保护。冻结输入消息边界，持久化结果后落账；断联不明时不重跑模型。群聊删除清理桥中任务正文和结果缓存。
 
-使用与边界见[群聊接入说明](../../group-bridge.md)，宿主接线见[适配契约](../../group-bridge-host-adapter.md)。现有 lastVerifiedCommit 仍只绑定原已提交基线，不代表本轮未提交源码或真实外部宿主已验收。自动检查、模拟宿主和实际宿主结果分别记录；本轮不操作服务器。
+使用与边界见[群聊接入说明](../../group-bridge.md)，宿主接线见[适配契约](../../group-bridge-host-adapter.md)。本轮代码与核验绑定见下方，实际宿主验收边界单独记录。自动检查、模拟宿主和实际宿主结果分别记录；本轮不操作服务器。
+
+## Beta.13 代码核验
+
+本条更新绑定已存在代码提交 `49fedff7dfd600f0bd452aca3b82648fcb85973e`，已核对实现、权限边界与相关测试。代码提交后 42 项相关回归和类型检查通过；同一实现的全套离线回归为 327 文件、2333 项通过、2 项既有 TODO。真实独立宿主的模型查询、PASS、邀请、停止和线程隔离见[第二轮验收记录](../../group-bridge-validation-round2.md)；合法邀请的受邀方为合成宿主，审批往返仍待测。冻结候选的完整检查、安装器与用户安装验收分别记录，不继承旧安装包的验收归属。

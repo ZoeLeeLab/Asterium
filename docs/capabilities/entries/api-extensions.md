@@ -27,7 +27,10 @@
     "src/main/execution/sandboxSkillPowerShell.ts",
     "src/main/execution/SandboxMcpTransport.ts",
     "src/main/api/extensions/McpManagementWorkspace.ts",
-    "src/shared/apiExtensions.ts"
+    "src/shared/apiExtensions.ts",
+    "src/main/studio/GroupQueryService.ts",
+    "src/shared/groupQuery.ts",
+    "src/main/runtime/RuntimeToolBindings.ts"
   ],
   "tests": [
     "tests/unit/apiMcpRuntime.test.ts",
@@ -46,14 +49,20 @@
     "tests/unit/mcpManagementWorkspace.test.ts",
     "tests/unit/executionBackendRouter.test.ts",
     "tests/renderer/McpSettingsView.test.tsx",
-    "tests/api-mcp-connection-smoke.mjs"
+    "tests/api-mcp-connection-smoke.mjs",
+    "tests/unit/groupBridge.test.ts",
+    "tests/unit/apiAgentTools.test.ts"
   ],
   "docs": [
     "docs/release-status.md",
     "docs/capabilities/schema.md",
-    "docs/native-command-approval.md"
+    "docs/native-command-approval.md",
+    "docs/group-bridge.md",
+    "docs/group-bridge-host-adapter.md",
+    "docs/group-bridge-validation.md",
+    "docs/group-bridge-validation-round2.md"
   ],
-  "lastVerifiedCommit": "39122d3a15ba44f14568d6826b7dc5b590266cea"
+  "lastVerifiedCommit": "49fedff7dfd600f0bd452aca3b82648fcb85973e"
 }
 ---
 
@@ -69,8 +78,12 @@ Skill 与 MCP stdio 沙箱为实验能力；远端 HTTP MCP 内部行为不由�
 
 维护者已确认发布副本首次启动为空白。最终提交的完整自动检查、安装器构建及后续普通账户安装验收分别记录于独立候选报告；源码核验或模拟结果不代表真实 API、外部宿主或普通账户安装通过。
 
-## 2026-12-13 群聊通用接入开发增量（未提交）
+## 2026-12-13 群聊通用接入开发增量
 
 本地 Codex、Claude Code 和直连伙伴在既有工具注册机制内增加 asterium_list_rooms、asterium_read_history，只能查询自己加入的群聊，不开放私聊，也不自动确认处理位置。Codex 既有原生线程不强制重建补工具；Antigravity 未额外扩展群聊适配器。
 
-使用与边界见[群聊接入说明](../../group-bridge.md)，宿主接线见[适配契约](../../group-bridge-host-adapter.md)。现有 lastVerifiedCommit 仍只绑定原已提交基线，不代表本轮未提交源码或真实外部宿主已验收。自动检查、模拟宿主和实际宿主结果分别记录；本轮不操作服务器。
+使用与边界见[群聊接入说明](../../group-bridge.md)，宿主接线见[适配契约](../../group-bridge-host-adapter.md)。本轮代码与核验绑定见下方，实际宿主验收边界单独记录。自动检查、模拟宿主和实际宿主结果分别记录；本轮不操作服务器。
+
+## Beta.13 代码核验
+
+本条更新绑定已存在代码提交 `49fedff7dfd600f0bd452aca3b82648fcb85973e`，已核对实现、权限边界与相关测试。代码提交后 42 项相关回归和类型检查通过；同一实现的全套离线回归为 327 文件、2333 项通过、2 项既有 TODO。真实独立宿主的模型查询、PASS、邀请、停止和线程隔离见[第二轮验收记录](../../group-bridge-validation-round2.md)；合法邀请的受邀方为合成宿主，审批往返仍待测。冻结候选的完整检查、安装器与用户安装验收分别记录，不继承旧安装包的验收归属。
