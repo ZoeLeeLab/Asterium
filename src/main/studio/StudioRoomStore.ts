@@ -39,6 +39,7 @@ export class StudioRoomStore {
   private initialization?: Promise<void>;
   private readonly streamedText = new Map<string, string>();
   private readonly listeners = new Set<(snapshot: StudioRoomSnapshot) => void>();
+  private readonly removalListeners = new Set<(roomId: string) => Promise<void>>();
   private readonly initializedRooms = new Set<string>();
   private readonly pendingPassRetries = new Map<string, { roomId: string; roundId: string; partnerId: string; turnId: string }>();
   private readonly passRetryCounts = new Map<string, number>();
@@ -54,6 +55,11 @@ export class StudioRoomStore {
   subscribe(listener: (snapshot: StudioRoomSnapshot) => void) {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  onRemoved(listener: (roomId: string) => Promise<void>) {
+    this.removalListeners.add(listener);
+    return () => { this.removalListeners.delete(listener); };
   }
 
   async syncRoom(metadata: StudioRoomMetadata) {
@@ -130,16 +136,19 @@ export class StudioRoomStore {
   }
 
   async removeProject(projectId: string) {
+    const removed: string[] = [];
     await this.mutate(async () => {
       const data = await this.readUnlocked();
       for (const [roomId, room] of Object.entries(data.rooms)) {
         if (room.metadata.projectId !== projectId) continue;
         if (room.activeRound && !isTerminal(room.activeRound.state)) throw new Error('STUDIO_PROJECT_HAS_ACTIVE_ROUND');
         delete data.rooms[roomId];
+        removed.push(roomId);
         this.initializedRooms.delete(roomId);
       }
       await this.writeUnlocked(data);
     });
+    await Promise.all(removed.flatMap(roomId => [...this.removalListeners].map(listener => listener(roomId))));
   }
 
   async restoreProject(projectId: string, snapshots: StudioRoomSnapshot[]) {
@@ -161,6 +170,80 @@ export class StudioRoomStore {
       delete data.rooms[roomId];
       await this.writeUnlocked(data);
     });
+    await Promise.all([...this.removalListeners].map(listener => listener(roomId)));
+  }
+
+  async markBridgeTurn(roomId: string, roundId: string, partnerId: string, jobId: string, sessionKey: string, state: import('../../shared/groupBridge').GroupBridgeJobState, message?: string) {
+    const snapshot = await this.mutate(async () => {
+      const data = await this.readUnlocked();
+      const room = requireRoom(data, roomId), round = requireRound(room, roundId);
+      if (isTerminal(round.state)) return publicSnapshot(room);
+      const member = round.members.find(item => item.partnerId === partnerId && item.state === 'running');
+      if (!member || (member.bridgeJobId && member.bridgeJobId !== jobId)) throw new Error('STUDIO_EVENT_ROUTE_MISMATCH');
+      if (member.bridgeJobId === jobId && member.bridgeState === state && member.bridgeMessage === message) return publicSnapshot(room);
+      member.bridgeJobId = jobId; member.runId = jobId; member.sessionId = sessionKey; member.bridgeState = state; member.bridgeMessage = message;
+      round.updatedAt = new Date().toISOString(); await this.writeUnlocked(data); return publicSnapshot(room);
+    });
+    this.notify(snapshot); return snapshot;
+  }
+
+  /** Explicit UI transport migration boundary, not a model acknowledgement. */
+  async setExternalTransportBoundary(roomId: string, partnerId: string) {
+    const snapshot = await this.mutate(async () => {
+      const data = await this.readUnlocked(), room = requireRoom(data, roomId);
+      if (room.activeRound && !isTerminal(room.activeRound.state)) throw new Error('STUDIO_ROUND_ALREADY_ACTIVE');
+      const state = externalState(room), membership = state.memberships.find(item => item.partnerId === partnerId && item.active);
+      if (!membership) throw new Error('STUDIO_MEMBERSHIP_REQUIRED');
+      state.processed = state.processed.filter(item => item.partnerId !== partnerId);
+      state.processed.push({ roomId, partnerId, membershipGeneration: membership.membershipGeneration, processedThroughSeq: room.messages.at(-1)?.seq ?? 0 });
+      state.reads = state.reads.filter(item => item.partnerId !== partnerId);
+      await this.writeUnlocked(data); return publicSnapshot(room);
+    });
+    this.notify(snapshot);
+  }
+
+  /** One atomic public reply + cursor + queue commit. Only the bridge service can construct this context. */
+  async completeBridgeTurn(job: import('./GroupBridgeJobStore').StoredBridgeJob, result: import('../../shared/groupBridge').GroupBridgeResult, managedMentionIds: string[]) {
+    const snapshot = await this.mutate(async () => {
+      const data = await this.readUnlocked(), room = requireRoom(data, job.roomId);
+      const messageId = `studio-bridge:${job.jobId}`;
+      if (room.externalState?.bridgeReceipts?.some(item => item.jobId === job.jobId)) return publicSnapshot(room);
+      if (room.messages.some(item => item.messageId === messageId)) return publicSnapshot(room);
+      requireExternalMember(room, { roomId: job.roomId, partnerId: job.partnerId, membershipGeneration: job.membershipGeneration }, true);
+      const round = requireRound(room, job.roundId);
+      const member = round.members.find(item => item.partnerId === job.partnerId && item.bridgeJobId === job.jobId);
+      if (isTerminal(round.state) || !member || member.state !== 'running' || member.inputThroughSeq !== job.inputThroughSeq || member.bindingGeneration !== job.bindingGeneration) throw new Error('STUDIO_EVENT_ROUTE_MISMATCH');
+      if (room.mutedPartnerIds.includes(job.partnerId) || (room.settings.speakingMode === 'selected_partners' && !room.settings.selectedPartnerIds.includes(job.partnerId))) throw new Error('STUDIO_PARTNER_MUTED');
+      const targets = unique(result.mentionPartnerIds ?? []);
+      if (targets.length && room.settings.speakingMode !== 'free_discussion') throw new Error('STUDIO_MENTION_DISABLED_IN_CURRENT_MODE');
+      if (targets.some(id => id === job.partnerId || !room.metadata.memberIds.includes(id) || room.mutedPartnerIds.includes(id))) throw new Error('STUDIO_MENTION_TARGET_NOT_MEMBER');
+      for (const id of targets) {
+        member.mentions = [...(member.mentions ?? []).filter(item => item.partnerId !== id), { partnerId: id, label: id, source: 'partner' }];
+        if (!managedMentionIds.includes(id)) continue;
+        const queued = round.members.findIndex(item => item.partnerId === id && item.state === 'queued');
+        if (queued >= 0) { const [next] = round.members.splice(queued, 1); round.members.splice(round.members.indexOf(member) + 1, 0, next); }
+        else if (!round.members.some(item => item.partnerId === id && item.state === 'running')) round.members.push(queuedTurn(id));
+        if (!round.participantIds.includes(id)) round.participantIds.push(id);
+      }
+      round.speakerQueue = round.members.map(item => item.partnerId);
+      const validPass = result.outcome === 'pass' && studioPassPolicy({ settings: room.settings, messages: room.messages, round, partnerId: job.partnerId }).allowed;
+      const reply = result.outcome === 'reply' ? result.text?.trim() : undefined;
+      if (reply) room.messages.push({ roomId: job.roomId, messageId, seq: room.nextSeq++, roundId: job.roundId, authorType: 'partner', authorId: job.partnerId,
+        content: reply, createdAt: new Date().toISOString(), status: 'completed', ...(member.mentions?.length ? { mentions: member.mentions } : {}) });
+      const success = Boolean(reply) || validPass;
+      member.state = success ? validPass ? 'passed' : 'completed' : result.outcome === 'cancelled' ? 'cancelled' : 'failed';
+      member.bridgeState = success ? 'completed' : result.outcome === 'cancelled' ? 'cancelled' : 'failed';
+      member.bridgeMessage = success ? undefined : '外部伙伴未能完成本轮，请检查宿主状态。';
+      const receipts = externalState(room).bridgeReceipts ??= [];
+      receipts.push({ jobId: job.jobId, state: member.bridgeState });
+      externalState(room).bridgeReceipts = receipts.slice(-500);
+      if (success) upsertCursor(room.cursors, { roomId: job.roomId, partnerId: job.partnerId, bindingGeneration: job.bindingGeneration, processedThroughSeq: job.inputThroughSeq, updatedAt: new Date().toISOString() });
+      round.currentPartnerId = undefined;
+      round.state = success ? nextQueuedPartner(round) ? nextRoundState(room, round) : 'completed' : result.outcome === 'cancelled' ? 'cancelled' : 'failed';
+      if (!success) for (const pending of round.members) if (pending.state === 'queued') pending.state = 'cancelled';
+      round.updatedAt = new Date().toISOString(); await this.writeUnlocked(data); return publicSnapshot(room);
+    });
+    this.notify(snapshot); return snapshot;
   }
 
   async setMuted(roomId: string, partnerIds: string[]) {
@@ -552,14 +635,15 @@ export class StudioRoomStore {
     return snapshot;
   }
 
-  async failPreparedTurn(roomId: string, roundId: string, partnerId: string) {
+  async failPreparedTurn(roomId: string, roundId: string, partnerId: string, bridgeMessage?: string) {
     const snapshot = await this.mutate(async () => {
       const data = await this.readUnlocked();
       const room = requireRoom(data, roomId);
       const round = requireRound(room, roundId);
-      const member = round.members.find((item) => item.partnerId === partnerId && item.state === 'running');
+      const member = round.members.find((item) => item.partnerId === partnerId && (item.state === 'running' || (bridgeMessage && item.state === 'queued')));
       if (!member) return publicSnapshot(room);
       member.state = 'failed';
+      if (bridgeMessage) { member.bridgeState = 'failed'; member.bridgeMessage = bridgeMessage; }
       round.currentPartnerId = undefined;
       round.state = 'failed';
       round.updatedAt = new Date().toISOString();
@@ -909,6 +993,8 @@ function isTerminal(state: StudioRound['state']) {
 function recoverInterruptedRound(room: StoredRoom) {
   const round = room.activeRound;
   if (!round || isTerminal(round.state)) return;
+  const bridge = round.members.find(member => member.state === 'running' && member.bridgeJobId);
+  if (bridge) { bridge.bridgeState = 'unknown'; bridge.bridgeMessage = '结果待确认，连接程序恢复后将查询原执行；不会自动重跑。'; return; }
   for (const member of round.members) {
     if (member.state === 'queued' || member.state === 'running') member.state = 'cancelled';
   }

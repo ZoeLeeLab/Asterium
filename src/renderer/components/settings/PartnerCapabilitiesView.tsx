@@ -30,7 +30,7 @@ function detailTitle(configuration: CapabilityConfiguration) {
   switch (configuration.kind) {
     case 'mcp': return 'MCP';
     case 'skills': return 'Skills';
-    case 'studio-mcp': return '群聊 MCP';
+    case 'studio-mcp': return '群聊接入';
     case 'network': return networkProviders[configuration.provider].title;
   }
 }

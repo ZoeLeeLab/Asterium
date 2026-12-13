@@ -3,6 +3,7 @@ import type { ProjectMutationCoordinator } from '../project/ProjectMutationCoord
 import type { StudioRoomStore } from './StudioRoomStore';
 import type { StudioRuntimeCatalog } from './StudioRuntimeCatalog';
 import type { StudioMcpService } from './StudioMcpService';
+import type { StudioRoomSnapshot } from '../../shared/studioRuntime';
 import { shouldWakeForMessage, StudioWakeEventStore } from './StudioWakeEventStore';
 
 export class StudioWakeEvents {
@@ -30,7 +31,7 @@ export class StudioWakeEvents {
 
   reconcile() {
     return this.coordinator.run(async () => {
-      const rooms = await this.rooms.listAll();
+      const rooms = this.legacyRooms(await this.rooms.listAll());
       await this.journal.reconcile(rooms, this.externalIds(rooms.flatMap((room) => room.metadata.memberIds)));
     });
   }
@@ -38,7 +39,7 @@ export class StudioWakeEvents {
   poll(token: string, afterEventId: number) {
     return this.coordinator.run(async () => {
       const identity = await this.mcp.authenticate(token);
-      const rooms = await this.rooms.listAll();
+      const rooms = this.legacyRooms(await this.rooms.listAll());
       await this.journal.reconcile(rooms, this.externalIds(rooms.flatMap((room) => room.metadata.memberIds)));
       const batch = await this.journal.read(identity.partnerId, afterEventId);
       const hints: StudioWakeHint[] = [];
@@ -75,6 +76,12 @@ export class StudioWakeEvents {
   }
 
   private externalIds(ids: string[]) { return new Set(ids.filter((id) => this.catalog.partner(id)?.sourceMode === 'existing_thread')); }
+
+  private legacyRooms(rooms: StudioRoomSnapshot[]) {
+    return rooms.map(room => room.externalState ? { ...room, externalState: { ...room.externalState,
+      memberships: room.externalState.memberships.filter(member => !this.mcp.bridgeOwns(room.metadata.roomId, member.partnerId)),
+    } } : room);
+  }
 
   private schedule() {
     this.dirty = true;

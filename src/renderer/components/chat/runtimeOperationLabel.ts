@@ -4,6 +4,8 @@ import type { ToolSemantic } from './toolPresentation';
 export function runtimeOperationLabel(category: TurnOperationCategory, semantic: ToolSemantic, state: 'running' | 'success' | 'failure', partnerName: string, files: string[], fileWriteKind?: 'create' | 'modify' | 'mixed', workspaceAction?: string) {
   const subject = files.length === 1 ? files[0] : files.length > 1 ? `${files.length} 个文件` : '文件';
   const phrase = (running: string, success: string, failure: string) => `${partnerName}${state === 'running' ? running : state === 'failure' ? failure : success}`;
+  if (semantic === 'group_directory') return phrase('正在查看群聊成员…', '看完群聊成员了', '没能查看群聊成员');
+  if (semantic === 'group_history') return phrase('正在翻看群聊记录…', '看完群聊记录了', '没能查看群聊记录');
   if (semantic === 'notebook') return workspaceAction === 'list' || workspaceAction === 'read'
     ? phrase('正在翻看项目笔记…', '看完项目笔记了', '没能查看项目笔记')
     : workspaceAction === 'append' || workspaceAction === 'replace'

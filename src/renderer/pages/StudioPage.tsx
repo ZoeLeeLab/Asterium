@@ -269,6 +269,10 @@ export function StudioPage() {
   const activeRound = studioRoom?.activeRound && !['completed', 'failed', 'cancelled'].includes(studioRoom.activeRound.state) ? studioRoom.activeRound : undefined;
   const projectPermissionMode = project && projectExecutionPolicy?.projectId === project.id ? projectExecutionPolicy.permissionMode : 'manual';
   const ProjectPermissionIcon = projectPermissionOption(projectPermissionMode).icon;
+  const bridgeFailure = studioRoom?.activeRound?.members.find(member => member.bridgeState === 'failed')?.bridgeMessage;
+  const bridgeStopped = studioRoom?.activeRound?.state === 'cancelled' && studioRoom.activeRound.members.some(member => member.bridgeJobId);
+  const bridgeTurn = activeRound?.members.find(member => member.partnerId === activeRound.currentPartnerId && member.bridgeJobId);
+  const bridgeLabel = bridgeTurn?.bridgeMessage ?? (bridgeTurn?.bridgeState === 'queued' ? '等待外部宿主领取' : bridgeTurn?.bridgeState === 'accepted' ? '外部宿主已接收' : bridgeTurn?.bridgeState === 'unknown' ? '结果待确认，不会自动重跑' : undefined);
   const currentSpeaker = members.find((partner) => partner.id === activeRound?.currentPartnerId);
   const studioInteraction = groupChat ? studioInteractions[groupChat.id] : undefined;
   const studioInteractionPartner = members.find((partner) => partner.id === studioInteraction?.partnerId) ?? currentSpeaker;
@@ -1527,7 +1531,7 @@ export function StudioPage() {
             </div>
           </div>
           {!isWork && groupChat && <div className={`studio-round-strip ${activeRound ? 'is-active' : ''}`}>
-            <span><Sparkles size={14} />{activeRound?.state === 'waiting_discussion_decision' ? '讨论保护已暂停' : activeRound ? `${currentSpeaker?.publicIdentity.displayName ?? '伙伴'}正在发言` : '群聊已就绪'}</span>
+            <span><Sparkles size={14} />{activeRound?.state === 'waiting_discussion_decision' ? '讨论保护已暂停' : activeRound ? bridgeLabel ?? `${currentSpeaker?.publicIdentity.displayName ?? '伙伴'}正在发言` : '群聊已就绪'}</span>
             {activeRound && <div>{activeRound.members.map((member) => { const partner = members.find((item) => item.id === member.partnerId); return <span className={`studio-round-member is-${member.state}`} key={member.turnId} title={`${partner?.publicIdentity.displayName ?? '伙伴'} · ${member.state}`}><Avatar partnerId={partner?.id} name={partner?.publicIdentity.displayName ?? '伙伴'} src={partner?.publicIdentity.avatarDataUrl} accent={partner?.accent} size="sm" /></span>; })}</div>}
           </div>}
           <div className="project-header-actions">
@@ -1612,6 +1616,7 @@ export function StudioPage() {
           <span><Sparkles size={16} /><span><strong>伙伴已经讨论多轮</strong><small>要保留当前上下文继续，还是结束这一轮？</small></span></span>
           <div><button className="secondary-button" type="button" onClick={() => void resolveStudioDiscussion(groupChat!.id, 'end')}>结束本轮</button><button className="primary-button" type="button" onClick={() => void resolveStudioDiscussion(groupChat!.id, 'continue')}>继续讨论</button></div>
         </section>}
+        {!isWork && (bridgeFailure || bridgeStopped) && <p role="status" className="studio-inline-error studio-composer-error">{bridgeFailure ?? '本轮已停止接收回复；宿主若不支持取消，远端可能仍在执行。'}</p>}
         {studioSendError && !isWork && <p className="studio-inline-error studio-composer-error">{studioSendError}</p>}
         {!isWork && groupChat && studioRoom?.messages.some((message) => message.projectUploadPending) && <p className="studio-inline-error studio-composer-error">
           消息已发送，附件尚未全部保存到项目上传资料。

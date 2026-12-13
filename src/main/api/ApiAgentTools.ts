@@ -1,3 +1,4 @@
+import { groupQueryTools, groupHistoryQuerySchema } from '../../shared/groupQuery';
 import { mkdir, open, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { MessageAttachment, SendMessageCommand } from '../../shared/agentProtocol';
@@ -156,6 +157,7 @@ export class ApiAgentTools {
     const definitions = runtimeTools?.workflowDraft
       ? [SUBMIT_WORKFLOW_DRAFT_TOOL, ...memoryDefinitions]
       : [...(primaryDirectory ? API_AGENT_TOOL_DEFINITIONS : []), ...(attachmentReader ? [READ_ATTACHMENT_TOOL] : []), ...(runtimeTools ? [ASTERIUM_STATUS_TOOL, ASTERIUM_WORKSPACE_TOOL] : []), ...(runtimeTools?.mentionPartner ? [MENTION_PARTNER_TOOL] : []), ...(runtimeTools?.task ? [ASTERIUM_TASK_TOOL] : []), ...memoryDefinitions, ...(runtimeTools?.projectNotebook ? [PROJECT_NOTEBOOK_TOOL] : []), ...(webTools?.definitions ?? [])];
+    if (runtimeTools?.groupQuery && !runtimeTools.workflowDraft) definitions.push(...groupQueryTools.map(tool => ({ ...tool, parameters: structuredClone(tool.parameters) })));
     if (runtimeTools?.automation && !runtimeTools.workflowDraft) definitions.push({ name: 'asterium_automation', description: AUTOMATION_TOOL_DESCRIPTION, parameters: automationToolJsonSchema });
     if (runtimeTools?.delegation && !runtimeTools.workflowDraft) definitions.push(...delegationTools);
     const handlers = this.toolHandlers();
@@ -243,6 +245,8 @@ export class ApiAgentTools {
         execute: (args, signal, authorization) => this.runCommand(args, signal, authorization),
       },
       read_attachment_text: { source: 'attachment', allowInPlan: true, describe: (args) => readDescriptor('API 伙伴请求读取用户上传的文本附件。', [stringArg(args, 'attachment_id')]), execute: async (args) => ({ content: await this.readAttachment(stringArg(args, 'attachment_id'), integerArg(args, 'offset', 0), integerArg(args, 'max_characters', 16_000)) }) },
+      asterium_list_rooms: { source: 'asterium', allowInPlan: true, describe: () => readDescriptor('查询已授权群聊和成员。'), execute: async () => ({ content: await this.runtimeTools!.groupQuery!({ action: 'list' }) }) },
+      asterium_read_history: { source: 'asterium', allowInPlan: true, validate: args => { groupHistoryQuerySchema.parse(args); }, describe: () => readDescriptor('读取已授权群聊公开记录，不推进处理位置。'), execute: async args => ({ content: await this.runtimeTools!.groupQuery!({ action: 'history', ...groupHistoryQuerySchema.parse(args) }) }) },
       asterium_status: { source: 'asterium', allowInPlan: true, describe: (args) => readDescriptor('API 伙伴查询星丛当前状态。', [stringArg(args, 'key')]), execute: async (args) => ({ content: await this.runtimeTools!.status(stringArg(args, 'key') as AsteriumStatusKey) }) },
       asterium_workspace: {
         source: 'asterium', allowInPlan: true,

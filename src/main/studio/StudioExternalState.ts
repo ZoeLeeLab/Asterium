@@ -23,6 +23,7 @@ export function validateExternalState(room: StudioRoomSnapshot) {
   const context = (value: unknown): value is Record<string, unknown> => record(value)
     && value.roomId === room.metadata.roomId && typeof value.partnerId === 'string' && Boolean(value.partnerId) && generation(value.membershipGeneration);
   if (!record(state) || !Array.isArray(state.memberships) || !Array.isArray(state.reads)
+    || (state.bridgeReceipts !== undefined && (!Array.isArray(state.bridgeReceipts) || state.bridgeReceipts.length > 500 || !state.bridgeReceipts.every(item => record(item) && typeof item.jobId === 'string' && ['completed', 'failed', 'cancelled'].includes(String(item.state)))))
     || !Array.isArray(state.processed) || !Array.isArray(state.sends)
     || !state.memberships.every((item) => record(item) && typeof item.partnerId === 'string' && Boolean(item.partnerId)
       && generation(item.membershipGeneration) && typeof item.active === 'boolean'

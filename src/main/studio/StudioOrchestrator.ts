@@ -26,6 +26,7 @@ export class StudioOrchestrator {
     private readonly projectMutations?: StudioProjectMutationPort,
     private readonly executionPolicies?: Pick<ProjectExecutionPolicyStore, 'getOrCreate'>,
     private readonly attachments?: Pick<StudioAttachments, 'prepareMessage' | 'published' | 'archivePublished'>,
+    private readonly bridge?: { ready?: Promise<void>; owns(roomId: string, partnerId: string): boolean; start(snapshot: StudioRoomSnapshot): Promise<unknown> },
   ) {}
 
   handleSnapshot(snapshot: StudioRoomSnapshot) {
@@ -34,14 +35,18 @@ export class StudioOrchestrator {
     if (handoff && round?.triggerMessageId === handoff.messageId && ['completed', 'failed', 'cancelled'].includes(round.state)) {
       this.handoffs.delete(snapshot.metadata.roomId);
     }
-    if (snapshot.activeRound?.state === 'queued') void this.startQueuedTurn(snapshot);
+    if (snapshot.activeRound?.state === 'queued') {
+      if (this.bridge?.ready) void this.bridge.ready.then(() => this.startQueuedTurn(snapshot)).catch(() => undefined);
+      else void this.startQueuedTurn(snapshot);
+    }
   }
 
   markPassCorrection(roomId: string, roundId: string, partnerId: string) {
     this.passCorrections.add(`${roomId}:${roundId}:${partnerId}`);
   }
 
-  startRound(request: StudioStartRoundRequest, contextHandoff?: ResolvedContextHandoff) {
+  async startRound(request: StudioStartRoundRequest, contextHandoff?: ResolvedContextHandoff) {
+    await this.bridge?.ready;
     return this.projectMutations
       ? this.projectMutations.run(() => {
           this.projectMutations!.assertProjectActive(request.room.projectId);
@@ -70,9 +75,9 @@ export class StudioOrchestrator {
         ? mentionedIds
         : rotated;
     if (!speakerQueue.length) throw new Error('STUDIO_ROUND_HAS_NO_SPEAKERS');
-    const externalParticipantIds = speakerQueue.filter((id) => members.some((partner) => partner.partnerId === id && partner.sourceMode === 'existing_thread'));
+    const externalParticipantIds = speakerQueue.filter((id) => members.some((partner) => partner.partnerId === id && partner.sourceMode === 'existing_thread') && !this.bridge?.owns(room.roomId, id));
     const managedQueue = speakerQueue.filter((id) => !externalParticipantIds.includes(id));
-    if (contextHandoff && (!managedQueue.includes(contextHandoff.partnerId)
+    if (contextHandoff && (!managedQueue.includes(contextHandoff.partnerId) || this.bridge?.owns(room.roomId, contextHandoff.partnerId)
       || current?.messages.some(item => item.messageId === request.messageId))) throw new Error('HANDOFF_PARTNER_NOT_QUEUED');
     const policy = this.executionPolicies ? await this.executionPolicies.getOrCreate(room.projectId) : { permissionMode: 'manual' as const };
     const publicRequest = { ...request };
@@ -100,7 +105,7 @@ export class StudioOrchestrator {
     const running = round?.members.find((member) => member.state === 'running');
     const snapshot = await this.rooms.cancelRound(roomId);
     const partner = running ? this.catalog.partner(running.partnerId) : undefined;
-    if (partner && running?.runId && running.sessionId && running.conversationId && running.bindingGeneration !== undefined && running.inputThroughSeq !== undefined) await this.runtime.cancelRun({
+    if (partner && !this.bridge?.owns(roomId, partner.partnerId) && running?.runId && running.sessionId && running.conversationId && running.bindingGeneration !== undefined && running.inputThroughSeq !== undefined) await this.runtime.cancelRun({
       partner,
       conversationId: running.conversationId,
       runId: running.runId,
@@ -117,6 +122,13 @@ export class StudioOrchestrator {
     const key = `${snapshot.metadata.roomId}:${round.roundId}:${partnerId}`;
     const roundKey = `${snapshot.metadata.roomId}:${round.roundId}`;
     if (this.startingTurns.has(key)) return;
+    if (this.bridge?.owns(snapshot.metadata.roomId, partnerId)) {
+      this.startingTurns.add(key);
+      try { await this.bridge.start(snapshot); }
+      catch { await this.rooms.failPreparedTurn(snapshot.metadata.roomId, round.roundId, partnerId, '群聊连接不可用或本轮未能提交，请检查群聊接入状态。').catch(() => undefined); }
+      finally { this.startingTurns.delete(key); }
+      return;
+    }
     const partner = this.catalog.partner(partnerId);
     if (!partner?.available || partner.runtime.kind === 'unsupported') {
       this.cancelledRounds.add(roundKey);

@@ -79,6 +79,9 @@ export interface StudioMemberCursor {
 }
 
 export interface StudioRoundMember {
+  bridgeJobId?: string;
+  bridgeState?: import('./groupBridge').GroupBridgeJobState;
+  bridgeMessage?: string;
   turnId: string;
   partnerId: string;
   conversationId?: string;
@@ -135,6 +138,7 @@ export interface StudioExternalMemberContext {
 }
 
 export interface StudioExternalRoomState {
+  bridgeReceipts?: Array<{ jobId: string; state: 'completed' | 'failed' | 'cancelled' }>;
   memberships: StudioRoomMembership[];
   reads: Array<StudioExternalMemberContext & { readId: string; throughSeq: number; content?: { messageId: string; nextOffset: number; lastOffset: number; lastLimit: number } }>;
   processed: Array<StudioExternalMemberContext & { processedThroughSeq: number }>;

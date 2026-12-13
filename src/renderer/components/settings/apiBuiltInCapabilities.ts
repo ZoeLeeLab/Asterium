@@ -4,6 +4,8 @@ const workspace = '需要已授权的工作区。实际操作遵循本轮权限�
 const delegation = '适用于开放伙伴委派的会话。只在你明确要求委派后调用。';
 
 const apiTools = [
+  { id: 'asterium_list_rooms', title: '群聊目录', summary: '查看自己已加入的群聊、成员和发言规则。', detail: '只查询公开群聊，不开放私聊，不会把读取标成处理完成。' },
+  { id: 'asterium_read_history', title: '群聊历史', summary: '分页查看已授权群聊的公开内容，支持超长消息分块。', detail: '只查询公开群聊，不开放私聊，不会把读取标成处理完成。' },
   { id: 'deliver_file', title: '文件交付', summary: '把已有文件登记为本轮交付，显示在对话中。', detail: '需要已授权的工作区或本轮允许读取的文件。' },
   {
     id: 'delegate_tasks', title: '伙伴委派', summary: '把任务交给另一位已接入的伙伴，收回结果。',

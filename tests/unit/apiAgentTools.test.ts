@@ -19,6 +19,21 @@ async function tempDirectory() {
 }
 
 describe('ApiAgentTools', () => {
+  it('exposes group queries only when registered and validates history before the actor-bound controller', async () => {
+    const groupQuery = vi.fn(async () => '{"rooms":[]}');
+    const tools = new ApiAgentTools(undefined, [], undefined, { status: vi.fn(async () => '{}'), workspace: vi.fn(async () => '{}'), update: vi.fn(), groupQuery });
+    const signal = new AbortController().signal;
+    expect(tools.definitions.map(tool => tool.name)).toEqual(expect.arrayContaining(['asterium_list_rooms', 'asterium_read_history']));
+    expect(await tools.execute('asterium_list_rooms', {}, signal)).toEqual({ content: '{"rooms":[]}' });
+    await tools.execute('asterium_read_history', { roomId: 'fixture-room', membershipGeneration: 1, beforeSeq: 100, limit: 160 }, signal);
+    expect(groupQuery).toHaveBeenLastCalledWith({ action: 'history', roomId: 'fixture-room', membershipGeneration: 1, beforeSeq: 100, limit: 160 });
+    const calls = groupQuery.mock.calls.length;
+    await expect(tools.execute('asterium_read_history', { roomId: 'fixture-room', membershipGeneration: 1, partnerId: 'another-partner' }, signal)).rejects.toThrow('TOOL_ARGUMENT_INVALID');
+    expect(groupQuery).toHaveBeenCalledTimes(calls);
+    const unregistered = new ApiAgentTools(undefined);
+    expect(unregistered.definitions.map(tool => tool.name)).not.toContain('asterium_list_rooms');
+    await expect(unregistered.execute('asterium_list_rooms', {}, signal)).rejects.toThrow('TOOL_NOT_AVAILABLE');
+  });
   it('routes delegation through the configured controller with the runtime call identity', async () => {
     const delegation = vi.fn(async () => '{"id":"batch"}');
     const runtime = new ApiAgentTools(undefined, [], undefined, {

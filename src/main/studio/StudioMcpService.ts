@@ -2,9 +2,12 @@ import { STUDIO_PUBLIC_HISTORY_BUDGET, type StudioExternalHistoryRequest, type S
 import type { ProjectMutationCoordinator } from '../project/ProjectMutationCoordinator';
 import type { StudioRoomStore } from './StudioRoomStore';
 import type { StudioMcpAccessStore } from './StudioMcpAccessStore';
+import { publicGroupMessage, type GroupQueryService } from './GroupQueryService';
 
 /** Host-independent group capabilities. No persona, shell, filesystem, or native-thread access. */
 export class StudioMcpService {
+  queries?: GroupQueryService;
+  bridgeOwns: (roomId: string, partnerId: string) => boolean = () => false;
   automation?: (token: string, input: unknown) => Promise<string>;
   constructor(
     private readonly access: StudioMcpAccessStore,
@@ -20,6 +23,7 @@ export class StudioMcpService {
   }
 
   listRooms(token: string) {
+    if (this.queries) return this.authenticate(token).then(identity => this.queries!.listRooms(identity.partnerId));
     return this.coordinator.run(async () => {
       const identity = await this.authenticate(token);
       const rooms = await this.rooms.listAll();
@@ -41,15 +45,7 @@ export class StudioMcpService {
       const page = await this.rooms.readExternalHistory(context, request);
       const oversized = page.messages.find((message) => message.content.length > STUDIO_PUBLIC_HISTORY_BUDGET.maxCharacters);
       return {
-        messages: page.messages.map((message) => ({
-          messageId: message.messageId, seq: message.seq, authorType: message.authorType, authorId: message.authorId,
-          createdAt: message.createdAt, status: message.status,
-          ...(message.attachments?.length ? { attachments: message.attachments.map(({ id, name, mediaType, sizeBytes }) => ({ id, name, mediaType, sizeBytes })) } : {}),
-          ...(message.mentions ? { mentions: message.mentions } : {}),
-          ...(message.content.length > STUDIO_PUBLIC_HISTORY_BUDGET.maxCharacters
-            ? { contentRequiresChunks: true, totalCharacters: message.content.length }
-            : { content: message.content }),
-        })),
+        messages: page.messages.map(publicGroupMessage),
         // Do not expose a receipt claiming an oversized message was fully delivered.
         ...(oversized ? { contentRequiresChunks: true } : { readId: page.readId }),
         throughSeq: oversized ? oversized.seq - 1 : page.throughSeq,
@@ -65,6 +61,7 @@ export class StudioMcpService {
 
   send(token: string, roomId: string, membershipGeneration: number, request: { requestId: string; content: string; mentionPartnerIds?: string[] }) {
     return this.withRoom(token, roomId, membershipGeneration, async (context) => {
+      if (this.bridgeOwns(roomId, context.partnerId)) throw new Error('STUDIO_BRIDGE_RESULT_REQUIRED');
       if (request.mentionPartnerIds?.some((id) => !this.partnerExists(id))) throw new Error('STUDIO_MENTION_EXTERNAL_TARGET_REQUIRED');
       const result = await this.rooms.appendExternalMessage(context, request);
       const message = result.snapshot.messages.find((item) => item.messageId === result.messageId)!;
@@ -73,7 +70,10 @@ export class StudioMcpService {
   }
 
   acknowledge(token: string, roomId: string, membershipGeneration: number, readId: string) {
-    return this.withRoom(token, roomId, membershipGeneration, (context) => this.rooms.acknowledgeExternalRead(context, readId));
+    return this.withRoom(token, roomId, membershipGeneration, (context) => {
+      if (this.bridgeOwns(roomId, context.partnerId)) throw new Error('STUDIO_BRIDGE_RESULT_REQUIRED');
+      return this.rooms.acknowledgeExternalRead(context, readId);
+    });
   }
 
   private withRoom<T>(token: string, roomId: string, membershipGeneration: number, operation: (context: StudioExternalMemberContext) => Promise<T>) {

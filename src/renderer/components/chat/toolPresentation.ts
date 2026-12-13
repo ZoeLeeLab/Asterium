@@ -24,6 +24,8 @@ export type ToolSemantic =
   | 'automation'
   | 'mcp_install'
   | 'skill_run'
+  | 'group_directory'
+  | 'group_history'
   | 'workspace';
 
 export interface ToolPresentation {
@@ -43,6 +45,8 @@ const hidden = (category: TurnOperationCategory = 'tool'): ToolPresentation => (
 
 // Shared by direct API/Codex calls and the Claude/MCP wrappers.
 const ASTERIUM_PRESENTATIONS: Record<string, ToolPresentation> = {
+  asterium_list_rooms: semantic('tool', 'group_directory'),
+  asterium_read_history: semantic('tool', 'group_history'),
   list_delegate_partners: hidden(),
   delegate_tasks: semantic('tool', 'delegate_dispatch'),
   wait_delegate_tasks: semantic('tool', 'delegate_wait'),

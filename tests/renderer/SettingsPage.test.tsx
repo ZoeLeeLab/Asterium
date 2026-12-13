@@ -185,8 +185,9 @@ describe('SettingsPage partner workflows', () => {
     expect(mcp.getByRole('button', { name: '添加 MCP' }).parentElement?.tagName).toBe('HEADER');
     expect(skills.getByRole('button', { name: '添加 Skill' }).parentElement?.tagName).toBe('HEADER');
     expect(mcp.queryByRole('button', { name: '群聊自动唤醒' })).not.toBeInTheDocument();
-    fireEvent.click(mcp.getByRole('button', { name: '群聊 MCP' }));
-    const detail = within(screen.getByRole('region', { name: '群聊 MCP' }));
+    fireEvent.click(mcp.getByRole('button', { name: '群聊接入' }));
+    const detail = within(screen.getByRole('region', { name: '群聊接入' }));
+    fireEvent.click(detail.getByText('旧群聊 MCP 与 Wake 接入'));
     await waitFor(() => expect(detail.getByRole('button', { name: '开启群聊接入' })).toBeEnabled());
     fireEvent.click(detail.getByText(/群聊自动唤醒 ·/));
     expect(detail.getByRole('combobox', { name: '群唤醒伙伴' })).toBeVisible();

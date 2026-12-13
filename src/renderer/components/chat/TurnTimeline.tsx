@@ -160,6 +160,8 @@ const actionGroupLabels: Record<ToolSemantic, string> = {
   automation: '自动化任务',
   mcp_install: '配置 MCP',
   skill_run: '运行脚本',
+  group_directory: '群聊成员',
+  group_history: '群聊记录',
   workspace: '工作区设置',
 };
 

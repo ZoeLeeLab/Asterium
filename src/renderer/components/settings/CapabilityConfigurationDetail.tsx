@@ -4,6 +4,7 @@ import type { Partner } from '../../types/domain';
 import type { CapabilityConfiguration } from './capabilityConfiguration';
 import { StudioMcpSettings } from './StudioMcpSettings';
 import { StudioWakeSettings } from './StudioWakeSettings';
+import { GroupBridgeSettings } from './GroupBridgeSettings';
 import { WebSearchSecurityView } from './WebSearchSecurityView';
 
 export function CapabilityConfigurationDetail({ configuration, partners, onDirtyChange }: {
@@ -13,10 +14,13 @@ export function CapabilityConfigurationDetail({ configuration, partners, onDirty
 }) {
   if (configuration.kind === 'mcp') return <McpSettingsView partners={partners} onDirtyChange={onDirtyChange} initialSelection={configuration.selection} />;
   if (configuration.kind === 'skills') return <SkillSettingsView partners={partners} onDirtyChange={onDirtyChange} initialSelection={configuration.selection} />;
-  if (configuration.kind === 'studio-mcp') return window.asteriumStudioMcp || window.asteriumStudioWake
+  if (configuration.kind === 'studio-mcp') return window.asteriumGroupBridge || window.asteriumStudioMcp || window.asteriumStudioWake
     ? <div className="studio-capability-settings">
+      <GroupBridgeSettings partners={partners} onDirtyChange={onDirtyChange} />
+      <details><summary>旧群聊 MCP 与 Wake 接入</summary>
       <StudioMcpSettings partners={partners} initiallyOpen />
       <StudioWakeSettings partners={partners} />
+      </details>
     </div>
     : <p>请在星丛桌面应用中配置群聊 MCP。</p>;
   switch (configuration.provider) {

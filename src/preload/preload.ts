@@ -55,6 +55,16 @@ contextBridge.exposeInMainWorld('asteriumStudioWake', {
   control: (partnerId, action, triggerId) => ipcRenderer.invoke(AGENT_IPC.studioWakeControl, { partnerId, action, triggerId }),
 } satisfies import('../shared/studioWakeControl').AsteriumStudioWakeApi);
 
+contextBridge.exposeInMainWorld('asteriumGroupBridge', {
+  status: () => ipcRenderer.invoke(AGENT_IPC.groupBridgeStatus),
+  configure: configuration => ipcRenderer.invoke(AGENT_IPC.groupBridgeConfigure, configuration),
+  create: (partnerId, roomIds) => ipcRenderer.invoke(AGENT_IPC.groupBridgeCreate, partnerId, roomIds),
+  update: (connectionId, roomIds, enabled) => ipcRenderer.invoke(AGENT_IPC.groupBridgeUpdate, connectionId, roomIds, enabled),
+  resetKey: connectionId => ipcRenderer.invoke(AGENT_IPC.groupBridgeResetKey, connectionId),
+  revoke: connectionId => ipcRenderer.invoke(AGENT_IPC.groupBridgeRevoke, connectionId),
+  copy: value => ipcRenderer.invoke(AGENT_IPC.groupBridgeCopy, value),
+} satisfies import('../shared/groupBridge').GroupBridgeApi);
+
 contextBridge.exposeInMainWorld('asteriumStudioMcp', {
   status: () => ipcRenderer.invoke(AGENT_IPC.studioMcpStatus),
   configure: (configuration) => ipcRenderer.invoke(AGENT_IPC.studioMcpConfigure, configuration),

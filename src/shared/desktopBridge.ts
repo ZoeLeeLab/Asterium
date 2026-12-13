@@ -385,6 +385,7 @@ export interface DesktopBridge {
   asteriumDesktopNavigation?: import('./desktopNotifications').AsteriumDesktopNavigationApi;
   asteriumGeneralSettings?: import('./generalSettings').AsteriumGeneralSettingsApi;
   asteriumAutomations?: import('./automations').AsteriumAutomationsApi;
+  asteriumGroupBridge?: import('./groupBridge').GroupBridgeApi;
   asteriumStudioMcp?: import('./studioMcp').AsteriumStudioMcpApi;
   asteriumStudioWake?: import('./studioWakeControl').AsteriumStudioWakeApi;
   asteriumExtensions?: import('./apiExtensions').AsteriumExtensionsApi;

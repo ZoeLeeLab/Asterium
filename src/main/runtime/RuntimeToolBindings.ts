@@ -15,7 +15,10 @@ import { createAsteriumRuntimeTools, memoryToolAccess, projectNotebookToolAccess
 import { delegationReportTools } from './DelegationConversationRuntime';
 import type { DelegationResultDelivery } from './DelegationResultDelivery';
 import type { createDelegationToolHandler } from './DelegationToolHandler';
+import type { GroupQueryService } from '../studio/GroupQueryService';
 interface Dependencies {
+  groupQueries?: GroupQueryService;
+  bridgeOwns?: (roomId: string, partnerId: string) => boolean;
   automationAgentTools: () => AutomationAgentTools;
   automationHandles: { runtime?: AutomationRuntime };
   artifacts: ArtifactRegistry;
@@ -51,6 +54,16 @@ export function createRuntimeToolBindings(dependencies: Dependencies) {
     const memoryContext = async () => ({ partnerId: command.partnerId, currentSource: await currentMemorySource(command) });
     const projectNotebook = (input: ProjectNotebookToolInput) => projectNotebooks.callTool(command.partnerId, command.route?.scope === 'group' ? command.runtimeContext?.conversation?.studio?.projectId : undefined, input);
     const tools = createAsteriumRuntimeTools({
+      ...(dependencies.groupQueries ? { groupQuery: async (input: import('../../shared/groupQuery').GroupQueryInput) => {
+        try {
+          if (input.action === 'list') return JSON.stringify(await dependencies.groupQueries!.listRooms(command.partnerId));
+          const { roomId, membershipGeneration, afterSeq, beforeSeq, limit, messageId, offset } = input;
+          return JSON.stringify(await dependencies.groupQueries!.history(command.partnerId, { roomId, membershipGeneration, afterSeq, beforeSeq, limit, messageId, offset }));
+        } catch (cause) {
+          // eslint-disable-next-line preserve-caught-error -- Native tool responses must not expose private storage paths in original causes.
+          throw new Error(cause instanceof Error && /^(STUDIO|PROJECT)_[A-Z_]+$/.test(cause.message) ? cause.message : 'STUDIO_GROUP_QUERY_FAILED');
+        }
+      } } : {}),
       ...((!command.route || command.route.scope === 'single') && command.sourceMessage?.authorType === 'user' && !automationHandles.runtime?.runFor(command) ? {
         delegation: delegationToolFor(command),
       } : {}),
@@ -72,7 +85,7 @@ export function createRuntimeToolBindings(dependencies: Dependencies) {
         mentionPartner: async ({ route, partnerId, targetPartnerId, label }: { route: Extract<NonNullable<SendMessageCommand['route']>, { scope: 'group' }>; partnerId: string; targetPartnerId: string; label: string }) => {
           await studioRooms.mentionPartner({
             ...route, partnerId, targetPartnerId, label,
-            externalTarget: studioRuntimeCatalog.partner(targetPartnerId)?.sourceMode === 'existing_thread'
+            externalTarget: studioRuntimeCatalog.partner(targetPartnerId)?.sourceMode === 'existing_thread' && !dependencies.bridgeOwns?.(route.roomId, targetPartnerId)
           });
         }
       } : {}),

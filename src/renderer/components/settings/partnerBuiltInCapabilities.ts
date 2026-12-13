@@ -14,6 +14,8 @@ export interface BuiltInCapability {
 }
 
 const localCapabilities: BuiltInCapability[] = [
+  { id: 'asterium_list_rooms', title: '群聊目录', summary: '查看自己已加入的群聊、成员和发言规则。', origin: '星丛 · Codex / Claude Code', toolNames: ['asterium_list_rooms'], detail: '通过已有星丛工具注册提供。Codex 在新会话创建时注册；旧原线程不会为补工具被重建。只读已加入群聊，不修改原生配置或审批。' },
+  { id: 'asterium_read_history', title: '群聊历史', summary: '分页查看已授权群聊的公开内容，支持超长消息分块。', origin: '星丛 · Codex / Claude Code', toolNames: ['asterium_read_history'], detail: '通过已有星丛工具注册提供。Codex 在新会话创建时注册；旧原线程不会为补工具被重建。只读已加入群聊，不修改原生配置或审批。' },
   { id: 'local-chat', title: '文字对话与停止', summary: '通过本机 CLI 收发文字，停止当前回复。', origin: '本地通用', detail: '星丛通过对应的本地接入方式收取回复，账号登录由各 CLI 管理。' },
   { id: 'local-root', title: '伙伴主工作区', summary: '为伙伴选择启动目录。', origin: '本地通用', detail: '主工作区是伙伴打开对话时的起点。文件访问仍受接入方与对话权限约束。' },
   { id: 'codex-threads', title: '接回 Codex 线程', summary: '导入并续聊本机已有的 Codex 线程。', origin: '来自 Codex', detail: '选择已有线程后按其原生会话标识续聊。星丛可在已连接的线程历史中搜索。' },

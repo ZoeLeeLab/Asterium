@@ -13,6 +13,7 @@ import type {
 } from '../memory/PartnerMemoryToolService';
 import { MEMORY_STATUSES, MEMORY_TYPES, type MemorySourceAnchor } from '../../shared/memoryArchive';
 import { MANAGED_MEMORY_RULES, WORKFLOW_MEMORY_RULES } from './MemoryToolGuidance';
+import type { GroupQueryInput } from '../../shared/groupQuery';
 
 export type AsteriumStatusKey = 'time' | 'partner' | 'partners' | 'user' | 'runtime' | 'permissions' | 'conversation' | 'conversation_files' | 'workspace';
 export type AsteriumWorkspaceAction = 'list' | 'add' | 'remove';
@@ -34,6 +35,7 @@ export interface AsteriumMemoryToolController {
 }
 
 export interface AsteriumRuntimeToolController {
+  groupQuery?: (input: GroupQueryInput) => Promise<string>;
   automation?: (input: unknown, signal?: AbortSignal) => Promise<string>;
   status(key: AsteriumStatusKey): Promise<string>;
   workspace(action: AsteriumWorkspaceAction, targetPath?: string): Promise<string>;
@@ -47,6 +49,7 @@ export interface AsteriumRuntimeToolController {
 }
 
 interface RuntimeToolsOptions {
+  groupQuery?: (input: GroupQueryInput) => Promise<string>;
   automation?: (input: unknown, signal?: AbortSignal) => Promise<string>;
   workspaceChangesAllowed?: boolean;
   partnerId: string;
@@ -124,6 +127,7 @@ export function createAsteriumRuntimeTools(options: RuntimeToolsOptions): Asteri
     },
   };
   if (options.task) controller.task = options.task;
+  if (options.groupQuery) controller.groupQuery = options.groupQuery;
   if (options.automation && !options.workflowDraft) controller.automation = options.automation;
   if (options.workflowDraft) controller.workflowDraft = options.workflowDraft;
   if (options.memory) controller.memory = options.memory;

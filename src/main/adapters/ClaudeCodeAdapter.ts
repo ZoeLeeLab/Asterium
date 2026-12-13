@@ -1,3 +1,4 @@
+import { groupQueryTools, groupHistoryQuerySchema } from '../../shared/groupQuery';
 import { withHandoffContext } from '../../shared/contextHandoff';
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -400,6 +401,13 @@ export class ClaudeCodeAdapter implements PartnerAdapter {
           tool(delegationTools[1].name, delegationTools[1].description, delegationInput.shape, input => runtimeMemoryResult(() => runtimeTools.delegation!(delegationTools[1].name, input, abortController.signal))),
           tool(delegationTools[2].name, delegationTools[2].description, delegationWaitInput.shape, input => runtimeMemoryResult(() => runtimeTools.delegation!(delegationTools[2].name, input, abortController.signal))),
         ] : []),
+        ...(runtimeTools.groupQuery ? [
+          tool('asterium_list_rooms', groupQueryTools[0].description, {}, async () => ({ content: [{ type: 'text', text: await runtimeTools.groupQuery!({ action: 'list' }) }] })),
+          tool('asterium_read_history', groupQueryTools[1].description, groupHistoryQuerySchema.shape, async input => {
+            try { return { content: [{ type: 'text', text: await runtimeTools.groupQuery!({ action: 'history', ...groupHistoryQuerySchema.parse(input) }) }] }; }
+            catch (error) { return { isError: true, content: [{ type: 'text', text: runtimeToolError(error) }] }; }
+          }),
+        ] : []),
         tool('asterium_status', 'Read authoritative Asterium state by key. In group chat, conversation reports the speaking mode, whether PASS is allowed, the queue, and whether partner mentions are available. Use workspace to confirm the current cwd and workspaceFolders instead of guessing from earlier messages. This tool never changes state.', {
           key: z.enum(['time', 'partner', 'partners', 'user', 'runtime', 'permissions', 'conversation', 'conversation_files', 'workspace']),
         }, async ({ key }) => ({ content: [{ type: 'text', text: await runtimeTools.status(key as AsteriumStatusKey) }] })),
@@ -548,6 +556,7 @@ export class ClaudeCodeAdapter implements PartnerAdapter {
             try { await assertCanonicalPathOutsideProtectedRoots(path.resolve(this.workingDirectory, value), this.protectedRoots); }
             catch { return { behavior: 'deny', message: '这是星丛受保护的资料目录，只能通过星丛的受限资料服务访问。' }; }
           }
+          if (toolName === 'mcp__asterium__asterium_list_rooms' || toolName === 'mcp__asterium__asterium_read_history') return claudeApprovalAllow(input);
           if (toolName === 'mcp__asterium__asterium_status') return claudeApprovalAllow(input);
           if (toolName === 'mcp__asterium__asterium_automation') return claudeApprovalAllow(input); // Main separately confirms every mutation.
           if (toolName === 'mcp__asterium__mention_partner') return claudeApprovalAllow(input);
@@ -931,6 +940,7 @@ export function claudeAsteriumAllowedTools(runtimeTools: AsteriumRuntimeToolCont
   if (runtimeTools.workflowDraft) return ['mcp__asterium__submit_workflow_draft', ...memoryRead];
   return [
     'mcp__asterium__asterium_status',
+    ...(runtimeTools.groupQuery ? ['mcp__asterium__asterium_list_rooms', 'mcp__asterium__asterium_read_history'] : []),
     ...(runtimeTools.automation ? ['mcp__asterium__asterium_automation'] : []),
     ...(runtimeTools.mentionPartner ? ['mcp__asterium__mention_partner'] : []),
     ...(runtimeTools.task ? ['mcp__asterium__asterium_task'] : []),

@@ -1,7 +1,7 @@
 {
   "name": "asterium-desktop",
   "productName": "Asterium Beta",
-  "version": "1.0.0-beta.12",
+  "version": "1.0.0-beta.13",
   "description": "星丛 Asterium 多 AI 桌面工作台",
   "main": ".vite/build/main.js",
   "private": true,
@@ -9,6 +9,7 @@
     "start": "electron-forge start",
     "typecheck": "tsc --noEmit",
     "build:renderer": "vite build --config vite.renderer.config.ts --outDir ../../.vite/renderer-check",
+    "build:group-bridge": "vite build --config vite.group-bridge.config.ts",
     "build:studio-wake": "vite build --config vite.studio-wake.config.ts",
     "build:automation-adapter": "vite build --config vite.automation-adapter.config.ts",
     "test:automation-adapter": "node tests/automation-adapter-acceptance.mjs --mock",

@@ -1,3 +1,9 @@
+import { GroupBridgeAccessStore } from './studio/GroupBridgeAccessStore';
+import { GroupBridgeJobStore } from './studio/GroupBridgeJobStore';
+import { GroupBridgeService } from './studio/GroupBridgeService';
+import { GroupBridgeHost } from './studio/GroupBridgeHost';
+import { GroupQueryService } from './studio/GroupQueryService';
+import { registerGroupBridgeIpc } from './ipc/groupBridgeIpc';
 import { AntigravitySessionService } from './runtime/AntigravitySessionService';
 import { app, net, safeStorage, session, shell, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from 'electron';
 import { ChatGptOAuthService } from './oauth/ChatGptOAuthService';
@@ -251,6 +257,18 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   const studioMcpAccess = new StudioMcpAccessStore(() => path.join(app.getPath('userData'), 'studio-mcp-access.v1.json'), options.environment?.mcpPort, options.environment?.profile === 'autotest');
   const studioMcpService = new StudioMcpService(studioMcpAccess, studioRooms, projectCoordinator,
     (partnerId) => studioRuntimeCatalog.partner(partnerId)?.sourceMode === 'existing_thread');
+  const groupQueries = new GroupQueryService(studioRooms, projectCoordinator, id => {
+    const partner = studioRuntimeCatalog.partner(id);
+    return partner ? { displayName: partner.publicIdentity.displayName, sourceMode: partner.sourceMode } : undefined;
+  });
+  const groupBridge = new GroupBridgeService(
+    new GroupBridgeAccessStore(() => path.join(app.getPath('userData'), 'group-bridge-access.v1.json'), options.environment?.profile === 'dev' ? 17372 : 17371, options.environment?.profile === 'autotest'),
+    new GroupBridgeJobStore(() => path.join(app.getPath('userData'), 'group-bridge-jobs.v1.sqlite')), groupQueries, studioRooms, projectCoordinator,
+    id => { const partner = studioRuntimeCatalog.partner(id); return partner ? { sourceMode: partner.sourceMode, displayName: partner.publicIdentity.displayName } : undefined; },
+  );
+  const groupBridgeHost = new GroupBridgeHost(groupBridge);
+  studioMcpService.queries = groupQueries;
+  studioMcpService.bridgeOwns = groupBridge.owns;
   const studioWakeJournal = new StudioWakeEventStore(() => path.join(app.getPath('userData'), 'studio-wake-events.v1.json'));
   const studioWakeEvents = new StudioWakeEvents(studioWakeJournal, studioRooms, studioRuntimeCatalog, projectCoordinator, studioMcpService);
   const studioMcpHost = new StudioMcpHost(studioMcpAccess, studioMcpService, studioWakeEvents);
@@ -472,7 +490,12 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     secret: (ref) => credentials.get(ref),
   });
   const wakeReadinessChanged = () => { void studioWakeControl.changed().catch(() => undefined); };
+  const groupBridgeStartup = app.whenReady().then(async () => {
+    await groupBridge.ready;
+    if (restoreBackgroundServices) try { await groupBridgeHost.restore(); } catch { /* Status retains failure for explicit retry. */ }
+  });
   const studioMcpStartup = app.whenReady().then(async () => {
+    await groupBridge.ready;
     if (restoreBackgroundServices) try { await studioMcpHost.restore(); } catch { /* Host status retains the error; manual start remains available. */ }
     wakeReadinessChanged();
   });
@@ -546,6 +569,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     const window = getWindow();
     if (window && !window.isDestroyed()) window.webContents.send(AGENT_IPC.studioRoomChanged, snapshot);
     notifications?.room(snapshot);
+    void groupBridge.ready.then(() => groupBridge.observe(snapshot)).catch(() => console.error('Group bridge status could not be reconciled.'));
     studioOrchestration.orchestrator?.handleSnapshot(snapshot);
     if (!snapshot.streaming) void memoryFallbackInventory.refresh().catch(() => console.error('Memory fallback inventory could not be updated.'));
   });
@@ -640,6 +664,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   registerStudioMcpHostIpc(ipcMain, { studioMcpHost, studioMcpStartup, wakeReadinessChanged }, requireSender);
   registerStudioMcpCredentialIpc(ipcMain, { projectCoordinator, studioRuntimeCatalog, studioMcpAccess, studioMcpHost, wakeReadinessChanged,
     bindSingleChat: partnerId => externalPartnerTools.bind(partnerId) }, requireSender);
+  registerGroupBridgeIpc(ipcMain, groupBridgeHost, groupBridgeStartup, requireSender);
 
   registerStudioRoundIpc(ipcMain, { studioOrchestration, contextHandoff, prepareStudioTurn, studioRooms, isStudioRoomMetadata }, requireSender);
 
@@ -680,6 +705,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   });
   studioMcpHost.partnerTools = externalPartnerTools;
   const runtimeToolsFor = createRuntimeToolBindings({
+    groupQueries, bridgeOwns: groupBridge.owns,
     automationAgentTools: () => automationAgentTools,
     automationHandles,
     artifacts,
@@ -806,7 +832,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     startProjectTask: (command) => projectTaskRuntime.startProjectTask(command),
     projectTaskWriterScope: projectTaskRuntime.workspaceWriterScope,
   });
-  const studioOrchestrator = new StudioOrchestrator(studioRooms, studioRuntimeCatalog, partnerRuntimePort, projectCoordinator, projectExecutionPolicies, studioAttachments);
+  const studioOrchestrator = new StudioOrchestrator(studioRooms, studioRuntimeCatalog, partnerRuntimePort, projectCoordinator, projectExecutionPolicies, studioAttachments, groupBridge);
   studioOrchestration.orchestrator = studioOrchestrator;
   const { sendExistingThreadChanged, onReply } = createExistingThreadEvents({
     getWindow,
@@ -1001,6 +1027,8 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     chatGptOAuth.dispose();
     antigravityModels.dispose();
     antigravitySessions.dispose();
+    await groupBridgeStartup.catch(() => undefined);
+    await groupBridgeHost.dispose();
     await studioWakeControl.dispose();
     await studioMcpStartup;
     await studioMcpHost.dispose();

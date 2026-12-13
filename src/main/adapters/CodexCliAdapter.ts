@@ -1,3 +1,4 @@
+import { groupQueryTools, groupHistoryQuerySchema } from '../../shared/groupQuery';
 import { codexHistoryMessageId, visibleNativeUserText, type CodexHistoryHit, type CodexHistoryPage, type CodexHistorySearchPage, type CodexHistorySearchRequest } from '../../shared/codexHistory';
 import { normalizeHistoryQuery, searchableHistoryText } from '../../shared/historySearchText';
 import { SINGLE_CHAT_SEARCH_SIZE } from '../../shared/singleChatHistory';
@@ -983,7 +984,7 @@ export class CodexCliAdapter implements PartnerAdapter {
         this.client?.respond(message.id, { success: true, contentItems: [{ type: 'inputText', text: `已登记交付：${name}` }] });
         return [{ type: 'file.produced', artifactId: `codex-delivery-${String(params.callId ?? message.id)}`, toolCallId: text(params.callId) || undefined, name, artifactRef: target, source: { kind: 'local_path', path: target }, registrationMethod: 'deliver_tool' }];
       }
-      if (delegationTools.some(tool => tool.name === toolName) || toolName === 'asterium_automation' || toolName === 'asterium_status' || toolName === 'asterium_workspace' || toolName === 'mention_partner' || toolName === 'asterium_task' || toolName === 'submit_workflow_draft' || toolName === 'project_notebook'
+      if (delegationTools.some(tool => tool.name === toolName) || toolName === 'asterium_automation' || toolName === 'asterium_list_rooms' || toolName === 'asterium_read_history' || toolName === 'asterium_status' || toolName === 'asterium_workspace' || toolName === 'mention_partner' || toolName === 'asterium_task' || toolName === 'submit_workflow_draft' || toolName === 'project_notebook'
         || toolName === 'hold_memory' || toolName === 'search_memory' || toolName === 'comment_memory' || toolName === 'update_memory' || toolName === 'read_memory_source') {
         const args = isRecord(params.arguments) ? params.arguments : isRecord(params.input) ? params.input : {};
         const action = text(args.action);
@@ -992,7 +993,11 @@ export class CodexCliAdapter implements PartnerAdapter {
           try {
             if (!runtimeTools) throw new Error('ASTERIUM_RUNTIME_TOOLS_NOT_CONFIGURED');
             let content: string;
-            if (toolName === 'asterium_status') content = await runtimeTools.status(text(args.key) as AsteriumStatusKey);
+            if (toolName === 'asterium_list_rooms' || toolName === 'asterium_read_history') {
+              if (!runtimeTools.groupQuery) throw new Error('ASTERIUM_GROUP_QUERY_UNAVAILABLE');
+              content = await runtimeTools.groupQuery(toolName === 'asterium_list_rooms' ? { action: 'list' } : { action: 'history', ...groupHistoryQuerySchema.parse(args) });
+            }
+            else if (toolName === 'asterium_status') content = await runtimeTools.status(text(args.key) as AsteriumStatusKey);
             else if (toolName === 'asterium_automation') {
               if (!runtimeTools.automation) throw new Error('AUTOMATION_TOOL_UNAVAILABLE');
               content = await runtimeTools.automation(args);
@@ -1378,6 +1383,7 @@ export function asteriumDynamicTools(runtimeTools: AsteriumRuntimeToolController
   if (runtimeTools.workflowDraft) return [workflowDraftDynamicTool(), ...memoryReadTools];
   return [
     deliverFileDynamicTool(),
+    ...(runtimeTools.groupQuery ? groupQueryTools.map(tool => ({ name: tool.name, description: tool.description, inputSchema: tool.parameters })) : []),
     ...(runtimeTools.automation ? [{ name: 'asterium_automation', description: AUTOMATION_TOOL_DESCRIPTION, inputSchema: automationToolJsonSchema }] : []),
     {
       name: 'asterium_status',
