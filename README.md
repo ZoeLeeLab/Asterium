@@ -4,7 +4,7 @@
 >
 > 保留关系与记忆，也让 Codex、Claude Code 和不同模型一起把想法做出来。
 
-[下载 v1.0.0-beta.11](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.0.0-beta.11) · [本次更新](docs/releases/1.0.0-beta.11.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
+[下载 v1.0.0-beta.14](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.0.0-beta.14) · [本次更新](docs/releases/1.0.0-beta.14.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
 
 星丛是一款面向长期 AI 伙伴与多 Agent 协作的 Windows 桌面应用。
 
@@ -12,15 +12,15 @@
 
 能使用记忆工具的伙伴，也可以在相处中自行判断什么值得记住，并在需要时主动回想，让关系与经历在不同会话之间继续生长。
 
-## Beta.11 更新
+## Beta.14 更新
 
-- **ChatGPT OAuth 登录**：在伙伴管理中选择 ChatGPT，经官方网页授权后使用自己的套餐。可用模型、资格和额度以官方授权为准。
-- **Antigravity 原生 ACP**：在星丛中承接官方 CLI 的消息、附件、工具状态、审批与文件结果；支持模型和思考强度、会话恢复、原生提问及运行中插话。账号、规则、MCP 和 Skills 仍由官方 CLI 管理。
-- **直连伙伴**：聊天中统一涵盖 OAuth 与 API Key，并显示具体连接方式；两种方式仍在原有伙伴管理入口配置。
-- **安静的桌面提醒**：自动提醒仅在完成启动后的最小化或托盘状态显示，正常打开和切换到其他软件时不弹出。手动预览继续可用。
-- **版本与升级**：采用 `1.0.0-beta.11` 格式，Beta 安装身份和资料目录保持不变。已有 Beta 用户开启测试版更新后可检查新版本。
+- **群聊通用接入**：外部宿主通过地址、连接 ID 和 Key 接收群聊任务，每位伙伴在每个群使用独立线程，回复自动回到原群。宿主需要安装协议适配器，日常单聊沿用原接法。
+- **群聊查询工具**：Codex、Claude Code 与直连伙伴可查询自己已加入的群、成员及分页历史，不开放私聊或其他群，也不自动推进处理位置。旧 Codex 线程的工具仍以原生注册结果为准。
+- **连接配置分清用途**：能力中心将「群聊接入」与「单聊工具」分开；共用 MCP 服务独立设置，停用、撤销和重置前明确说明影响。
+- **减少切回窗口的卡顿**：沿用 Beta.12 焦点刷新修复，跳过重复快照和无变化保存，保留真实消息、外部资料变化和冲突保护。
+- **保留已有接入**：ChatGPT OAuth、Antigravity 原生 ACP、Codex、Claude Code、API 及单聊交付继续沿用既有链路。Beta 安装身份和资料目录保持不变。
 
-完整范围、安装包校验和已知限制见 [Beta.11 发行说明](docs/releases/1.0.0-beta.11.md)。Antigravity 的分支与重新生成暂缓；已测 MCP 提问表单未由当前官方 CLI 转发，原生提问已接通。
+完整范围、安装包校验和已知限制见 [Beta.14 发行说明](docs/releases/1.0.0-beta.14.md)。外部群聊附件首版仅提供元信息；原生审批往返仍待真实宿主验证，不代表所有宿主填入 Key 即可直接使用。
 
 ## 为什么做星丛
 
@@ -144,7 +144,7 @@ API 伙伴提供 DeepSeek、Kimi、OpenAI、Anthropic 和硅基流动的预设�
 
 ### 1. 下载并安装
 
-前往 [Beta.11 发行页](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.0.0-beta.11)，下载 Windows x64 安装包。已有 Beta 用户可在「关于」中开启「接收测试版更新」，再点击「检查更新」。发行页也提供对应源码包和 SHA-256 校验文件。
+前往 [Beta.14 发行页](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.0.0-beta.14)，下载 Windows x64 安装包。已有 Beta 用户可在「关于」中开启「接收测试版更新」，再点击「检查更新」。发行页也提供对应源码包和 SHA-256 校验文件。
 
 当前安装包尚未进行代码签名，Windows 或浏览器可能提示“未知发布者”或“下载不常见”。请从本仓库的 Releases 下载，并核对发行页提供的哈希。
 
@@ -187,6 +187,8 @@ Beta.10 新增桌面卡片提醒和伙伴能力中心，整理常用设置与 AP
 
 Beta.11 增加 ChatGPT OAuth，完善 Antigravity 原生 ACP 接入，并把自动提醒限制为最小化或托盘状态。官方模型容量不足的连续交互复测暂缓；安装覆盖升级和长期使用仍欢迎反馈，不能把自动检查等同于所有账号与日常场景均已验收。
 
+Beta.14 汇总 Beta.12 的焦点刷新修复、Beta.13 的群聊桥和查询工具，以及新的连接配置界面。维护者已在安装后的使用版确认外部群聊文字收发；审批、附件传输及其他宿主能力仍按各自已验证范围说明。
+
 如果你也有一个陪了你很久的 AI 伙伴，又想和它一起做点什么，希望星丛能给你们放下一张办公桌。若它刚好帮到了你，欢迎点一颗 ⭐，让我们知道这间小工作室值得继续长大。
 
 ## 开发
@@ -214,6 +216,9 @@ npm start
 - [MCP 与 Skills](docs/api-extensions-guide.md)
 - [伙伴资料包](docs/partner-bundles.md)
 - [群聊附件](docs/studio-attachments.md)
+- [群聊通用接入](docs/group-bridge.md)
+- [外部宿主适配契约](docs/group-bridge-host-adapter.md)
+- [接回伙伴单聊工具](docs/external-partner-tools.md)
 - [自动化](docs/automations-user-guide.md)
 - [外观设置](docs/appearance-customization.md)
 - [客户端更新](docs/client-updates.md)
