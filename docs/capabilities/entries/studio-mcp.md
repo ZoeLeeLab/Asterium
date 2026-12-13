@@ -24,7 +24,11 @@
     "src/main/studio/GroupBridgeJobStore.ts",
     "src/main/studio/GroupBridgeConnector.ts",
     "src/main/ipc/groupBridgeIpc.ts",
-    "src/renderer/components/settings/GroupBridgeSettings.tsx"
+    "src/renderer/components/settings/GroupBridgeSettings.tsx",
+    "src/renderer/components/settings/StudioMcpCredentials.tsx",
+    "src/renderer/components/settings/ConnectionActionConfirmation.tsx",
+    "src/renderer/components/settings/CapabilityConfigurationDetail.tsx",
+    "src/renderer/components/settings/PartnerCapabilitiesView.tsx"
   ],
   "tests": [
     "tests/unit/studioMcp.test.ts",
@@ -47,9 +51,10 @@
     "docs/group-bridge.md",
     "docs/group-bridge-host-adapter.md",
     "docs/group-bridge-validation.md",
-    "docs/group-bridge-validation-round2.md"
+    "docs/group-bridge-validation-round2.md",
+    "docs/group-connection-ui.md"
   ],
-  "lastVerifiedCommit": "49fedff7dfd600f0bd452aca3b82648fcb85973e"
+  "lastVerifiedCommit": "b750d939e44f58835af78413c4bd6a21f3498ebf"
 }
 ---
 
@@ -100,6 +105,10 @@ lastVerifiedCommit 保留原已提交基线，不代表本轮未提交实现已�
 
 本条更新绑定已存在代码提交 `49fedff7dfd600f0bd452aca3b82648fcb85973e`，已核对实现、权限边界与相关测试。代码提交后 42 项相关回归和类型检查通过；同一实现的全套离线回归为 327 文件、2333 项通过、2 项既有 TODO。真实独立宿主的模型查询、PASS、邀请、停止和线程隔离见[第二轮验收记录](../../group-bridge-validation-round2.md)；合法邀请的受邀方为合成宿主，审批往返仍待测。冻结候选的完整检查、安装器与用户安装验收分别记录，不继承旧安装包的验收归属。
 
-## 接入界面修正（未提交）
+## 接入界面修正（Beta.14）
 
-群聊接入与单聊工具分为两个能力卡片及独立详情，按用途隔离凭据列表。共用 MCP 服务使用独立配置页并返回来源入口，保存失败保留草稿，离开时沿用草稿确认。停用服务、重置群聊 Key 和撤销凭据明确提示真实影响并要求确认；不自动恢复已撤销凭据，不修改连接协议、监听、服务器配置或历史绑定。此增量尚未纳入上述提交和安装包，实际检查见[界面修正记录](../../group-connection-ui.md)。
+群聊接入与单聊工具分为两个能力卡片及独立详情，按用途隔离凭据列表。共用 MCP 服务使用独立配置页并返回来源入口，保存失败保留草稿，离开时沿用草稿确认。停用服务、重置群聊 Key 和撤销凭据明确提示真实影响并要求确认；不自动恢复已撤销凭据，不修改连接协议、监听、服务器配置或历史绑定。本次界面增量的代码核验见下方，实际检查见[界面修正记录](../../group-connection-ui.md)。
+
+## Beta.14 界面核验
+
+本条最新绑定已存在代码提交 `b750d939e44f58835af78413c4bd6a21f3498ebf`。提交后类型检查与 4 文件、49 项界面回归通过；已检查浅深色、2560／1200 宽度、凭据用途隔离、服务页返回来源、草稿保留与取消确认。没有修改主进程、Preload、协议、监听或服务器配置。完整冻结源码检查、打包应用、安装器及用户安装验收另行记录，不将上一版候选的安装验收自动归到本次。
