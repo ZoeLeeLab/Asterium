@@ -1605,7 +1605,7 @@ export function StudioPage() {
                   {!mine && !message.isStreaming && (() => { const change = runChanges.records.find((record) => record.messageId === message.id && record.roomId === groupChat.id); return change && (change.files.length > 0 || change.commits.length > 0 || change.observedChanges) ? <RunChangeSummary change={change} onView={viewRunChange} /> : null; })()}
                   {message.isStreaming && <small className="studio-message-state"><Sparkles size={11} />正在接着说</small>}
                   {message.runState === 'cancelled' && <small className="studio-message-state is-interrupted">这段回复中途停止了</small>}
-                  {mine && <small className="delivery-state">已送达</small>}
+                  {mine && <small className="delivery-state">已读</small>}
                 </div>
                 {mine && <Avatar name={userProfile.displayName} src={userAvatar} accent="#91a9cf" size="md" />}
               </article>;

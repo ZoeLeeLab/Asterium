@@ -24,6 +24,7 @@ export class AutomationService {
     const run = runId ? snapshot.runs.find(item => item.id === runId) : undefined;
     const definitionId = 'id' in value ? value.id : run?.automationId;
     const current = definitionId ? snapshot.automations.find(d => d.id === definitionId) : undefined;
+    if (current?.managedMail) throw new Error('请在伙伴能力中心的邮箱设置中管理这项提醒。');
     if (value.action !== 'create' && (!current || (ownerPartnerId && current.target.partnerId !== ownerPartnerId))) throw new Error('AUTOMATION_NOT_FOUND');
     if ('input' in value) {
       if (ownerPartnerId && value.input.target.partnerId !== ownerPartnerId) throw new Error('AUTOMATION_OWNER_MISMATCH');

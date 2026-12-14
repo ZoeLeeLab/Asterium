@@ -98,7 +98,7 @@ export class DesktopNotifications {
   automations(runs: AutomationRun[]) {
     for (const run of runs) {
       if (!this.fresh(run.finishedAt ?? run.updatedAt)) continue;
-      const target: DesktopNavigationTarget = { kind: 'automations', automationId: run.automationId };
+      const target: DesktopNavigationTarget = run.definition.managedMail ? { kind: 'conversation', conversationId: run.definition.target.conversationId } : { kind: 'automations', automationId: run.automationId };
       const name = this.name(run.definition.name);
       if (run.state === 'failed') this.notify(`automation-failed:${run.id}`, 'automationFailed', name ? `“${name}”执行失败，请打开星丛查看。` : '自动化执行失败，请打开星丛查看。', target);
       else if (run.state === 'succeeded' && (run.definition.notifications === 'always' || run.changed)) {

@@ -14,6 +14,7 @@ import { PartnerDelegation } from '../../src/main/runtime/PartnerDelegation';
 import { PartnerDiarySettingsStore } from '../../src/main/diary/PartnerDiarySettingsStore';
 import { PartnerDiaryScheduler } from '../../src/main/diary/PartnerDiaryScheduler';
 import { MemoryFallbackInventory } from '../../src/main/memory/fallback/MemoryFallbackInventory';
+import { MailService } from '../../src/main/mail/MailService';
 import { DESKTOP_INVOKE_CHANNELS, DESKTOP_IPC } from '../../src/shared/desktopIpc';
 import type { SingleChatHistorySnapshot, SingleChatHistoryWrite } from '../../src/shared/singleChatHistory';
 import type { Conversation } from '../../src/renderer/types/domain';
@@ -83,6 +84,13 @@ it('preserves delete validation and forwards accepted values without trimming or
   expect(deletion).not.toHaveBeenCalled();
   const accepted = { ...request, partnerId: ' ', conversationId: '' };
   await invoke('conversationDelete', accepted); expect(deletion).toHaveBeenCalledExactlyOnceWith(accepted);
+});
+
+it('notifies only the optional mail service after a successful delete without blocking unrelated cleanup', async () => {
+  vi.spyOn(ConversationDeletionService.prototype, 'delete').mockResolvedValue({ conversationId: chat, cleanupPending: false }); refreshes();
+  const mail = vi.spyOn(MailService.prototype, 'onConversationUnavailable').mockResolvedValue(undefined);
+  await invoke('conversationDelete', request);
+  expect(mail).toHaveBeenCalledExactlyOnceWith(chat);
 });
 
 it('rejects busy deletion before cleanup and releases the lease before ordered diary and memory refresh', async () => {

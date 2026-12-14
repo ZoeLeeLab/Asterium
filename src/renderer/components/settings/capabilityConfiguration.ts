@@ -16,4 +16,5 @@ export type CapabilityConfiguration =
   | { kind: 'studio-mcp' }
   | { kind: 'partner-tools' }
   | { kind: 'studio-service' }
+  | { kind: 'mail' }
   | { kind: 'network'; provider: 'brave' | 'baidu' };

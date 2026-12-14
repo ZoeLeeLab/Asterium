@@ -20,6 +20,7 @@ import type { AutomationStore } from './AutomationStore';
 import type { createAutomationTargetPolicy } from './AutomationTargetPolicy';
 import { automationPrompt } from './automationPrompt';
 interface Dependencies {
+  mail?: import('../mail/MailService').MailService;
   automationConfirmations: AutomationConfirmations;
   automationHandles: { runtime?: AutomationRuntime; scheduler?: AutomationScheduler };
   automationService: AutomationService;
@@ -46,7 +47,7 @@ export function createAutomationExecutionBridge(dependencies: Dependencies) {
     const window = getWindow(); if (!window || window.isDestroyed()) return false;
     if (request.action !== 'create' && request.action !== 'update' && request.action !== 'remove') return false;
     const task = 'input' in request ? request.input : (await automationStore.snapshot()).automations.find(d => d.id === request.id);
-    if (!task) return false;
+    if (!task || task.schedule.type === 'daily_times') return false;
     const target = (await automationService.get(owner.partnerId)).targets.find(t => t.target.conversationId === task.target.conversationId);
     return automationConfirmations.request({
       action: request.action,
@@ -70,7 +71,8 @@ export function createAutomationExecutionBridge(dependencies: Dependencies) {
       const t = run.definition.target, p = studioRuntimeCatalog.partner(t.partnerId);
       if (!p || p.runtime.kind === 'unsupported') throw new Error('AUTOMATION_PARTNER_UNAVAILABLE');
       const previous = (await automationStore.snapshot()).runs.filter(r => r.automationId === run.automationId && r.state === 'succeeded').slice(-3).map(r => ({ summary: r.summary?.slice(0, 8000), finishedAt: r.finishedAt }));
-      const prompt = automationPrompt(run, previous);
+      const prompt = run.definition.managedMail ? await dependencies.mail!.briefings.prompt(run, signal) : automationPrompt(run, previous);
+      if (run.definition.managedMail) { const checked = await checkAutomation(run); if (!checked.available) throw new Error('MAIL_TARGET_UNAVAILABLE'); }
       signal.throwIfAborted();
       if (t.roomId) {
         const lease = writerLeases.tryAcquire({ kind: 'project_workspace', projectId: t.projectId! }, `automation:${run.id}`);
@@ -100,16 +102,21 @@ export function createAutomationExecutionBridge(dependencies: Dependencies) {
     cancel: (command, receipt) => runCoordinator.cancel({ ...command, type: 'run.cancel', commandId: `automation-cancel:${randomUUID()}`, runId: receipt.runId, sessionId: receipt.sessionId, reason: '取消自动化本次执行' }),
     saveResult: async (run, summary, messageId, completed) => {
       if (run.definition.target.roomId) return;
-      const now = new Date(); await singleChatMessages.upsertMessage(run.definition.target.conversationId, run.definition.target.partnerId, {
+      const publish = async () => {
+        if (run.definition.managedMail && !(await checkAutomation(run, `runtime:automation-command:${run.id}`)).available) throw new Error('MAIL_TARGET_UNAVAILABLE');
+        const now = new Date(); await singleChatMessages.upsertMessage(run.definition.target.conversationId, run.definition.target.partnerId, {
         messageId, automationRunId: run.id, authorType: 'partner', authorId: run.definition.target.partnerId, content: summary,
         createdAt: now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }), occurredAt: run.startedAt ?? now.toISOString(), completedAt: now.toISOString(), fallbackEligible: completed,
-      });
+      }, run.definition.managedMail ? run.definition.target.nativeThreadId : undefined); };
+      if (run.definition.managedMail) await dependencies.mail!.deliver(run, summary, completed, publish);
+      else await publish();
     },
   });
 
   automationHandles.scheduler = new AutomationScheduler(automationStore, {
+    prepare: (run, signal) => dependencies.mail!.briefings.prepare(run, signal),
     check: run => automationHandles.runtime!.check(run),
-    execute: async (run, signal) => { try { return await automationHandles.runtime!.execute(run, signal); } finally { automationProjectLeases.get(run.id)?.release(); automationProjectLeases.delete(run.id); } },
+    execute: async (run, signal) => { try { const outcome = await automationHandles.runtime!.execute(run, signal); if (run.definition.managedMail && outcome.state !== 'succeeded') await dependencies.mail!.briefings.failed(run, outcome.state === 'uncertain'); return outcome; } finally { automationProjectLeases.get(run.id)?.release(); automationProjectLeases.delete(run.id); } },
   });
   return { automationAgentTools, externalAutomation };
 }

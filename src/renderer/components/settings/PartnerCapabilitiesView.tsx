@@ -18,6 +18,7 @@ const shortcutConfigurations = {
   mcp: { kind: 'mcp' },
   skills: { kind: 'skills' },
   security: { kind: 'network', provider: 'brave' },
+  mail: { kind: 'mail' },
 } as const satisfies Record<string, CapabilityConfiguration>;
 
 export type CapabilitySettingsTab = keyof typeof shortcutConfigurations;
@@ -33,6 +34,7 @@ function detailTitle(configuration: CapabilityConfiguration) {
     case 'studio-mcp': return '群聊接入';
     case 'partner-tools': return '单聊工具';
     case 'studio-service': return 'MCP 工具服务';
+    case 'mail': return '邮箱';
     case 'network': return networkProviders[configuration.provider].title;
   }
 }
@@ -80,7 +82,7 @@ export function PartnerCapabilitiesView({ partners, shortcut, onBackToOverview, 
       <div><span><Boxes size={24} /></span><div><h1>伙伴能力中心</h1><p>查看不同接入方式的能力，为伙伴配置所需的扩展。</p></div></div>
     </header>
     <div className="partner-capability-center" ref={scrollArea}>
-      {activeConfiguration ? <section className="capability-config-panel" aria-labelledby="capability-detail-heading">
+      {activeConfiguration ? <section className={`capability-config-panel${activeConfiguration.kind === 'mail' ? ' capability-config-panel--mail' : ''}`} aria-labelledby="capability-detail-heading">
         <button className="secondary-button capability-detail-back" type="button" ref={backButton} onClick={returnToOverview}><ArrowLeft size={16} />{detailTrail.length ? `返回${detailTitle(detailTrail.at(-1)!)}` : '返回能力中心'}</button>
         <h2 id="capability-detail-heading">{detailTitle(activeConfiguration)}</h2>
         <CapabilityConfigurationDetail configuration={activeConfiguration} partners={partners} onDirtyChange={onDirtyChange} onOpen={openRelated} />

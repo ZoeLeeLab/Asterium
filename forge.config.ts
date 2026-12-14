@@ -33,6 +33,11 @@ const config: ForgeConfig = {
     new VitePlugin({
       build: [
         {
+          entry: 'src/main/mail/mailParseWorker.ts',
+          config: 'vite.main.config.ts',
+          target: 'main',
+        },
+        {
           entry: 'src/main/main.ts',
           config: 'vite.main.config.ts',
           target: 'main',

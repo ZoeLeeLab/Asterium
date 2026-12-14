@@ -157,6 +157,12 @@ describe('ClaudeCodeAdapter lifecycle', () => {
     expect(shouldExecutePlan({ [PLAN_EXECUTION_QUESTION_ID]: [PLAN_EXECUTION_STOP] })).toBe(false);
   });
 
+  it('adds mail read tools without changing native permissions and excludes workflow controllers', () => {
+    const base = { status: vi.fn(async () => '{}'), workspace: vi.fn(async () => '{}'), update: vi.fn(), mail: vi.fn(async () => '[]') };
+    expect(claudeAsteriumAllowedTools(base)).toEqual(expect.arrayContaining(['mcp__asterium__mail_list_accounts', 'mcp__asterium__mail_search', 'mcp__asterium__mail_read']));
+    expect(claudeAsteriumAllowedTools({ ...base, workflowDraft: vi.fn(async () => '{}') })).not.toContain('mcp__asterium__mail_read');
+  });
+
   it('allows all managed memory tools in daily Claude runs and only reads in workflow planning', () => {
     const memory = {
       access: 'write' as const,

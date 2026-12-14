@@ -68,10 +68,11 @@ export class AutomationRuntime implements AutomationExecutionPort {
       const summary = active.events.filter((e): e is Extract<PartnerEvent, { type: 'text.delta' }> => e.type === 'text.delta').map(e => e.text).join('');
       const messageId = `automation-result:${active.run.id}`;
       await this.store.checkpoint(active.run.id, active.events);
-      await this.options.saveResult(active.run, summary, messageId, event.type === 'run.completed');
+      try { if (!active.run.definition.managedMail || event.type === 'run.completed') await this.options.saveResult(active.run, summary, messageId, event.type === 'run.completed'); }
+      catch (error) { if (!active.run.definition.managedMail) throw error; active.settled = true; active.resolve({ state: error instanceof Error && error.message === 'MAIL_EMPTY_RESULT' ? 'failed' : 'uncertain', reason: '邮件提醒未确认投递，请查看邮箱设置和原对话。' }); return; }
       active.settled = true;
       active.resolve({ state: event.type === 'run.completed' ? 'succeeded' : event.type === 'run.failed' ? 'failed' : 'cancelled',
-        summary, messageId, changed: active.changed, reason: event.type === 'run.failed' ? event.error.message : event.type === 'run.cancelled' ? event.reason : undefined });
+        summary, messageId, changed: active.run.definition.managedMail && event.type === 'run.completed' ? true : active.changed, reason: event.type === 'run.failed' ? event.error.message : event.type === 'run.cancelled' ? event.reason : undefined });
     }
   }
   replaceEvent(event: PartnerEvent) { if (event.type !== 'file.produced') return; const active = this.active.get(event.clientMessageId); const index = active?.events.findIndex(e => e.eventId === event.eventId) ?? -1; if (active && index >= 0) active.events[index] = structuredClone(event); }

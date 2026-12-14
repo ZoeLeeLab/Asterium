@@ -1,4 +1,5 @@
 import { groupQueryTools, groupHistoryQuerySchema } from '../../shared/groupQuery';
+import { mailToolDefinitions, mailSearchSchema, mailReadSchema } from '../../shared/mail';
 import { mkdir, open, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { MessageAttachment, SendMessageCommand } from '../../shared/agentProtocol';
@@ -158,6 +159,7 @@ export class ApiAgentTools {
       ? [SUBMIT_WORKFLOW_DRAFT_TOOL, ...memoryDefinitions]
       : [...(primaryDirectory ? API_AGENT_TOOL_DEFINITIONS : []), ...(attachmentReader ? [READ_ATTACHMENT_TOOL] : []), ...(runtimeTools ? [ASTERIUM_STATUS_TOOL, ASTERIUM_WORKSPACE_TOOL] : []), ...(runtimeTools?.mentionPartner ? [MENTION_PARTNER_TOOL] : []), ...(runtimeTools?.task ? [ASTERIUM_TASK_TOOL] : []), ...memoryDefinitions, ...(runtimeTools?.projectNotebook ? [PROJECT_NOTEBOOK_TOOL] : []), ...(webTools?.definitions ?? [])];
     if (runtimeTools?.groupQuery && !runtimeTools.workflowDraft) definitions.push(...groupQueryTools.map(tool => ({ ...tool, parameters: structuredClone(tool.parameters) })));
+    if (runtimeTools?.mail && !runtimeTools.workflowDraft) definitions.push(...mailToolDefinitions);
     if (runtimeTools?.automation && !runtimeTools.workflowDraft) definitions.push({ name: 'asterium_automation', description: AUTOMATION_TOOL_DESCRIPTION, parameters: automationToolJsonSchema });
     if (runtimeTools?.delegation && !runtimeTools.workflowDraft) definitions.push(...delegationTools);
     const handlers = this.toolHandlers();
@@ -210,6 +212,12 @@ export class ApiAgentTools {
     const fileReadDescriptor = (name: string, args: Record<string, unknown>) => ({ ...readDescriptor(`API 伙伴请求调用 ${name}。`, [this.fileTarget(args)]), capabilities: fileCapability('read', args, name === 'deliver_file' ? 'exact_file' : 'workspace') });
     const memoryWriteDescriptor = (name: string): ToolAuthorizationDescriptor => ({ mutates: false, action: 'external_side_effect', risk: 'low', summary: `API 伙伴调用 ${name} 更新自己的星丛记忆。`, targets: [] });
     return {
+      ...Object.fromEntries(mailToolDefinitions.map(({ name }) => [name, {
+        source: 'asterium' as const, allowInPlan: true,
+        validate: (args: Record<string, unknown>) => { if (name === 'mail_search') mailSearchSchema.parse(args); else if (name === 'mail_read') mailReadSchema.parse(args); else if (Object.keys(args).length) throw Error('MAIL_ACCESS_DENIED'); },
+        describe: () => readDescriptor('按已授权的邮箱权限只读查询邮件。'),
+        execute: async (args: Record<string, unknown>) => ({ content: await this.runtimeTools!.mail!(name, args) }),
+      }])),
       ...Object.fromEntries(delegationTools.map(({ name }) => [name, {
         source: 'asterium' as const,
         describe: () => readDescriptor('伙伴委派任务'),

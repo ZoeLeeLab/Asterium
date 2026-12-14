@@ -61,6 +61,10 @@ export function CapabilityConfigurationCards({ onOpen }: { onOpen: (configuratio
           onOpen={() => onOpen({ kind: 'skills', selection: { id: entry.id } })} />)}
       </div> : <p className="capability-group-note">暂无已添加的 Skill。</p>}
     </section>
+    <section className="capability-card-group" aria-labelledby="service-connections-heading">
+      <h3 id="service-connections-heading">服务连接</h3>
+      <div className="built-in-capability-grid"><ConfigurationCard title="邮箱" summary="连接 QQ / 163 邮箱，授权伙伴查信与定时提醒。" onOpen={() => onOpen({ kind: 'mail' })} /></div>
+    </section>
     <section className="capability-card-group" aria-labelledby="network-capability-heading">
       <h3 id="network-capability-heading">网络配置</h3>
       <p className="capability-group-note">内置搜索顺序 · {searchOrder}。百度搜索通过 MCP 单独绑定。</p>

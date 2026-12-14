@@ -35,6 +35,7 @@ export interface AsteriumMemoryToolController {
 }
 
 export interface AsteriumRuntimeToolController {
+  mail?: (name: string, input: unknown) => Promise<string>;
   groupQuery?: (input: GroupQueryInput) => Promise<string>;
   automation?: (input: unknown, signal?: AbortSignal) => Promise<string>;
   status(key: AsteriumStatusKey): Promise<string>;
@@ -49,6 +50,7 @@ export interface AsteriumRuntimeToolController {
 }
 
 interface RuntimeToolsOptions {
+  mail?: (name: string, input: unknown) => Promise<string>;
   groupQuery?: (input: GroupQueryInput) => Promise<string>;
   automation?: (input: unknown, signal?: AbortSignal) => Promise<string>;
   workspaceChangesAllowed?: boolean;
@@ -127,6 +129,7 @@ export function createAsteriumRuntimeTools(options: RuntimeToolsOptions): Asteri
     },
   };
   if (options.task) controller.task = options.task;
+  if (options.mail) controller.mail = options.mail;
   if (options.groupQuery) controller.groupQuery = options.groupQuery;
   if (options.automation && !options.workflowDraft) controller.automation = options.automation;
   if (options.workflowDraft) controller.workflowDraft = options.workflowDraft;

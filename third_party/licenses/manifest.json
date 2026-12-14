@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "scope": "Production bundle tracing preparation baseline plus retained conservative runtime/peer closure, upstream prebundled notices and vendored/installer texts. Claude Agent SDK dependency removed; not an exact binary SBOM. Project-owned code is separately MPL-2.0; this corpus does not grant project rights or certify release clearance.",
-  "sourceReviewDate": "2026-11-01",
-  "packageLockSha256": "8bd5d3fa0ea2cbb3d9f4a38214643ea48da4623324ac6de4a12d6d762f5c3b37",
-  "aggregateSha256": "68b6f391e6aa526a977eda4c59c9f87b95990f016fd8f51b320db7a3f4edb8d8",
+  "sourceReviewDate": "2026-12-14",
+  "packageLockSha256": "99041a450a3158e0e959c58a92632eb90c939dade7581f979f9d3e88d207fe94",
+  "aggregateSha256": "5918d4e5b6e5cd2333ef99cfbe8af5f75dd88bd341aef1ec33ead98c3c18f6f8",
   "components": [
     {
       "id": "@aiden0z/pptx-renderer@1.3.0",
@@ -272,6 +272,40 @@
           "sourcePath": "node_modules/@modelcontextprotocol/server/LICENSE",
           "sha256": "0382b0057770ca05e9c350a50aa3b1c1fea84da0bc81d723bf00b9aa841be58a",
           "bytes": 12227
+        }
+      ]
+    },
+    {
+      "id": "@pinojs/redact@0.4.0",
+      "packagePath": "node_modules/@pinojs/redact",
+      "metadataPath": "node_modules/@pinojs/redact/package.json",
+      "expectedHostVersion": "0.4.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/pinojs/redact.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/@pinojs/redact/LICENSE",
+          "sha256": "58d4023bfbed5fb530c5bb8d44641299eac62c850267415ec939cc42dea87e4f",
+          "bytes": 1076
+        }
+      ]
+    },
+    {
+      "id": "@selderee/plugin-htmlparser2@0.12.0",
+      "packagePath": "node_modules/@selderee/plugin-htmlparser2",
+      "metadataPath": "node_modules/@selderee/plugin-htmlparser2/package.json",
+      "expectedHostVersion": "0.12.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/mxxii/selderee.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/@selderee/plugin-htmlparser2/LICENSE",
+          "sha256": "a1f4c08ef3e49b39b716674993fb4c2e7fcf0db4386b829038c6dcb99200a056",
+          "bytes": 1111
         }
       ]
     },
@@ -888,6 +922,23 @@
       ]
     },
     {
+      "id": "@types/html-to-text@9.0.4",
+      "packagePath": "node_modules/@types/html-to-text",
+      "metadataPath": "node_modules/@types/html-to-text/package.json",
+      "expectedHostVersion": "9.0.4",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email implementation build-time type declarations",
+      "upstreamRepository": "https://github.com/DefinitelyTyped/DefinitelyTyped.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/@types/html-to-text/LICENSE",
+          "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+          "bytes": 1141
+        }
+      ]
+    },
+    {
       "id": "@types/mdast@4.0.4",
       "packagePath": "node_modules/@types/mdast",
       "metadataPath": "node_modules/@types/mdast/package.json",
@@ -1024,6 +1075,23 @@
       ]
     },
     {
+      "id": "@zone-eu/mailsplit@5.4.31",
+      "packagePath": "node_modules/@zone-eu/mailsplit",
+      "metadataPath": "node_modules/@zone-eu/mailsplit/package.json",
+      "expectedHostVersion": "5.4.31",
+      "declaredLicense": "(MIT OR EUPL-1.1+)",
+      "selectedLicense": "MIT",
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "https://github.com/zone-eu/mailsplit.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/@zone-eu/mailsplit/LICENSE.MIT",
+          "sha256": "412ad6764b495ece74454c3b1d1816a4bf9b533f94158d23bfe4342559d8ca46",
+          "bytes": 1100
+        }
+      ]
+    },
+    {
       "id": "argparse@1.0.10",
       "packagePath": "node_modules/argparse",
       "metadataPath": "node_modules/argparse/package.json",
@@ -1037,6 +1105,23 @@
           "sourcePath": "node_modules/argparse/LICENSE",
           "sha256": "c8442419dc614089ea022b3da6bfc089b41a58fb7b9030d1e651f2f36189dce2",
           "bytes": 1079
+        }
+      ]
+    },
+    {
+      "id": "atomic-sleep@1.0.0",
+      "packagePath": "node_modules/atomic-sleep",
+      "metadataPath": "node_modules/atomic-sleep/package.json",
+      "expectedHostVersion": "1.0.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/davidmarkclements/atomic-sleep.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/atomic-sleep/LICENSE",
+          "sha256": "8d58741278b289a7f4b6dde2d6273fca7711b9849452c477933d1cccd03db1e7",
+          "bytes": 1087
         }
       ]
     },
@@ -2078,6 +2163,23 @@
       ]
     },
     {
+      "id": "deepmerge-ts@8.0.2",
+      "packagePath": "node_modules/deepmerge-ts",
+      "metadataPath": "node_modules/deepmerge-ts/package.json",
+      "expectedHostVersion": "8.0.2",
+      "declaredLicense": "BSD-3-Clause",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/RebeccaStevens/deepmerge-ts.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/deepmerge-ts/LICENSE",
+          "sha256": "734d8fd2baff4a5b7450a5b8242d4a960bc4ade3b0ade5e6cad642965d1d496d",
+          "bytes": 1523
+        }
+      ]
+    },
+    {
       "id": "delaunator@5.1.0",
       "packagePath": "node_modules/delaunator",
       "metadataPath": "node_modules/delaunator/package.json",
@@ -2146,6 +2248,57 @@
       ]
     },
     {
+      "id": "dom-serializer@2.0.0",
+      "packagePath": "node_modules/dom-serializer",
+      "metadataPath": "node_modules/dom-serializer/package.json",
+      "expectedHostVersion": "2.0.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git://github.com/cheeriojs/dom-serializer.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/dom-serializer/LICENSE",
+          "sha256": "94cfe87de9b178e8fee313a19178e625129e2ce559db32e772e7bd95114ee6ff",
+          "bytes": 1098
+        }
+      ]
+    },
+    {
+      "id": "domelementtype@2.3.0",
+      "packagePath": "node_modules/domelementtype",
+      "metadataPath": "node_modules/domelementtype/package.json",
+      "expectedHostVersion": "2.3.0",
+      "declaredLicense": "BSD-2-Clause",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git://github.com/fb55/domelementtype.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/domelementtype/LICENSE",
+          "sha256": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164",
+          "bytes": 1260
+        }
+      ]
+    },
+    {
+      "id": "domhandler@5.0.3",
+      "packagePath": "node_modules/domhandler",
+      "metadataPath": "node_modules/domhandler/package.json",
+      "expectedHostVersion": "5.0.3",
+      "declaredLicense": "BSD-2-Clause",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git://github.com/fb55/domhandler.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/domhandler/LICENSE",
+          "sha256": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164",
+          "bytes": 1260
+        }
+      ]
+    },
+    {
       "id": "dompurify@3.4.16",
       "packagePath": "node_modules/dompurify",
       "metadataPath": "node_modules/dompurify/package.json",
@@ -2169,6 +2322,23 @@
           "sourcePath": "node_modules/dompurify/src/license_header",
           "sha256": "5803fa925ae1703b9c752921c95a321570e6cabf06fcf2de895ddaf1687cebef",
           "bytes": 192
+        }
+      ]
+    },
+    {
+      "id": "domutils@3.2.2",
+      "packagePath": "node_modules/domutils",
+      "metadataPath": "node_modules/domutils/package.json",
+      "expectedHostVersion": "3.2.2",
+      "declaredLicense": "BSD-2-Clause",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git://github.com/fb55/domutils.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/domutils/LICENSE",
+          "sha256": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164",
+          "bytes": 1260
         }
       ]
     },
@@ -2229,6 +2399,19 @@
       ]
     },
     {
+      "id": "electron-builder installer templates 26.18.1",
+      "declaredLicense": "MIT",
+      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
+      "upstreamRepository": "https://github.com/electron-userland/electron-builder",
+      "licenses": [
+        {
+          "sourcePath": "third_party/installer/electron-builder-26.18.1/LICENSE",
+          "sha256": "bed8d0ab3e6031817f775a641ff37313b0f5591bc8ba0ed79b978dafbd4231ce",
+          "bytes": 1084
+        }
+      ]
+    },
+    {
       "id": "elkjs@0.9.3",
       "packagePath": "node_modules/elkjs",
       "metadataPath": "node_modules/elkjs/package.json",
@@ -2242,6 +2425,93 @@
           "sourcePath": "node_modules/elkjs/LICENSE.md",
           "sha256": "89591d4578fb1ebd91501312a3d25f021bd865a2e436641c1cf7b1bc7e3c1617",
           "bytes": 14480
+        }
+      ]
+    },
+    {
+      "id": "EMF-GWT emf-common 2.12.4 (elkjs embedded)",
+      "declaredLicense": "EPL-1.0 (original fixed source-file headers)",
+      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
+      "upstreamRepository": "https://repo.maven.apache.org/maven2/com/genmymodel/emf/gwt/emf-common/2.12.4/",
+      "licenses": [
+        {
+          "sourcePath": "third_party/elkjs/0.9.3/emf-common-2.12.4-NOTICES.txt",
+          "sha256": "e883e2504b75951ae2bba2e5ca6f9bead4492176c93da0cd78c0b986ded9b3d0",
+          "bytes": 11775
+        },
+        {
+          "sourcePath": "third_party/elkjs/0.9.3/EPL-1.0.html",
+          "sha256": "a40741b59364cc49449255e9b9bfe1fcfe6a2e7ab4d37ca89db3bacbfb14e9d2",
+          "bytes": 12637
+        }
+      ]
+    },
+    {
+      "id": "EMF-GWT emf-ecore 2.12.4 (elkjs embedded)",
+      "declaredLicense": "EPL-1.0 (original fixed source-file headers)",
+      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
+      "upstreamRepository": "https://repo.maven.apache.org/maven2/com/genmymodel/emf/gwt/emf-ecore/2.12.4/",
+      "licenses": [
+        {
+          "sourcePath": "third_party/elkjs/0.9.3/emf-ecore-2.12.4-NOTICES.txt",
+          "sha256": "1c5e59e77ff14e67fd98c7a16d44434114f7a170f44775035a4e15d1b70766b4",
+          "bytes": 31647
+        },
+        {
+          "sourcePath": "third_party/elkjs/0.9.3/EPL-1.0.html",
+          "sha256": "a40741b59364cc49449255e9b9bfe1fcfe6a2e7ab4d37ca89db3bacbfb14e9d2",
+          "bytes": 12637
+        }
+      ]
+    },
+    {
+      "id": "encoding-japanese@2.5.0",
+      "packagePath": "node_modules/encoding-japanese",
+      "metadataPath": "node_modules/encoding-japanese/package.json",
+      "expectedHostVersion": "2.5.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "https://github.com/polygonplanet/encoding.js.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/encoding-japanese/LICENSE",
+          "sha256": "a0977543d7fb164a7bd5e3cb317161ca8a8f679a4e4b9dcecb93c1c499e6dceb",
+          "bytes": 1794
+        }
+      ]
+    },
+    {
+      "id": "entities@4.5.0",
+      "packagePath": "node_modules/dom-serializer/node_modules/entities",
+      "metadataPath": "node_modules/dom-serializer/node_modules/entities/package.json",
+      "expectedHostVersion": "4.5.0",
+      "declaredLicense": "BSD-2-Clause",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git://github.com/fb55/entities.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/dom-serializer/node_modules/entities/LICENSE",
+          "sha256": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164",
+          "bytes": 1260
+        }
+      ]
+    },
+    {
+      "id": "entities@7.0.1",
+      "packagePath": "node_modules/htmlparser2/node_modules/entities",
+      "metadataPath": "node_modules/htmlparser2/node_modules/entities/package.json",
+      "expectedHostVersion": "7.0.1",
+      "declaredLicense": "BSD-2-Clause",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "https://github.com/fb55/entities.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/htmlparser2/node_modules/entities/LICENSE",
+          "sha256": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164",
+          "bytes": 1260
         }
       ]
     },
@@ -2472,6 +2742,47 @@
       ]
     },
     {
+      "id": "Guava 31.1-jre (elkjs embedded)",
+      "declaredLicense": "Apache-2.0",
+      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
+      "upstreamRepository": "https://github.com/google/guava/tree/v31.1",
+      "licenses": [
+        {
+          "sourcePath": "third_party/elkjs/0.9.3/guava-31.1-jre-NOTICES.txt",
+          "sha256": "12647547ce845d068be032ac7bcfc972478bc327ecbd93efcd052055473c6d1e",
+          "bytes": 109649
+        },
+        {
+          "sourcePath": "third_party/elkjs/0.9.3/Apache-2.0.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358
+        },
+        {
+          "sourcePath": "third_party/elkjs/0.9.3/guava-gwt-31.1-jre-NOTICES.txt",
+          "sha256": "cf0f5e14a7aa656c04434c06746302908070cc7f34a7e45641ced532771e470f",
+          "bytes": 54718
+        }
+      ]
+    },
+    {
+      "id": "GWT gwt-user 2.10.0 (elkjs embedded)",
+      "declaredLicense": "Apache-2.0",
+      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
+      "upstreamRepository": "https://github.com/gwtproject/gwt/tree/2.10.0",
+      "licenses": [
+        {
+          "sourcePath": "third_party/elkjs/0.9.3/gwt-user-2.10.0-NOTICES.txt",
+          "sha256": "55347c142f0497ff026a8a06d6f47ab7b67895d5bb2c5f762ae1568ff6a3076d",
+          "bytes": 394864
+        },
+        {
+          "sourcePath": "third_party/elkjs/0.9.3/Apache-2.0.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358
+        }
+      ]
+    },
+    {
       "id": "hachure-fill@0.5.2",
       "packagePath": "node_modules/hachure-fill",
       "metadataPath": "node_modules/hachure-fill/package.json",
@@ -2540,6 +2851,23 @@
       ]
     },
     {
+      "id": "html-to-text@10.0.1",
+      "packagePath": "node_modules/html-to-text",
+      "metadataPath": "node_modules/html-to-text/package.json",
+      "expectedHostVersion": "10.0.1",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git://github.com/html-to-text/node-html-to-text.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/html-to-text/LICENSE",
+          "sha256": "43659035063c7ae7e47d4ba4bb41b6acbde34d2fb7d21205e92909ea4ddb843b",
+          "bytes": 1157
+        }
+      ]
+    },
+    {
       "id": "html-url-attributes@3.0.1",
       "packagePath": "node_modules/html-url-attributes",
       "metadataPath": "node_modules/html-url-attributes/package.json",
@@ -2557,6 +2885,23 @@
       ]
     },
     {
+      "id": "htmlparser2@10.1.0",
+      "packagePath": "node_modules/htmlparser2",
+      "metadataPath": "node_modules/htmlparser2/package.json",
+      "expectedHostVersion": "10.1.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git://github.com/fb55/htmlparser2.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/htmlparser2/LICENSE",
+          "sha256": "204cfa747341660e4da64cd23e8c876c6b20279d247f48564993d3fc4a2eab47",
+          "bytes": 1104
+        }
+      ]
+    },
+    {
       "id": "iconv-lite@0.6.3",
       "packagePath": "node_modules/d3-dsv/node_modules/iconv-lite",
       "metadataPath": "node_modules/d3-dsv/node_modules/iconv-lite/package.json",
@@ -2570,6 +2915,57 @@
           "sourcePath": "node_modules/d3-dsv/node_modules/iconv-lite/LICENSE",
           "sha256": "ac779f7314c74f232ef847ea86e714abe25cf6eeb5cc97b69451b74e2af6492d",
           "bytes": 1064
+        }
+      ]
+    },
+    {
+      "id": "iconv-lite@0.7.3",
+      "packagePath": "node_modules/imapflow/node_modules/iconv-lite",
+      "metadataPath": "node_modules/imapflow/node_modules/iconv-lite/package.json",
+      "expectedHostVersion": "0.7.3",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "https://github.com/pillarjs/iconv-lite.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/imapflow/node_modules/iconv-lite/LICENSE",
+          "sha256": "ac779f7314c74f232ef847ea86e714abe25cf6eeb5cc97b69451b74e2af6492d",
+          "bytes": 1064
+        }
+      ]
+    },
+    {
+      "id": "iconv-lite@0.7.3",
+      "packagePath": "node_modules/libmime/node_modules/iconv-lite",
+      "metadataPath": "node_modules/libmime/node_modules/iconv-lite/package.json",
+      "expectedHostVersion": "0.7.3",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "https://github.com/pillarjs/iconv-lite.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/libmime/node_modules/iconv-lite/LICENSE",
+          "sha256": "ac779f7314c74f232ef847ea86e714abe25cf6eeb5cc97b69451b74e2af6492d",
+          "bytes": 1064
+        }
+      ]
+    },
+    {
+      "id": "imapflow@2.12.4",
+      "packagePath": "node_modules/imapflow",
+      "metadataPath": "node_modules/imapflow/package.json",
+      "expectedHostVersion": "2.12.4",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/postalsys/imapflow.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/imapflow/LICENSE.txt",
+          "sha256": "47332d2cd4269747a7b8a1ab5406ded5ff177dbafd7cf7e79060fe48ff5b45eb",
+          "bytes": 939
         }
       ]
     },
@@ -2910,6 +3306,74 @@
           "sourcePath": "node_modules/cytoscape-fcose/node_modules/layout-base/LICENSE",
           "sha256": "eabb762d8a95109a39c9be3247325529a5239a7aca327d909c3ccdc41f3a06bf",
           "bytes": 1069
+        }
+      ]
+    },
+    {
+      "id": "leac@0.7.0",
+      "packagePath": "node_modules/leac",
+      "metadataPath": "node_modules/leac/package.json",
+      "expectedHostVersion": "0.7.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/mxxii/leac.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/leac/LICENSE",
+          "sha256": "ddd4eaafae6009e31c12abb70cf4369034db2fe17de7074ea89aecd3e95d7ffc",
+          "bytes": 1111
+        }
+      ]
+    },
+    {
+      "id": "libbase64@1.4.1",
+      "packagePath": "node_modules/libbase64",
+      "metadataPath": "node_modules/libbase64/package.json",
+      "expectedHostVersion": "1.4.1",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/nodemailer/libbase64.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/libbase64/LICENSE",
+          "sha256": "27d7db274ef1ff4ade7505f696a4d86243b6c73936d1ea10d235f0cee609a576",
+          "bytes": 1063
+        }
+      ]
+    },
+    {
+      "id": "libmime@5.6.5",
+      "packagePath": "node_modules/libmime",
+      "metadataPath": "node_modules/libmime/package.json",
+      "expectedHostVersion": "5.6.5",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/nodemailer/libmime.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/libmime/LICENSE",
+          "sha256": "0f2482bc852021c3226c1df9d75b610a9b795a5a88032cda51098dce3dae6740",
+          "bytes": 1063
+        }
+      ]
+    },
+    {
+      "id": "libqp@3.0.2",
+      "packagePath": "node_modules/libqp",
+      "metadataPath": "node_modules/libqp/package.json",
+      "expectedHostVersion": "3.0.2",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git://github.com/nodemailer/libqp.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/libqp/LICENSE",
+          "sha256": "2dd95346123a3ae1ecae06a32a40d83f3bd3aecb0aa4198074c6518775974982",
+          "bytes": 1063
         }
       ]
     },
@@ -3931,6 +4395,23 @@
       ]
     },
     {
+      "id": "on-exit-leak-free@2.1.2",
+      "packagePath": "node_modules/on-exit-leak-free",
+      "metadataPath": "node_modules/on-exit-leak-free/package.json",
+      "expectedHostVersion": "2.1.2",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/mcollina/on-exit-or-gc.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/on-exit-leak-free/LICENSE",
+          "sha256": "47404ffc18f1267832bc0623857871de5a3a93ebb19693f5e1b963af91fab54b",
+          "bytes": 1071
+        }
+      ]
+    },
+    {
       "id": "once@1.4.0",
       "packagePath": "node_modules/once",
       "metadataPath": "node_modules/once/package.json",
@@ -4012,6 +4493,23 @@
           "sourcePath": "node_modules/parse-entities/license",
           "sha256": "5d0698266086f217bb11ea0499d33453e401fe479fb9126ad04e625e63d3557b",
           "bytes": 1101
+        }
+      ]
+    },
+    {
+      "id": "parseley@0.13.1",
+      "packagePath": "node_modules/parseley",
+      "metadataPath": "node_modules/parseley/package.json",
+      "expectedHostVersion": "0.13.1",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/mxxii/parseley.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/parseley/LICENSE",
+          "sha256": "ddd4eaafae6009e31c12abb70cf4369034db2fe17de7074ea89aecd3e95d7ffc",
+          "bytes": 1111
         }
       ]
     },
@@ -4124,6 +4622,23 @@
       ]
     },
     {
+      "id": "peberminta@0.10.0",
+      "packagePath": "node_modules/peberminta",
+      "metadataPath": "node_modules/peberminta/package.json",
+      "expectedHostVersion": "0.10.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/mxxii/peberminta.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/peberminta/LICENSE",
+          "sha256": "ddd4eaafae6009e31c12abb70cf4369034db2fe17de7074ea89aecd3e95d7ffc",
+          "bytes": 1111
+        }
+      ]
+    },
+    {
       "id": "pend@1.2.0",
       "packagePath": "node_modules/pend",
       "metadataPath": "node_modules/pend/package.json",
@@ -4137,6 +4652,57 @@
           "sourcePath": "node_modules/pend/LICENSE",
           "sha256": "7e64acffcb0d20d33f5a86949ffd4a99ae045b10c7332a9c3a58635876c16880",
           "bytes": 1082
+        }
+      ]
+    },
+    {
+      "id": "pino-abstract-transport@3.0.0",
+      "packagePath": "node_modules/pino-abstract-transport",
+      "metadataPath": "node_modules/pino-abstract-transport/package.json",
+      "expectedHostVersion": "3.0.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/pinojs/pino-abstract-transport.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/pino-abstract-transport/LICENSE",
+          "sha256": "31f005ecff86a12a1351f4c2cb1133267c0b152546b08cd6fa4bdeb1943e00cd",
+          "bytes": 1061
+        }
+      ]
+    },
+    {
+      "id": "pino-std-serializers@7.1.0",
+      "packagePath": "node_modules/pino-std-serializers",
+      "metadataPath": "node_modules/pino-std-serializers/package.json",
+      "expectedHostVersion": "7.1.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+ssh://git@github.com/pinojs/pino-std-serializers.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/pino-std-serializers/LICENSE",
+          "sha256": "6206673d24786f09656f7a480b7c50af289e9690963aaa135af5b626de5250df",
+          "bytes": 1084
+        }
+      ]
+    },
+    {
+      "id": "pino@10.3.1",
+      "packagePath": "node_modules/pino",
+      "metadataPath": "node_modules/pino/package.json",
+      "expectedHostVersion": "10.3.1",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/pinojs/pino.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/pino/LICENSE",
+          "sha256": "d4eb00c3ef2fa54cdf05d167b15e994bc67226a7998e090e22a0bc8b16223a6c",
+          "bytes": 1209
         }
       ]
     },
@@ -4192,6 +4758,23 @@
       ]
     },
     {
+      "id": "postal-mime@4.2.1",
+      "packagePath": "node_modules/postal-mime",
+      "metadataPath": "node_modules/postal-mime/package.json",
+      "expectedHostVersion": "4.2.1",
+      "declaredLicense": "MIT-0",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/postalsys/postal-mime.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/postal-mime/LICENSE.txt",
+          "sha256": "831ad54932cb62a1fe0827ae7218a213875f1ddbd629c6432860928ba1c5234d",
+          "bytes": 935
+        }
+      ]
+    },
+    {
       "id": "process-nextick-args@2.0.1",
       "packagePath": "node_modules/process-nextick-args",
       "metadataPath": "node_modules/process-nextick-args/package.json",
@@ -4209,6 +4792,23 @@
       ]
     },
     {
+      "id": "process-warning@5.1.1",
+      "packagePath": "node_modules/process-warning",
+      "metadataPath": "node_modules/process-warning/package.json",
+      "expectedHostVersion": "5.1.1",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/fastify/process-warning.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/process-warning/LICENSE",
+          "sha256": "8d3c1dd501e056405ab56f4ad87b987070d55d1fe814616584ec2360045f9017",
+          "bytes": 1123
+        }
+      ]
+    },
+    {
       "id": "property-information@7.2.0",
       "packagePath": "node_modules/property-information",
       "metadataPath": "node_modules/property-information/package.json",
@@ -4222,6 +4822,23 @@
           "sourcePath": "node_modules/property-information/license",
           "sha256": "5d0698266086f217bb11ea0499d33453e401fe479fb9126ad04e625e63d3557b",
           "bytes": 1101
+        }
+      ]
+    },
+    {
+      "id": "quick-format-unescaped@4.0.4",
+      "packagePath": "node_modules/quick-format-unescaped",
+      "metadataPath": "node_modules/quick-format-unescaped/package.json",
+      "expectedHostVersion": "4.0.4",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/davidmarkclements/quick-format.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/quick-format-unescaped/LICENSE",
+          "sha256": "5ac141bfc70bec8f40838502436bfcb85e3f4c24377e41b9ddef07bdd6aa51bc",
+          "bytes": 1091
         }
       ]
     },
@@ -4307,6 +4924,40 @@
           "sourcePath": "node_modules/jszip/node_modules/readable-stream/LICENSE",
           "sha256": "ec62dc96da0099b87f4511736c87309335527fb7031639493e06c95728dc8c54",
           "bytes": 2337
+        }
+      ]
+    },
+    {
+      "id": "real-require@0.2.0",
+      "packagePath": "node_modules/real-require",
+      "metadataPath": "node_modules/real-require/package.json",
+      "expectedHostVersion": "0.2.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/pinojs/real-require.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/real-require/LICENSE.md",
+          "sha256": "cbf263504e800cf09f99962cce8497b76eef79c3526bca434b90c3ef4c17220d",
+          "bytes": 1114
+        }
+      ]
+    },
+    {
+      "id": "real-require@1.0.0",
+      "packagePath": "node_modules/thread-stream/node_modules/real-require",
+      "metadataPath": "node_modules/thread-stream/node_modules/real-require/package.json",
+      "expectedHostVersion": "1.0.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/pinojs/real-require.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/thread-stream/node_modules/real-require/LICENSE.md",
+          "sha256": "cbf263504e800cf09f99962cce8497b76eef79c3526bca434b90c3ef4c17220d",
+          "bytes": 1114
         }
       ]
     },
@@ -4464,6 +5115,23 @@
       ]
     },
     {
+      "id": "safe-stable-stringify@2.5.0",
+      "packagePath": "node_modules/safe-stable-stringify",
+      "metadataPath": "node_modules/safe-stable-stringify/package.json",
+      "expectedHostVersion": "2.5.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/BridgeAR/safe-stable-stringify.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/safe-stable-stringify/LICENSE",
+          "sha256": "3a6d6de49d284a36c5d271ef0e62eca1838cc460dd7630e3f2c347c8f5b2232a",
+          "bytes": 1079
+        }
+      ]
+    },
+    {
       "id": "safer-buffer@2.1.2",
       "packagePath": "node_modules/safer-buffer",
       "metadataPath": "node_modules/safer-buffer/package.json",
@@ -4494,6 +5162,23 @@
           "sourcePath": "node_modules/scheduler/LICENSE",
           "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93",
           "bytes": 1088
+        }
+      ]
+    },
+    {
+      "id": "selderee@0.12.0",
+      "packagePath": "node_modules/selderee",
+      "metadataPath": "node_modules/selderee/package.json",
+      "expectedHostVersion": "0.12.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/mxxii/selderee.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/selderee/LICENSE",
+          "sha256": "a1f4c08ef3e49b39b716674993fb4c2e7fcf0db4386b829038c6dcb99200a056",
+          "bytes": 1111
         }
       ]
     },
@@ -4566,6 +5251,40 @@
       ]
     },
     {
+      "id": "socks@2.8.11",
+      "packagePath": "node_modules/socks",
+      "metadataPath": "node_modules/socks/package.json",
+      "expectedHostVersion": "2.8.11",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/JoshGlazebrook/socks.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/socks/LICENSE",
+          "sha256": "4f4f28866154c8d758241a64296e8790d45d7d912ff7b029930778c06d8f2a72",
+          "bytes": 1082
+        }
+      ]
+    },
+    {
+      "id": "sonic-boom@4.2.1",
+      "packagePath": "node_modules/sonic-boom",
+      "metadataPath": "node_modules/sonic-boom/package.json",
+      "expectedHostVersion": "4.2.1",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/pinojs/sonic-boom.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/sonic-boom/LICENSE",
+          "sha256": "db5c3795cb080810fed0380bf4d6adef3f81579e8ae3a867d3c2abab2329db9d",
+          "bytes": 1071
+        }
+      ]
+    },
+    {
       "id": "space-separated-tokens@2.0.2",
       "packagePath": "node_modules/space-separated-tokens",
       "metadataPath": "node_modules/space-separated-tokens/package.json",
@@ -4579,6 +5298,23 @@
           "sourcePath": "node_modules/space-separated-tokens/license",
           "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d",
           "bytes": 1099
+        }
+      ]
+    },
+    {
+      "id": "split2@4.2.0",
+      "packagePath": "node_modules/split2",
+      "metadataPath": "node_modules/split2/package.json",
+      "expectedHostVersion": "4.2.0",
+      "declaredLicense": "ISC",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "https://github.com/mcollina/split2.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/split2/LICENSE",
+          "sha256": "c372ef2fa1dfcb124ed807609751e75e3a009f108c5724916b489288fcb88a0c",
+          "bytes": 764
         }
       ]
     },
@@ -4718,6 +5454,23 @@
           "sourcePath": "node_modules/stylis/LICENSE",
           "sha256": "88c579c6ee44b41137a21321190d177982e5b17d4fa1b83a4a2e3ea325a8fc9a",
           "bytes": 1078
+        }
+      ]
+    },
+    {
+      "id": "thread-stream@4.2.1",
+      "packagePath": "node_modules/thread-stream",
+      "metadataPath": "node_modules/thread-stream/package.json",
+      "expectedHostVersion": "4.2.1",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "upstreamRepository": "git+https://github.com/mcollina/thread-stream.git",
+      "licenses": [
+        {
+          "sourcePath": "node_modules/thread-stream/LICENSE",
+          "sha256": "47404ffc18f1267832bc0623857871de5a3a93ebb19693f5e1b963af91fab54b",
+          "bytes": 1071
         }
       ]
     },
@@ -5079,6 +5832,24 @@
       ]
     },
     {
+      "id": "Xtext xbase library 2.28.0 (elkjs embedded)",
+      "declaredLicense": "EPL-2.0",
+      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
+      "upstreamRepository": "https://github.com/eclipse-xtext/xtext/tree/v2.28.0",
+      "licenses": [
+        {
+          "sourcePath": "third_party/elkjs/0.9.3/xtext-xbase-lib-2.28.0-NOTICES.txt",
+          "sha256": "46e895aca697cb91c42320eddb023db2a65f3b88442c1abd2dbb55bf44ca4d19",
+          "bytes": 12424
+        },
+        {
+          "sourcePath": "third_party/elkjs/0.9.3/EPL-2.0.txt",
+          "sha256": "89591d4578fb1ebd91501312a3d25f021bd865a2e436641c1cf7b1bc7e3c1617",
+          "bytes": 14480
+        }
+      ]
+    },
+    {
       "id": "yaml@2.9.1",
       "packagePath": "node_modules/yaml",
       "metadataPath": "node_modules/yaml/package.json",
@@ -5162,114 +5933,6 @@
           "bytes": 1099
         }
       ]
-    },
-    {
-      "id": "GWT gwt-user 2.10.0 (elkjs embedded)",
-      "declaredLicense": "Apache-2.0",
-      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
-      "upstreamRepository": "https://github.com/gwtproject/gwt/tree/2.10.0",
-      "licenses": [
-        {
-          "sourcePath": "third_party/elkjs/0.9.3/gwt-user-2.10.0-NOTICES.txt",
-          "sha256": "55347c142f0497ff026a8a06d6f47ab7b67895d5bb2c5f762ae1568ff6a3076d",
-          "bytes": 394864
-        },
-        {
-          "sourcePath": "third_party/elkjs/0.9.3/Apache-2.0.txt",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-          "bytes": 11358
-        }
-      ]
-    },
-    {
-      "id": "Guava 31.1-jre (elkjs embedded)",
-      "declaredLicense": "Apache-2.0",
-      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
-      "upstreamRepository": "https://github.com/google/guava/tree/v31.1",
-      "licenses": [
-        {
-          "sourcePath": "third_party/elkjs/0.9.3/guava-31.1-jre-NOTICES.txt",
-          "sha256": "12647547ce845d068be032ac7bcfc972478bc327ecbd93efcd052055473c6d1e",
-          "bytes": 109649
-        },
-        {
-          "sourcePath": "third_party/elkjs/0.9.3/Apache-2.0.txt",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-          "bytes": 11358
-        },
-        {
-          "sourcePath": "third_party/elkjs/0.9.3/guava-gwt-31.1-jre-NOTICES.txt",
-          "sha256": "cf0f5e14a7aa656c04434c06746302908070cc7f34a7e45641ced532771e470f",
-          "bytes": 54718
-        }
-      ]
-    },
-    {
-      "id": "EMF-GWT emf-common 2.12.4 (elkjs embedded)",
-      "declaredLicense": "EPL-1.0 (original fixed source-file headers)",
-      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
-      "upstreamRepository": "https://repo.maven.apache.org/maven2/com/genmymodel/emf/gwt/emf-common/2.12.4/",
-      "licenses": [
-        {
-          "sourcePath": "third_party/elkjs/0.9.3/emf-common-2.12.4-NOTICES.txt",
-          "sha256": "e883e2504b75951ae2bba2e5ca6f9bead4492176c93da0cd78c0b986ded9b3d0",
-          "bytes": 11775
-        },
-        {
-          "sourcePath": "third_party/elkjs/0.9.3/EPL-1.0.html",
-          "sha256": "a40741b59364cc49449255e9b9bfe1fcfe6a2e7ab4d37ca89db3bacbfb14e9d2",
-          "bytes": 12637
-        }
-      ]
-    },
-    {
-      "id": "EMF-GWT emf-ecore 2.12.4 (elkjs embedded)",
-      "declaredLicense": "EPL-1.0 (original fixed source-file headers)",
-      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
-      "upstreamRepository": "https://repo.maven.apache.org/maven2/com/genmymodel/emf/gwt/emf-ecore/2.12.4/",
-      "licenses": [
-        {
-          "sourcePath": "third_party/elkjs/0.9.3/emf-ecore-2.12.4-NOTICES.txt",
-          "sha256": "1c5e59e77ff14e67fd98c7a16d44434114f7a170f44775035a4e15d1b70766b4",
-          "bytes": 31647
-        },
-        {
-          "sourcePath": "third_party/elkjs/0.9.3/EPL-1.0.html",
-          "sha256": "a40741b59364cc49449255e9b9bfe1fcfe6a2e7ab4d37ca89db3bacbfb14e9d2",
-          "bytes": 12637
-        }
-      ]
-    },
-    {
-      "id": "Xtext xbase library 2.28.0 (elkjs embedded)",
-      "declaredLicense": "EPL-2.0",
-      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
-      "upstreamRepository": "https://github.com/eclipse-xtext/xtext/tree/v2.28.0",
-      "licenses": [
-        {
-          "sourcePath": "third_party/elkjs/0.9.3/xtext-xbase-lib-2.28.0-NOTICES.txt",
-          "sha256": "46e895aca697cb91c42320eddb023db2a65f3b88442c1abd2dbb55bf44ca4d19",
-          "bytes": 12424
-        },
-        {
-          "sourcePath": "third_party/elkjs/0.9.3/EPL-2.0.txt",
-          "sha256": "89591d4578fb1ebd91501312a3d25f021bd865a2e436641c1cf7b1bc7e3c1617",
-          "bytes": 14480
-        }
-      ]
-    },
-    {
-      "id": "electron-builder installer templates 26.18.1",
-      "declaredLicense": "MIT",
-      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
-      "upstreamRepository": "https://github.com/electron-userland/electron-builder",
-      "licenses": [
-        {
-          "sourcePath": "third_party/installer/electron-builder-26.18.1/LICENSE",
-          "sha256": "bed8d0ab3e6031817f775a641ff37313b0f5591bc8ba0ed79b978dafbd4231ce",
-          "bytes": 1084
-        }
-      ]
     }
   ],
   "sections": [
@@ -5329,828 +5992,963 @@
       "bytes": 10174
     },
     {
+      "sha256": "0f2482bc852021c3226c1df9d75b610a9b795a5a88032cda51098dce3dae6740",
+      "offset": 36805,
+      "bytes": 1063
+    },
+    {
       "sha256": "1013cef4b629a3c7eaf737c110fb5bebbf3abbc16e154d769468d71c3653fa37",
-      "offset": 36827,
+      "offset": 38171,
       "bytes": 1304
     },
     {
       "sha256": "117da2af0d4ce0fe1c8e19b5cff9dcd806adf973d328d27b11d4448c4ff24f76",
-      "offset": 38427,
+      "offset": 39771,
       "bytes": 1106
     },
     {
       "sha256": "11d55bd4541c75ee7879547ac49089c489163dae49551389713c3d026cab383e",
-      "offset": 39814,
+      "offset": 41158,
       "bytes": 1062
     },
     {
       "sha256": "11ee5e3bce9b0a4dde7f73811caf98978e710228d891c3111ad8ef8d7d2a916f",
-      "offset": 41163,
+      "offset": 42507,
       "bytes": 1698
     },
     {
       "sha256": "11f2aafb37d06b3ee5bdaf06e9811141d0da05263c316f3d627f45c20d43261b",
-      "offset": 43175,
+      "offset": 44519,
       "bytes": 2338
     },
     {
       "sha256": "12647547ce845d068be032ac7bcfc972478bc327ecbd93efcd052055473c6d1e",
-      "offset": 45834,
+      "offset": 47178,
       "bytes": 109649
     },
     {
       "sha256": "14895b82e3367b66bdb127fe91505f8615491f2a23eb1c0b7d8f7c54be67f57a",
-      "offset": 155775,
+      "offset": 157119,
       "bytes": 1085
     },
     {
       "sha256": "1662fae9b5314d11cf51284e2dcd1f006a354f7343f08712a730fcff9a359801",
-      "offset": 157134,
+      "offset": 158478,
       "bytes": 1079
     },
     {
       "sha256": "176d95320d565cb034d8323797b6cd6160238f625453687f98aad2085c46c3b3",
-      "offset": 158498,
+      "offset": 159842,
       "bytes": 1057
     },
     {
       "sha256": "1c5e59e77ff14e67fd98c7a16d44434114f7a170f44775035a4e15d1b70766b4",
-      "offset": 159888,
+      "offset": 161232,
       "bytes": 31647
     },
     {
       "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
-      "offset": 192072,
+      "offset": 193416,
       "bytes": 16725
     },
     {
+      "sha256": "204cfa747341660e4da64cd23e8c876c6b20279d247f48564993d3fc4a2eab47",
+      "offset": 210431,
+      "bytes": 1104
+    },
+    {
       "sha256": "210b19e543130388c68654b7497e967119ce17145f66ab7d85688fbd70f08751",
-      "offset": 209078,
+      "offset": 211816,
       "bytes": 655
     },
     {
+      "sha256": "27d7db274ef1ff4ade7505f696a4d86243b6c73936d1ea10d235f0cee609a576",
+      "offset": 212756,
+      "bytes": 1063
+    },
+    {
       "sha256": "2837634f403949215760fcdd2fa1ed0c64875d02099ecc8318c704b852f1421d",
-      "offset": 210030,
+      "offset": 214116,
       "bytes": 1079
     },
     {
       "sha256": "286e4fd7b447330b2c88e23890e3cd0a9d38cb398d4a59cb247f578ccbda3213",
-      "offset": 211403,
+      "offset": 215489,
       "bytes": 6553
     },
     {
       "sha256": "28c6a09db47ade5e9442376608a61b899a3f13ef728fe46d592dc62409c0c917",
-      "offset": 218276,
+      "offset": 222362,
       "bytes": 10674
     },
     {
       "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3",
-      "offset": 229235,
+      "offset": 233321,
       "bytes": 731
     },
     {
       "sha256": "2bf785e778d67a4f5266cffcd4f2cc5bb98cde73791666e7efeb8002ba32dfa5",
-      "offset": 230252,
+      "offset": 234338,
       "bytes": 1471
     },
     {
+      "sha256": "2dd95346123a3ae1ecae06a32a40d83f3bd3aecb0aa4198074c6518775974982",
+      "offset": 236086,
+      "bytes": 1063
+    },
+    {
       "sha256": "306fa513e39b23a6e8747520de761809d206b99800ef41907b530226574c59ae",
-      "offset": 232002,
+      "offset": 237428,
       "bytes": 1114
     },
     {
+      "sha256": "31f005ecff86a12a1351f4c2cb1133267c0b152546b08cd6fa4bdeb1943e00cd",
+      "offset": 238855,
+      "bytes": 1061
+    },
+    {
       "sha256": "33b734d60042d0fe0c92dd1fc1e874193a1c899ec3e276a2eb935d2d0bf5b710",
-      "offset": 233407,
+      "offset": 240207,
       "bytes": 1077
     },
     {
       "sha256": "36d847ae882f6574ebc72f56a4f354e4f104fde4a584373496482e97d52d31bc",
-      "offset": 234783,
+      "offset": 241583,
       "bytes": 1121
     },
     {
       "sha256": "395c95f20598da653ff1eb1cb9d74947c7fac689697147f1d192fd0242a0e635",
-      "offset": 236209,
+      "offset": 243009,
       "bytes": 1098
     },
     {
       "sha256": "3a61c6c96caf5c1d9b623fb9b04c822b783dfcb78aa7e49c76a3f643e6ed7f95",
-      "offset": 237584,
+      "offset": 244384,
       "bytes": 1139
     },
     {
+      "sha256": "3a6d6de49d284a36c5d271ef0e62eca1838cc460dd7630e3f2c347c8f5b2232a",
+      "offset": 245832,
+      "bytes": 1079
+    },
+    {
       "sha256": "3c8de989f6504d52f5f8dfafedb6668cd47201f5d01f1319570727c091425dd6",
-      "offset": 239110,
+      "offset": 247298,
       "bytes": 15488
     },
     {
       "sha256": "3e3edc1224eec9c39cd26491a21304a62883c1e5b6a65c5283ccc7a6cc94baee",
-      "offset": 254877,
+      "offset": 263065,
       "bytes": 1857
     },
     {
       "sha256": "3e6849627f74ff73c257a3ae1efb574015d94fc1035c05ec3c15805165efcbc4",
-      "offset": 257054,
+      "offset": 265242,
       "bytes": 731
     },
     {
       "sha256": "3f1189b28e3866e0d979968d466b78f813f76827cfdca1fbb124cc0a5c8841f8",
-      "offset": 258058,
+      "offset": 266246,
       "bytes": 1072
     },
     {
+      "sha256": "412ad6764b495ece74454c3b1d1816a4bf9b533f94158d23bfe4342559d8ca46",
+      "offset": 267626,
+      "bytes": 1100
+    },
+    {
       "sha256": "413654b0a78b98661dce96d2aff2e4d075603d220b8483e28b1aa010ccc138b4",
-      "offset": 259488,
+      "offset": 269084,
       "bytes": 1099
     },
     {
+      "sha256": "43659035063c7ae7e47d4ba4bb41b6acbde34d2fb7d21205e92909ea4ddb843b",
+      "offset": 270475,
+      "bytes": 1157
+    },
+    {
       "sha256": "440fc58a56a12814e417d2b341da89b050da052dc75bdb235607d37ec5fe74ef",
-      "offset": 260898,
+      "offset": 271943,
       "bytes": 1084
     },
     {
       "sha256": "46e895aca697cb91c42320eddb023db2a65f3b88442c1abd2dbb55bf44ca4d19",
-      "offset": 262323,
+      "offset": 273368,
       "bytes": 12424
     },
     {
+      "sha256": "47332d2cd4269747a7b8a1ab5406ded5ff177dbafd7cf7e79060fe48ff5b45eb",
+      "offset": 286080,
+      "bytes": 939
+    },
+    {
+      "sha256": "47404ffc18f1267832bc0623857871de5a3a93ebb19693f5e1b963af91fab54b",
+      "offset": 287379,
+      "bytes": 1071
+    },
+    {
       "sha256": "48da2f39e100d4085767e94966b43f4fa95ff6a0698fba57ed460914e35f94a0",
-      "offset": 275089,
+      "offset": 288792,
       "bytes": 1109
     },
     {
       "sha256": "49287ffa37d51910a8cb595d7ab64ebd2d42525384b16d4322783a0e57a77194",
-      "offset": 276522,
+      "offset": 290225,
       "bytes": 2703
     },
     {
       "sha256": "4b3677f97307ffd6767fb6ca4f0c5339d681683a439c957dede355224bbab69e",
-      "offset": 279550,
+      "offset": 293253,
       "bytes": 395
     },
     {
       "sha256": "4bc935e71be198c67ddf3c2b5fddb195f6edc182bfc155a96a6db61b44b494b9",
-      "offset": 280236,
+      "offset": 293939,
       "bytes": 1094
     },
     {
       "sha256": "4d2a38ac35cda06a555c84074a819d413339cd3691b822cae50f8f322fe01f64",
-      "offset": 281653,
+      "offset": 295356,
       "bytes": 11355
     },
     {
       "sha256": "4da724fc305d81606b245b324d4d2586916b9d248b23d82183df753ace0fdf71",
-      "offset": 293325,
+      "offset": 307028,
       "bytes": 1298
     },
     {
       "sha256": "4e49f2e111bff02e594594abbca7924076649d9cc8826d80e42fd7ed2f4fa11c",
-      "offset": 295065,
+      "offset": 308768,
       "bytes": 2144
     },
     {
       "sha256": "4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b",
-      "offset": 297615,
+      "offset": 311318,
       "bytes": 765
     },
     {
+      "sha256": "4f4f28866154c8d758241a64296e8790d45d7d912ff7b029930778c06d8f2a72",
+      "offset": 312361,
+      "bytes": 1082
+    },
+    {
       "sha256": "51f3674294d988d89dbebd31273baaeb3c697a15482d9699b14d1fded2e132a7",
-      "offset": 298668,
+      "offset": 313731,
       "bytes": 1077
     },
     {
       "sha256": "536804b3adbff17dbbb9ed0d2bf9655b78f07640278581e37e3d7475282d5e61",
-      "offset": 301152,
+      "offset": 316215,
       "bytes": 1099
     },
     {
       "sha256": "55347c142f0497ff026a8a06d6f47ab7b67895d5bb2c5f762ae1568ff6a3076d",
-      "offset": 302578,
+      "offset": 317641,
       "bytes": 394864
     },
     {
       "sha256": "566c953c6090b1218ca6217dd7359d45dde46581968586dc607d59a78af6a9c4",
-      "offset": 697729,
+      "offset": 712792,
       "bytes": 33753
     },
     {
       "sha256": "5803fa925ae1703b9c752921c95a321570e6cabf06fcf2de895ddaf1687cebef",
-      "offset": 731779,
+      "offset": 746842,
       "bytes": 192
     },
     {
       "sha256": "582c3022bd01942336095f92b58a90b1be624dc547d987555c6c956512dd24c1",
-      "offset": 732260,
+      "offset": 747323,
       "bytes": 757
     },
     {
+      "sha256": "58d4023bfbed5fb530c5bb8d44641299eac62c850267415ec939cc42dea87e4f",
+      "offset": 748375,
+      "bytes": 1076
+    },
+    {
+      "sha256": "5ac141bfc70bec8f40838502436bfcb85e3f4c24377e41b9ddef07bdd6aa51bc",
+      "offset": 749762,
+      "bytes": 1091
+    },
+    {
       "sha256": "5b37224c080cdcc97c871ada971c224e9926370fe74f11b539aa1cf9f3b1aca1",
-      "offset": 733302,
+      "offset": 751138,
       "bytes": 1081
     },
     {
       "sha256": "5bba27375d93e9119f76c1015f7672cf9ad5f70952296e0842fb2243d6376869",
-      "offset": 734658,
+      "offset": 752494,
       "bytes": 738
     },
     {
       "sha256": "5c81b0caa98593408b03125efa25efe622341ed87ae55561968828cd887d64a4",
-      "offset": 735672,
+      "offset": 753508,
       "bytes": 1084
     },
     {
       "sha256": "5c932d88256b4ab958f64a856fa48e8bd1f55bc1d96b8149c65689e0c61789d3",
-      "offset": 737161,
+      "offset": 754997,
       "bytes": 1117
     },
     {
       "sha256": "5d0698266086f217bb11ea0499d33453e401fe479fb9126ad04e625e63d3557b",
-      "offset": 738646,
+      "offset": 756482,
       "bytes": 1101
     },
     {
       "sha256": "5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292",
-      "offset": 740101,
+      "offset": 757937,
       "bytes": 1071
     },
     {
       "sha256": "5e807b516a9be9229ed459880bf353a336e2d947867247290680d437017be391",
-      "offset": 741463,
+      "offset": 759299,
       "bytes": 1068
     },
     {
       "sha256": "5faab7526d055651be3aab769d58897be6bd91f3d39d137f25f12dba1b31d5dc",
-      "offset": 742810,
+      "offset": 760646,
       "bytes": 1072
     },
     {
       "sha256": "5fb3cf4a14c3c5af6e473a192df8bca10c77754e3a0c6492c79fb92a76a5478a",
-      "offset": 744247,
+      "offset": 762083,
       "bytes": 1081
     },
     {
       "sha256": "5ffe28e7ade7d8f10d85d5337a73fd793dac5c462fb9a28fbf8c5046c7fbca3b",
-      "offset": 745611,
+      "offset": 763447,
       "bytes": 749
     },
     {
+      "sha256": "6206673d24786f09656f7a480b7c50af289e9690963aaa135af5b626de5250df",
+      "offset": 764503,
+      "bytes": 1084
+    },
+    {
       "sha256": "634293835b43a6dd2094fa39182a3d9a6b9ca43b7fdb9ac354e8037af2a3093a",
-      "offset": 746641,
+      "offset": 765868,
       "bytes": 11990
     },
     {
       "sha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf",
-      "offset": 759480,
+      "offset": 778707,
       "bytes": 1099
     },
     {
       "sha256": "63fcfe54826809b5a9f9df8a8ff53c04330122319ec67a2dd815085586adaf0e",
-      "offset": 760896,
+      "offset": 780123,
       "bytes": 476
     },
     {
       "sha256": "6663bbd049205d38a496ccacb412a151980b444627d38de218b3b809aef330f1",
-      "offset": 761780,
+      "offset": 781007,
       "bytes": 1307
     },
     {
       "sha256": "66b333b0f66759a0b710459e03f7029abe17f4358114a128d2c972e642961b49",
-      "offset": 763366,
+      "offset": 782593,
       "bytes": 1105
     },
     {
       "sha256": "67cd5e903c1f908edfa27c25606fa806ce629d9a8ddb7d83019d9fd1f83f7fde",
-      "offset": 764774,
+      "offset": 784001,
       "bytes": 1094
     },
     {
       "sha256": "69dee148a2cc470554dfa7142e830662062394d0fe67cddd379aba90dc60d6b3",
-      "offset": 766165,
+      "offset": 785392,
       "bytes": 1116
     },
     {
       "sha256": "6a3508febf2cfccfee96597394543a6154a4bb0b1f91f28404be42c09e9fcb54",
-      "offset": 767580,
+      "offset": 786807,
       "bytes": 1106
     },
     {
       "sha256": "6c03fd41cfd7c92d8aa8a2fa521b94b2683f059123281dcf921ddea9216b6254",
-      "offset": 768965,
+      "offset": 788192,
       "bytes": 1099
     },
     {
       "sha256": "6ee0feb1f6ef996ff5a68600f8cf98909cf412d39ef3cdceaefd87d636fa1b7f",
-      "offset": 770369,
+      "offset": 789596,
       "bytes": 1128
     },
     {
       "sha256": "6f296a5eccc1dc96714bb94ebaa9cac25b0a1467d74cc5263ac4d0646ab01f62",
-      "offset": 771776,
+      "offset": 791003,
       "bytes": 1099
     },
     {
       "sha256": "6fb9754611c20f6649f68805e8c990e83261f29316e29de9e6cedae607b8634c",
-      "offset": 773174,
+      "offset": 792401,
       "bytes": 1119
     },
     {
       "sha256": "717fc62da03292dbb4dd0c8280bd4ce7bb8550dcf31d772bc93455fb50313425",
-      "offset": 774602,
+      "offset": 793829,
       "bytes": 1285
     },
     {
+      "sha256": "734d8fd2baff4a5b7450a5b8242d4a960bc4ade3b0ade5e6cad642965d1d496d",
+      "offset": 795405,
+      "bytes": 1523
+    },
+    {
       "sha256": "766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3",
-      "offset": 776166,
+      "offset": 797207,
       "bytes": 1107
     },
     {
       "sha256": "773e131a7684726005a7e4688a80b4620033bc08499bc1404dd1a1eb3bca725e",
-      "offset": 777566,
+      "offset": 798607,
       "bytes": 1052
     },
     {
       "sha256": "77c9ee6a9c5d5782fb0c50b50d101189116314c14f7df0a1b0d385fc96a7ba49",
-      "offset": 778913,
+      "offset": 799954,
       "bytes": 1161
     },
     {
       "sha256": "7842a82012622e5a37bfe4f6c1b67cd3bae6350716b5bf87f36cea0bdc1319dc",
-      "offset": 780353,
+      "offset": 801394,
       "bytes": 731
     },
     {
       "sha256": "7bf9b2de73a6b356761c948d0e9eeb4be6c1270bd04c79cd489c1e400ffdfc1a",
-      "offset": 781381,
+      "offset": 802422,
       "bytes": 1074
     },
     {
       "sha256": "7d1b40bfdf3d6ef857b361929f8bfa3de38f53968ab1c084fac50ce0086e23f1",
-      "offset": 782767,
+      "offset": 803808,
       "bytes": 1350
     },
     {
       "sha256": "7e64acffcb0d20d33f5a86949ffd4a99ae045b10c7332a9c3a58635876c16880",
-      "offset": 784392,
+      "offset": 805433,
       "bytes": 1082
     },
     {
       "sha256": "7eea8533ea92bd8c32a901e89ecb0305890905bb12711449565ddff96891146d",
-      "offset": 785780,
+      "offset": 806821,
       "bytes": 1475
     },
     {
       "sha256": "8078b0829d6c3e9ecde2f003e1966e4cad3efc6e7a640efbab0313cc166b1af1",
-      "offset": 787534,
+      "offset": 808575,
       "bytes": 1079
     },
     {
       "sha256": "807a88522a850092aece49486207c17c313c4d5708ac276524840fe1caa0b0fa",
-      "offset": 788944,
+      "offset": 809985,
       "bytes": 1099
     },
     {
       "sha256": "809e66de579fb7d92503848bbe6d1f348f4f6521a71e5d294fe7cc0c87a3b4ff",
-      "offset": 790332,
+      "offset": 811373,
       "bytes": 1115
     },
     {
       "sha256": "82974dbf2639d13edab95c32ed9cb6c0867ede272cd2e07ce47ce8548fe55c05",
-      "offset": 791740,
+      "offset": 812781,
       "bytes": 1099
     },
     {
+      "sha256": "831ad54932cb62a1fe0827ae7218a213875f1ddbd629c6432860928ba1c5234d",
+      "offset": 814173,
+      "bytes": 935
+    },
+    {
       "sha256": "835eb611a23301b27115ca1be9f754c876e643ceb7fe63049c6b50609a1cafeb",
-      "offset": 793142,
+      "offset": 815411,
       "bytes": 1098
     },
     {
       "sha256": "8770a1a4b69ee722636643e81340ce4a8f0b8415b1c568487edc9062338bfcc7",
-      "offset": 794545,
+      "offset": 816814,
       "bytes": 3493
     },
     {
       "sha256": "881f8ba4da0a0c30e281d324408baa596f14211b03d1f3bf99fe18c4621916c3",
-      "offset": 798354,
+      "offset": 820623,
       "bytes": 5875
     },
     {
       "sha256": "88c579c6ee44b41137a21321190d177982e5b17d4fa1b83a4a2e3ea325a8fc9a",
-      "offset": 804508,
+      "offset": 826777,
       "bytes": 1078
     },
     {
       "sha256": "88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd",
-      "offset": 805887,
+      "offset": 828156,
       "bytes": 1210
     },
     {
       "sha256": "89591d4578fb1ebd91501312a3d25f021bd865a2e436641c1cf7b1bc7e3c1617",
-      "offset": 807461,
+      "offset": 829730,
       "bytes": 14480
     },
     {
       "sha256": "896c9fd6b5fc48ac31800b9d29a6e3ffcb0c2d534ed077ebfa5c2fa388cc38b7",
-      "offset": 822239,
+      "offset": 844508,
       "bytes": 1110
     },
     {
       "sha256": "8ad16994acb18814fcd2ff6d0b559906b842047b995baf33fd0c55e4d24cbac8",
-      "offset": 823658,
+      "offset": 845927,
       "bytes": 1080
     },
     {
       "sha256": "8cf876d3406a2eed6c17ae804c8958bd78d3a0f63c30d6e2e789ab575e9fde40",
-      "offset": 825057,
+      "offset": 847326,
       "bytes": 751
     },
     {
+      "sha256": "8d3c1dd501e056405ab56f4ad87b987070d55d1fe814616584ec2360045f9017",
+      "offset": 848374,
+      "bytes": 1123
+    },
+    {
+      "sha256": "8d58741278b289a7f4b6dde2d6273fca7711b9849452c477933d1cccd03db1e7",
+      "offset": 849788,
+      "bytes": 1087
+    },
+    {
       "sha256": "8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c",
-      "offset": 826091,
+      "offset": 851158,
       "bytes": 2942
     },
     {
       "sha256": "92905fb54f5d168a27e6d5dc7c2197020add11842be4c70689d084bae3bfe37a",
-      "offset": 829321,
+      "offset": 854388,
       "bytes": 1139
     },
     {
       "sha256": "92b680dc41560dade14d7e51cd7b162effa6e7905b03befc043d17ec5b4fa857",
-      "offset": 830792,
+      "offset": 855859,
       "bytes": 12809
     },
     {
       "sha256": "93fed46019c38bbe566b479d22148e2e8a1e85ada614accb0211c37b2c61c19b",
-      "offset": 843916,
+      "offset": 868983,
       "bytes": 4414
     },
     {
+      "sha256": "94cfe87de9b178e8fee313a19178e625129e2ce559db32e772e7bd95114ee6ff",
+      "offset": 873692,
+      "bytes": 1098
+    },
+    {
       "sha256": "97af7428f93afbab9bf79cd09254da1357161794f4255eb1b4599f04dd2d2e7c",
-      "offset": 848609,
+      "offset": 875069,
       "bytes": 1081
     },
     {
       "sha256": "997fd014643f27a2f240faf9b9b54a98371775c63eb38134829154794f7326fa",
-      "offset": 849991,
+      "offset": 876451,
       "bytes": 956
     },
     {
       "sha256": "9a08c202df693f91f1f3b1674a64f5989d6269d5d89f710bc65e0fb2757d8f1f",
-      "offset": 851415,
+      "offset": 877875,
       "bytes": 2254
     },
     {
       "sha256": "9ea8903938dab5f12c4572d60725069bec2d1b0dc3bcc210b09bae946a5ebb1f",
-      "offset": 854028,
+      "offset": 880488,
       "bytes": 726
     },
     {
       "sha256": "9f084fac69d8cf1e6ce983ba5a3499c7695ed74a26ec625c38f0fd19fddd5e10",
-      "offset": 855171,
+      "offset": 881631,
       "bytes": 1106
     },
     {
       "sha256": "a04665b3b2de56c66730c1f720f528175739e4104f79073614aa611da1e85539",
-      "offset": 856553,
+      "offset": 883013,
       "bytes": 1104
     },
     {
+      "sha256": "a0977543d7fb164a7bd5e3cb317161ca8a8f679a4e4b9dcecb93c1c499e6dceb",
+      "offset": 884418,
+      "bytes": 1794
+    },
+    {
       "sha256": "a09b0d6d76e768fca2085fad05743ee81ddd11946bcda160a3cf5e1081a479aa",
-      "offset": 857938,
+      "offset": 886493,
       "bytes": 731
     },
     {
+      "sha256": "a1f4c08ef3e49b39b716674993fb4c2e7fcf0db4386b829038c6dcb99200a056",
+      "offset": 887598,
+      "bytes": 1111
+    },
+    {
       "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
-      "offset": 858985,
+      "offset": 889025,
       "bytes": 7048
     },
     {
       "sha256": "a40741b59364cc49449255e9b9bfe1fcfe6a2e7ab4d37ca89db3bacbfb14e9d2",
-      "offset": 866434,
+      "offset": 896474,
       "bytes": 12637
     },
     {
       "sha256": "a4cdda44b5adea4731d53dcae78fb5124f8fd853e994f01e25d8c33a7daf818b",
-      "offset": 879380,
+      "offset": 909420,
       "bytes": 1518
     },
     {
       "sha256": "a681e9d183c72b4af4856935893805eb48c08f0f5a3f260203db7444c20fb98a",
-      "offset": 881179,
+      "offset": 911219,
       "bytes": 1509
     },
     {
       "sha256": "a6af136f3e15038a666b61f376612a07d9a4e48cb7c01adbf3e33b3f14ab49b6",
-      "offset": 882991,
+      "offset": 913031,
       "bytes": 2112
     },
     {
       "sha256": "a86793ac023162ce98b91899601c15f6712f44943163c4f92a0a4bf89152b3bf",
-      "offset": 885402,
+      "offset": 915442,
       "bytes": 1083
     },
     {
       "sha256": "aa92ab5a472974865a96fd4a4e9c13bb41bf6fe1b309cb6b8da48bc9e19839a2",
-      "offset": 886780,
+      "offset": 916820,
       "bytes": 2080
     },
     {
       "sha256": "aaa78451b6fecd1b9c4594c796c133c0e90cad100372ff8bc6de615e9ef9adf1",
-      "offset": 889149,
+      "offset": 919189,
       "bytes": 1105
     },
     {
       "sha256": "ac779f7314c74f232ef847ea86e714abe25cf6eeb5cc97b69451b74e2af6492d",
-      "offset": 890561,
+      "offset": 920750,
       "bytes": 1064
     },
     {
       "sha256": "b010b0dfdfdb23d7396e03b82cd4621fc9bb8f95d6b0aea70b9c24e12074c786",
-      "offset": 891908,
+      "offset": 922097,
       "bytes": 1813
     },
     {
       "sha256": "b303783d5eb7ca50b853ffa5f145e4e7998fab339831d848f507ca6cd970577a",
-      "offset": 893999,
+      "offset": 924188,
       "bytes": 1077
     },
     {
       "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
-      "offset": 895368,
+      "offset": 925557,
       "bytes": 3208
     },
     {
       "sha256": "b578cdd2345840ada550bd12519533812320d5f1d21cf4c1c7e1b1b0a31c98b7",
-      "offset": 898886,
+      "offset": 929075,
       "bytes": 1553
     },
     {
       "sha256": "b6d1a4e1831b177acc96f22a817d4f0f4c18419355badc3125754445fc69e3a7",
-      "offset": 900744,
+      "offset": 930933,
       "bytes": 1150
     },
     {
       "sha256": "b6fc1f7f1d96a48bc97176f3dcef959e364c5c17ba44167511de421500a86c6c",
-      "offset": 902189,
+      "offset": 932378,
       "bytes": 1062
     },
     {
       "sha256": "b8265327ab678f554800e71188b1cc6b1ff57522e292d2b1c0be66f27cf328b6",
-      "offset": 903555,
+      "offset": 933744,
       "bytes": 1475
     },
     {
       "sha256": "b989d9085148d21ff64a75e14462aefa06b2589a55553b07b1460c70081c7d08",
-      "offset": 905311,
+      "offset": 935500,
       "bytes": 1504
     },
     {
       "sha256": "bbb380e5c1a717079378d6ea4d33c8a5a81655d4612b749f882e34e46712aab5",
-      "offset": 907105,
+      "offset": 937294,
       "bytes": 1110
     },
     {
       "sha256": "bd92858f2261ae179cd4c4f56aaa6fa628dee927cc33808044bd7f676198c0fc",
-      "offset": 908519,
+      "offset": 938708,
       "bytes": 1086
     },
     {
       "sha256": "beaa6b04fb82e41dd2ad679e19e27953afb5999b1abbb455b6564e78ebfeb332",
-      "offset": 909884,
+      "offset": 940073,
       "bytes": 1109
     },
     {
       "sha256": "bed8d0ab3e6031817f775a641ff37313b0f5591bc8ba0ed79b978dafbd4231ce",
-      "offset": 911331,
+      "offset": 941520,
       "bytes": 1084
     },
     {
       "sha256": "bf9b0d665be2a689851eea667ca9f42066ea1d903b38349c51e6a44b2577680a",
-      "offset": 912694,
+      "offset": 942883,
       "bytes": 1083
     },
     {
       "sha256": "c02110eedc16c7114f1a9bdc026c65626ce1d9c7e27fd51a8e0feee8a48a6858",
-      "offset": 914056,
+      "offset": 944245,
       "bytes": 1175
     },
     {
       "sha256": "c1c12c526c2db22360cb1f64fb4152a985f191f6c9d584f3953ad213efbce2d1",
-      "offset": 915544,
+      "offset": 945733,
       "bytes": 1079
     },
     {
       "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
-      "offset": 919494,
+      "offset": 949754,
       "bytes": 1141
     },
     {
+      "sha256": "c372ef2fa1dfcb124ed807609751e75e3a009f108c5724916b489288fcb88a0c",
+      "offset": 951174,
+      "bytes": 764
+    },
+    {
       "sha256": "c4b4ad3a5746f1f5249a6dd90396ec519264e1bb02e01e48a6522c48a3a97cb4",
-      "offset": 920930,
+      "offset": 952233,
       "bytes": 1103
     },
     {
       "sha256": "c5c6c5183a789d122f267c405f685037efb87e27fcde28ab1dd7378a2d2f5962",
-      "offset": 922334,
+      "offset": 953637,
       "bytes": 1126
     },
     {
       "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
-      "offset": 923771,
+      "offset": 955074,
       "bytes": 11357
     },
     {
       "sha256": "c7cc929b57080f4b9d0c6cf57669f0463fc5b39906344dfc8d3bc43426b30eac",
-      "offset": 935436,
+      "offset": 966739,
       "bytes": 1081
     },
     {
       "sha256": "c8442419dc614089ea022b3da6bfc089b41a58fb7b9030d1e651f2f36189dce2",
-      "offset": 936801,
+      "offset": 968104,
       "bytes": 1079
     },
     {
       "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d",
-      "offset": 938872,
+      "offset": 970175,
       "bytes": 1099
     },
     {
+      "sha256": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164",
+      "offset": 971822,
+      "bytes": 1260
+    },
+    {
+      "sha256": "cbf263504e800cf09f99962cce8497b76eef79c3526bca434b90c3ef4c17220d",
+      "offset": 973463,
+      "bytes": 1114
+    },
+    {
       "sha256": "cc1dfd4dafa27271e8212cd3b274eeb3f262e40a6fdab36ddc3f9696f706f58b",
-      "offset": 940253,
+      "offset": 974859,
       "bytes": 1172
     },
     {
       "sha256": "cf0f5e14a7aa656c04434c06746302908070cc7f34a7e45641ced532771e470f",
-      "offset": 941750,
+      "offset": 976356,
       "bytes": 54718
     },
     {
       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-      "offset": 997353,
+      "offset": 1031959,
       "bytes": 11358
     },
     {
       "sha256": "d01eb84ccce437dbf5fd40853bceea0f287930920acea066597a4a25ead63858",
-      "offset": 1009004,
+      "offset": 1043610,
       "bytes": 1328
     },
     {
       "sha256": "d374061c40bfb6f99c5033290caefda97a9b3e7e477e5ee02f487143ef2177e8",
-      "offset": 1010635,
+      "offset": 1045241,
       "bytes": 1077
     },
     {
       "sha256": "d491d358344f842685c1b1585970999db65fe30ecf7ef3867af8814f4016c016",
-      "offset": 1011992,
+      "offset": 1046598,
       "bytes": 168
     },
     {
+      "sha256": "d4eb00c3ef2fa54cdf05d167b15e994bc67226a7998e090e22a0bc8b16223a6c",
+      "offset": 1047042,
+      "bytes": 1209
+    },
+    {
       "sha256": "d90bf0a089da4cf43d644ed240a0b3825dcdb705e64e38371d56995a4cc9e4c5",
-      "offset": 1012435,
+      "offset": 1048526,
       "bytes": 1071
     },
     {
       "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93",
-      "offset": 1013888,
+      "offset": 1049979,
       "bytes": 1088
     },
     {
+      "sha256": "db5c3795cb080810fed0380bf4d6adef3f81579e8ae3a867d3c2abab2329db9d",
+      "offset": 1051354,
+      "bytes": 1071
+    },
+    {
       "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
-      "offset": 1015367,
+      "offset": 1052816,
       "bytes": 26530
     },
     {
       "sha256": "dc6d4961d8b6ee747231582ae9c53ce1d66bf76bc9f5a28f554c0e97210953bf",
-      "offset": 1042210,
+      "offset": 1079659,
       "bytes": 765
     },
     {
       "sha256": "dca9a392272606ac748ac0976a2a1133f14eef841c27beaa51a844d53c56a09d",
-      "offset": 1043256,
+      "offset": 1080705,
       "bytes": 1068
     },
     {
       "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb",
-      "offset": 1047244,
+      "offset": 1084693,
       "bytes": 1094
     },
     {
+      "sha256": "ddd4eaafae6009e31c12abb70cf4369034db2fe17de7074ea89aecd3e95d7ffc",
+      "offset": 1086166,
+      "bytes": 1111
+    },
+    {
       "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
-      "offset": 1049467,
+      "offset": 1088406,
       "bytes": 731
     },
     {
       "sha256": "e1211892da0b0e0585b7aebe8f98c1274fba15bafe47fa1f4ee8a7a502c06304",
-      "offset": 1050491,
+      "offset": 1089430,
       "bytes": 1475
     },
     {
       "sha256": "e18cf5173e928f808f0cd208097fee8fbec9d28fc0255213938e4c559e29ff58",
-      "offset": 1052271,
+      "offset": 1091210,
       "bytes": 1070
     },
     {
       "sha256": "e273680c43c2ab5bb3b50af28de6a08000b333396834db7bf6129cd6f130c9cd",
-      "offset": 1053612,
+      "offset": 1092551,
       "bytes": 1429
     },
     {
       "sha256": "e51cba0e4fa1d8c078e15319868f2b90188f413f9ce9dac1043b62db32901e93",
-      "offset": 1055328,
+      "offset": 1094267,
       "bytes": 731
     },
     {
       "sha256": "e883e2504b75951ae2bba2e5ca6f9bead4492176c93da0cd78c0b986ded9b3d0",
-      "offset": 1056394,
+      "offset": 1095333,
       "bytes": 11775
     },
     {
       "sha256": "e9754a00aebde654e80f40bcf41dab667d6a41dfbbd2912bcf14fb07d468bf71",
-      "offset": 1068531,
+      "offset": 1107470,
       "bytes": 1068
     },
     {
       "sha256": "eabb762d8a95109a39c9be3247325529a5239a7aca327d909c3ccdc41f3a06bf",
-      "offset": 1069972,
+      "offset": 1108911,
       "bytes": 1069
     },
     {
       "sha256": "eb319c6e6f233607f71e8e2f450391751883cfc0eeb3ca7ef574c13d1d9c2203",
-      "offset": 1071327,
+      "offset": 1110266,
       "bytes": 1082
     },
     {
       "sha256": "eb5104ca33552be007857a28351bc408f379ddd4bfacab1226b09c6d1e9fd7c4",
-      "offset": 1072714,
+      "offset": 1111653,
       "bytes": 1285
     },
     {
       "sha256": "ec62dc96da0099b87f4511736c87309335527fb7031639493e06c95728dc8c54",
-      "offset": 1074315,
+      "offset": 1113254,
       "bytes": 2337
     },
     {
       "sha256": "ec9fb67dcb25eccc416ed56e1aab819222c805a2a4bfe4cb19e7556bf2ffde80",
-      "offset": 1076934,
+      "offset": 1115873,
       "bytes": 1089
     },
     {
       "sha256": "ecdccbcf39024f624ded480c01c0b25458e1eca8f26ecf040933865ce56d9a4f",
-      "offset": 1078333,
+      "offset": 1117272,
       "bytes": 1064
     },
     {
       "sha256": "eff13095d9d762c3bd9dda74370c81e2130c28f2691bc455603abf973bac25b9",
-      "offset": 1079682,
+      "offset": 1118621,
       "bytes": 1073
     },
     {
       "sha256": "f6196c64e144f9a6fa9154c3a80bc8b89615a9567934b83a8951879f06ba2aef",
-      "offset": 1081051,
+      "offset": 1119990,
       "bytes": 1079
     },
     {
       "sha256": "f683a72ffe6a9675b5507af22fe0f448d8c8de3da1e14f139d370a7e6a54a23e",
-      "offset": 1082419,
+      "offset": 1121358,
       "bytes": 1087
     },
     {
       "sha256": "f71e8ed126b46346494aad5486874cd8f0aafe95092ed67d2e3cb6110f939abc",
-      "offset": 1083792,
+      "offset": 1122731,
       "bytes": 1952
     },
     {
       "sha256": "f8d791359a50cbcac82c29cb7b0b1b889b28be76fdd35b8ee33f0f7c8704702a",
-      "offset": 1086032,
+      "offset": 1124971,
       "bytes": 1061
     },
     {
       "sha256": "f95f668fe64081ddb4153b322e34fdd719b991285ed08177d5ad7133b7988d92",
-      "offset": 1087408,
+      "offset": 1126347,
       "bytes": 1065
     },
     {
       "sha256": "faa682e3e430941f958d26180458f5934a62f58dac4d70ccdd15608c15d0f884",
-      "offset": 1088852,
+      "offset": 1127791,
       "bytes": 731
     },
     {
       "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
-      "offset": 1089873,
+      "offset": 1128812,
       "bytes": 16726
     },
     {
       "sha256": "feb87a2e0c305de3464cc44077da5393c52d8ca6362d37427157d04ec6f4510d",
-      "offset": 1106894,
+      "offset": 1145833,
       "bytes": 1057
     },
     {
       "sha256": "ff138e683771b187f3629c383db72ee7d632009010a36d08e18e8d2a34222ec7",
-      "offset": 1108234,
+      "offset": 1147173,
       "bytes": 1890
     },
     {
       "sha256": "ffdc17dc9040006bddeb891c95bfbb492e86d6bc64a4a4233666febab1be35e0",
-      "offset": 1110407,
+      "offset": 1149346,
       "bytes": 731
     }
   ],

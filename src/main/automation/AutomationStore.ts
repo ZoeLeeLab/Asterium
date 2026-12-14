@@ -1,6 +1,6 @@
 import type { PartnerEvent } from '../../shared/agentProtocol';
 import { randomUUID } from 'node:crypto';
-import { automationInputSchema, automationSnapshotSchema, AUTOMATION_ACTIVE_STATES, type Automation, type AutomationInput, type AutomationRun, type AutomationSnapshot } from '../../shared/automations';
+import { automationInputSchema, automationScheduleSchema, automationSnapshotSchema, AUTOMATION_ACTIVE_STATES, type Automation, type AutomationInput, type AutomationRun, type AutomationSnapshot } from '../../shared/automations';
 import { AtomicJsonStore, type AtomicJsonStorePath } from '../storage/AtomicJsonStore';
 import { automationOccurrenceId, automationRunExpired, dueAutomation } from './AutomationSchedule';
 
@@ -36,6 +36,19 @@ export class AutomationStore {
       data.automations.push(definition); return definition;
     });
   }
+  upsertMail(input: Omit<AutomationInput, 'schedule'> & { schedule: Automation['schedule'] }, source: { planId: string; revision: number }, existingId?: string) {
+    const parsed = automationInputSchema.extend({ schedule: automationScheduleSchema }).parse(input);
+    return this.mutate((data, at) => {
+      const old = data.automations.find(d => d.id === existingId && !d.deletedAt);
+      if (old && old.managedMail?.planId !== source.planId) throw Error('MAIL_PLAN_CONFLICT');
+      if (old) {
+        for (const run of data.runs) if (run.automationId === old.id && ['queued', 'preparing'].includes(run.state)) Object.assign(run, { state: 'cancelled', reason: 'configuration_changed', finishedAt: at, updatedAt: at });
+        Object.assign(old, parsed, { managedMail: source, revision: old.revision + 1, scheduleRevision: old.scheduleRevision + 1, effectiveFrom: new Date(this.now() + 1).toISOString(), updatedAt: at }); return old;
+      }
+      const definition: Automation = { ...parsed, id: randomUUID(), revision: 1, scheduleRevision: 1, managedMail: source, createdAt: at, updatedAt: at, effectiveFrom: new Date(this.now() + 1).toISOString(), requestId: 'mail-plan:' + source.planId, requestFingerprint: JSON.stringify(parsed) };
+      data.automations.push(definition); return definition;
+    });
+  }
   update(id: string, revision: number, input: AutomationInput) {
     const parsed = automationInputSchema.parse(input);
     return this.mutate((data, at) => {
@@ -55,7 +68,7 @@ export class AutomationStore {
       const d = data.automations.find(item => item.id === id && !item.deletedAt);
       if (!d || d.revision !== revision) throw new Error('AUTOMATION_REVISION_CONFLICT');
       Object.assign(d, { enabled: false, deletedAt: at, updatedAt: at, revision: d.revision + 1 });
-      for (const run of data.runs) if (run.automationId === id && run.state === 'queued') Object.assign(run, { state: 'cancelled', reason: 'automation_removed', finishedAt: at, updatedAt: at });
+      for (const run of data.runs) if (run.automationId === id && ['queued', 'preparing'].includes(run.state)) Object.assign(run, { state: 'cancelled', reason: 'automation_removed', finishedAt: at, updatedAt: at });
       return d;
     });
   }
@@ -97,7 +110,7 @@ export class AutomationStore {
       scheduledAt: new Date(due).toISOString(), createdAt: at, updatedAt: at, state: 'queued', events: [], definition: clone(definition) };
     data.runs.push(run); return run;
   }
-  transition(id: string, expected: AutomationRun['state'][], patch: Partial<Pick<AutomationRun, 'state' | 'reason' | 'runtimeRunId' | 'summary' | 'messageId' | 'changed'>>) {
+  transition(id: string, expected: AutomationRun['state'][], patch: Partial<Pick<AutomationRun, 'state' | 'reason' | 'runtimeRunId' | 'summary' | 'messageId' | 'changed' | 'mailBatchId'>>) {
     return this.mutate((data, at) => {
       const run = data.runs.find(item => item.id === id); if (!run || !expected.includes(run.state)) return undefined;
       Object.assign(run, patch, { updatedAt: at });
@@ -112,7 +125,8 @@ export class AutomationStore {
   recover() {
     return this.mutate((data, at) => {
       for (const run of data.runs) {
-        if (['starting', 'running', 'waiting_approval'].includes(run.state)) Object.assign(run, { state: 'uncertain', reason: 'interrupted', updatedAt: at });
+        if (run.state === 'preparing') Object.assign(run, { state: 'queued', reason: 'preparation_interrupted', updatedAt: at });
+        else if (['starting', 'running', 'waiting_approval'].includes(run.state)) Object.assign(run, { state: 'uncertain', reason: 'interrupted', updatedAt: at });
         else if (run.state === 'queued' && automationRunExpired(run, this.now())) Object.assign(run, { state: 'skipped', reason: 'expired', finishedAt: at, updatedAt: at });
       }
     });

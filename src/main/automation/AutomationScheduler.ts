@@ -3,6 +3,7 @@ import { automationRunExpired, nextAutomation } from './AutomationSchedule';
 import type { AutomationStore } from './AutomationStore';
 
 export interface AutomationExecutionPort {
+  prepare?(run: AutomationRun, signal: AbortSignal): Promise<{ mailBatchId?: string; skipReason?: string }>;
   check(run: AutomationRun): Promise<{ available: boolean; reason?: string }>;
   execute(run: AutomationRun, signal: AbortSignal): Promise<AutomationRunOutcome>;
 }
@@ -13,6 +14,7 @@ export class AutomationScheduler {
   private armEpoch = 0;
   private scanning?: Promise<void>;
   private readonly active = new Map<string, { controller: AbortController; target: string }>();
+  private readonly preparing = new Map<string, { controller: AbortController; done: Promise<void> }>();
   constructor(private readonly store: AutomationStore, private readonly port: AutomationExecutionPort, private readonly now = () => Date.now()) {}
   async start() { if (this.started || this.disposed) return; this.started = true; await this.store.recover(); await this.tick(); }
   tick(): Promise<void> {
@@ -37,7 +39,15 @@ export class AutomationScheduler {
     for (const queued of snapshot.runs.filter(run => run.state === 'queued')) {
       if (this.disposed) return;
       if (automationRunExpired(queued, this.now())) { await this.store.transition(queued.id, ['queued'], { state: 'skipped', reason: 'expired' }); continue; }
-      if (this.active.size >= AUTOMATION_CONCURRENCY) break;
+      if (this.active.size + this.preparing.size >= AUTOMATION_CONCURRENCY) break;
+      if (queued.definition.managedMail && !queued.mailBatchId && this.port.prepare) {
+        const current = await this.store.transition(queued.id, ['queued'], { state: 'preparing' }); if (!current) continue;
+        const controller = new AbortController();
+        const done = Promise.resolve().then(() => this.port.prepare!(current, controller.signal)).then(async result => {
+          await this.store.transition(current.id, ['preparing'], result.skipReason ? { state: 'skipped', reason: result.skipReason } : { state: 'queued', mailBatchId: result.mailBatchId, reason: '' });
+        }, async () => { await this.store.transition(current.id, ['preparing'], { state: 'failed', reason: '邮箱检查失败，请在邮箱设置中查看连接状态。' }); }).catch(() => { console.error('Mail preparation could not be persisted; reconciliation required.'); }).finally(() => { this.preparing.delete(current.id); if (!this.disposed) void this.tick(); });
+        this.preparing.set(current.id, { controller, done }); continue;
+      }
       const t = queued.definition.target, key = JSON.stringify([t.partnerId, t.nativeThreadId]);
       if ([...this.active.values()].some(item => item.target === key)) continue;
       const check = await this.port.check(queued).catch(() => ({ available: false, reason: 'target_check_failed' }));
@@ -59,6 +69,7 @@ export class AutomationScheduler {
     }
   }
   async cancel(id: string) {
+    const preparation = this.preparing.get(id); if (preparation) { preparation.controller.abort(); await this.store.transition(id, ['preparing'], { state: 'cancelled', reason: 'user_cancelled' }); return; }
     const active = this.active.get(id);
     if (active) { active.controller.abort(); return; }
     await this.store.transition(id, ['queued'], { state: 'cancelled', reason: 'user_cancelled' });
@@ -66,6 +77,8 @@ export class AutomationScheduler {
   async dispose() {
     this.disposed = true; this.armEpoch++; if (this.timer) clearTimeout(this.timer);
     await this.scanning;
+    for (const p of this.preparing.values()) p.controller.abort();
+    await Promise.allSettled([...this.preparing.values()].map(p => p.done));
     for (const [id, active] of this.active) { active.controller.abort(); await this.store.transition(id, ['starting', 'running', 'waiting_approval'], { state: 'uncertain', reason: 'application_closed' }); }
   }
 }

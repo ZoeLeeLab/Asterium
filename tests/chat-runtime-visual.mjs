@@ -138,7 +138,7 @@ const bubbleMetrics = await page.evaluate(() => {
   maxAssistantRow.innerHTML = `<div class="message-stack"><div class="message-bubble-row"><div class="message-bubble">${longText}</div></div></div>`;
   const maxUserRow = document.createElement('article');
   maxUserRow.className = 'message-row message-row--mine';
-  maxUserRow.innerHTML = `<div class="message-stack"><div class="message-bubble-row message-bubble-row--mine"><small class="delivery-state">已送达</small><div class="message-bubble">${longText}</div></div></div>`;
+  maxUserRow.innerHTML = `<div class="message-stack"><div class="message-bubble-row message-bubble-row--mine"><small class="delivery-state">已读</small><div class="message-bubble">${longText}</div></div></div>`;
   messageList.append(maxAssistantRow, maxUserRow);
   const result = {
     userWhiteSpace: getComputedStyle(userContent).whiteSpace,

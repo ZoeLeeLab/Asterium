@@ -1,4 +1,9 @@
 export const DESKTOP_IPC = {
+  mailGet: 'asterium:mail:get', mailSaveAccount: 'asterium:mail:account:save', mailSaveSetup: 'asterium:mail:setup:save', mailTestAccount: 'asterium:mail:account:test',
+  mailRemoveAccount: 'asterium:mail:account:remove', mailResyncAccount: 'asterium:mail:account:resync',
+  mailSaveBriefing: 'asterium:mail:briefing:save', mailRemoveBriefing: 'asterium:mail:briefing:remove',
+  mailCheckNow: 'asterium:mail:check', mailControlJob: 'asterium:mail:job:control',
+  mailSearch: 'asterium:mail:search', mailRead: 'asterium:mail:read', mailChanged: 'asterium:mail:changed',
   environmentGet: 'asterium:environment:get',
   storageGet: 'asterium:storage:get',
   storageChooseUserDataDirectory: 'asterium:storage:choose-user-data-directory',
@@ -290,6 +295,7 @@ const DESKTOP_INVOKE_KEYS = [
   'generalSettingsGet', 'generalSettingsUpdate', 'notificationPreview',
   'automationsConfirmationsGet', 'automationsConfirmationsResolve',
   'automationsGet', 'automationsMutate',
+  'mailGet', 'mailSaveAccount', 'mailSaveSetup', 'mailTestAccount', 'mailRemoveAccount', 'mailResyncAccount', 'mailSaveBriefing', 'mailRemoveBriefing', 'mailCheckNow', 'mailControlJob', 'mailSearch', 'mailRead',
   'groupBridgeStatus', 'groupBridgeConfigure', 'groupBridgeCreate', 'groupBridgeUpdate', 'groupBridgeResetKey', 'groupBridgeRevoke', 'groupBridgeCopy',
   'studioWakeStatus', 'studioWakeConfigure', 'studioWakeControl',
   'studioMcpStatus', 'studioMcpConfigure', 'studioMcpIssueCredential', 'studioMcpCopyCredential', 'studioMcpRevokeCredential',
@@ -339,6 +345,7 @@ const DESKTOP_INVOKE_KEYS = [
 export const DESKTOP_INVOKE_CHANNELS = DESKTOP_INVOKE_KEYS.map((key) => DESKTOP_IPC[key]) as readonly DesktopIpcChannel[];
 
 export const DESKTOP_PUSH_CHANNELS = [
+  DESKTOP_IPC.mailChanged,
   DESKTOP_IPC.updatesChanged,
   DESKTOP_IPC.desktopNavigationReady,
   DESKTOP_IPC.generalSettingsChanged,

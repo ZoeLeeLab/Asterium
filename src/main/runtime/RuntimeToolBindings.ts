@@ -17,6 +17,7 @@ import type { DelegationResultDelivery } from './DelegationResultDelivery';
 import type { createDelegationToolHandler } from './DelegationToolHandler';
 import type { GroupQueryService } from '../studio/GroupQueryService';
 interface Dependencies {
+  mail?: import('../mail/MailService').MailService;
   groupQueries?: GroupQueryService;
   bridgeOwns?: (roomId: string, partnerId: string) => boolean;
   automationAgentTools: () => AutomationAgentTools;
@@ -54,6 +55,9 @@ export function createRuntimeToolBindings(dependencies: Dependencies) {
     const memoryContext = async () => ({ partnerId: command.partnerId, currentSource: await currentMemorySource(command) });
     const projectNotebook = (input: ProjectNotebookToolInput) => projectNotebooks.callTool(command.partnerId, command.route?.scope === 'group' ? command.runtimeContext?.conversation?.studio?.projectId : undefined, input);
     const tools = createAsteriumRuntimeTools({
+      ...((!command.route || command.route.scope === 'single') && dependencies.mail && studioRuntimeCatalog.partner(command.partnerId)?.runtime.kind !== 'unsupported' ? { mail: async (name: string, input: unknown) => {
+        try { return await dependencies.mail!.access.tool(name, input, command); } catch (e) { throw (await import('../mail/mailErrors')).mailPublicError(e); }
+      } } : {}),
       ...(dependencies.groupQueries ? { groupQuery: async (input: import('../../shared/groupQuery').GroupQueryInput) => {
         try {
           if (input.action === 'list') return JSON.stringify(await dependencies.groupQueries!.listRooms(command.partnerId));

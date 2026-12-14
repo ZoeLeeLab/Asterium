@@ -35,6 +35,11 @@ export function dueAutomation(definition: Automation, now: number): number | und
   if (now < effective) return undefined;
   let due: number | undefined;
   if (s.type === 'once') due = Date.parse(s.at);
+  else if (s.type === 'daily_times') {
+    const today = automationDate(now, definition.timezone);
+    const candidates = [addDays(today, -1), today].flatMap(date => s.times.map(time => automationWallTime(date, time, definition.timezone))).filter((at): at is number => at !== undefined && at <= now && at >= effective);
+    due = candidates.length ? Math.max(...candidates) : undefined;
+  }
   else if (s.type === 'interval') {
     const anchor = effective - 1, interval = s.minutes * 60000;
     const n = Math.floor((now - anchor) / interval); if (n < 1) return undefined; due = anchor + n * interval;
@@ -57,6 +62,7 @@ export function nextAutomation(definition: Automation, now: number): number | un
   const today = automationDate(after, definition.timezone);
   for (let index = 0; index < 15; index++) {
     const date = addDays(today, index); if (!matchesDay(definition, date)) continue;
+    if (s.type === 'daily_times') { const times = s.times.map(time => automationWallTime(date, time, definition.timezone)).filter((at): at is number => at !== undefined && at > after && at >= effective); if (times.length) return Math.min(...times); continue; }
     const at = automationWallTime(date, s.time, definition.timezone); if (at !== undefined && at > after && at >= effective) return at;
   }
   return undefined;

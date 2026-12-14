@@ -25,14 +25,18 @@ const publicHosts = new Set([
   'api.moonshot.cn', 'api.openai.com', 'api.search.brave.com', 'api.siliconflow.cn',
   'code.claude.com', 'developers.openai.com', 'docs.github.com', 'docs.siliconflow.cn',
   'github.com', 'learn.microsoft.com', 'lite.duckduckgo.com', 'openai.com',
+  'mail.qq.com', 'mail.163.com',
   'platform.claude.com', 'platform.kimi.com', 'release-assets.githubusercontent.com', 'schemas.openxmlformats.org',
   'www.eclipse.org', 'www.electron.build', 'www.mozilla.org', 'www.w3.org',
 ]);
 const syntheticHost = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|(?:[\w-]+\.)*example\.(?:com|org|net)|(?:[\w-]+\.)+(?:invalid|test|example|localhost))$/i;
 const publicRepositories = new Set(['anqinou-art/mousecrew', 'anthropics/claude-code', 'example/asterium', 'zoeleelab/asterium']);
 const testTailnet = /^(?:computer|isolated|server)\.tail-test\.ts\.net$/;
+// Fixed, deliberately fictional login identifiers for provider-domain validation.
+// Only test source may use these two exact values; never allow arbitrary QQ/163 accounts.
+const testMailboxes = new Set(['fixture-qq-mail@qq.com', 'fixture-163-mail@163.com']);
 
-function scanText(text, strict, report, { checkUuids, allowPublicHosts, allowTestTailnet }) {
+function scanText(text, strict, report, { checkUuids, allowPublicHosts, allowTestTailnet, allowTestMailboxes }) {
   for (const [index, line] of text.split(/\r?\n/).entries()) {
     const types = new Set();
     if (/\b(?:gh[pousr]_[\w-]{24,}|github_pat_[\w-]{30,}|sk-[\w-]{24,}|AKIA[A-Z0-9]{16}|xox[baprs]-[\w-]{12,})\b|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/i.test(line)
@@ -56,6 +60,7 @@ function scanText(text, strict, report, { checkUuids, allowPublicHosts, allowTes
         if (authority.includes('@') && !/^(?:user:(?:pass|secret)|key:secret)@/.test(authority)) types.add('url-credential');
       }
       for (const match of line.matchAll(/[\w.+-]+@([\w.-]+\.[a-z]{2,})\b/gi)) {
+        if (allowTestMailboxes && testMailboxes.has(match[0])) continue;
         if (!syntheticHost.test(match[1]) && !['asterium.local', 'localhost.localdomain'].includes(match[1])) types.add('account-email');
       }
       if (/\b(?:private[_ -]?conversation|private[_ -]?chat|raw[_ -]?transcript)[_-][\w.-]+\.(?:jsonl?|md|txt)\b/i.test(line)) types.add('private-transcript-reference');
@@ -100,6 +105,7 @@ for (const name of new Set(list)) {
     checkUuids: materialRoot || name !== 'tools/installer/windows-shell.nsh',
     allowPublicHosts: !name.startsWith('examples/'),
     allowTestTailnet: !materialRoot && /^(?:tests|examples)\//.test(name),
+    allowTestMailboxes: !materialRoot && name.startsWith('tests/'),
   };
   scanText(name, strict, (_, type) => report(0, type), rules);
   if (/(?:^|\/)(?:\.env(?:\..*)?|auth\.json|credentials\.json|\.git|node_modules)(?:\/|$)|\.(?:sqlite3?|db|jsonl|pfx|pem|key|log|exe|dll|zip|7z|tar|gz)$/i.test(name)) report(0, 'private-artifact');

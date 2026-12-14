@@ -374,6 +374,20 @@ describe('CodexCliAdapter', () => {
     expect(transport.requests.filter((r) => r.method === 'turn/start')).toHaveLength(1);
   });
 
+  it('registers mail on new threads without replacing an existing native thread', async () => {
+    const transport = new FakeTransport(), mail = vi.fn(async () => '[]');
+    const controller = { status: vi.fn(async () => '{}'), workspace: vi.fn(async () => '{}'), update: vi.fn(), mail };
+    const adapter = new CodexCliAdapter('codex.exe', 'K:\\qa', () => transport, [], undefined, controller);
+    await collect(adapter.sendMessage(command()));
+    expect(transport.requests.find(r => r.method === 'thread/start')?.params?.dynamicTools).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'mail_read' })]));
+    await adapter.dispose();
+    const resumedTransport = new FakeTransport(), resumed = new CodexCliAdapter('codex.exe', 'K:\\qa', () => resumedTransport, [], undefined, controller);
+    await collect(resumed.sendMessage(command('synthetic-existing-thread')));
+    expect(resumedTransport.requests.some(r => r.method === 'thread/start')).toBe(false);
+    expect(resumedTransport.requests.find(r => r.method === 'thread/resume')?.params).not.toHaveProperty('dynamicTools');
+    await resumed.dispose();
+  });
+
   it('sends the assembled snapshot as native thread instructions while every user turn stays clean', async () => {
     const transport = new FakeTransport();
     const adapter = new CodexCliAdapter('codex.exe', 'K:\\qa', () => transport);

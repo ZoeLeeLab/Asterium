@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceReviewDate": "2026-11-01",
+  "sourceReviewDate": "2026-12-14",
   "scope": "Production bundle tracing preparation baseline plus retained conservative runtime/peer closure, upstream prebundled notices and vendored/installer texts. Claude Agent SDK dependency removed; not an exact binary SBOM. Project-owned code is separately MPL-2.0; this corpus does not grant project rights or certify release clearance.",
   "components": [
     {
@@ -200,6 +200,32 @@
         "node_modules/@modelcontextprotocol/server/LICENSE"
       ],
       "upstreamRepository": "git+https://github.com/modelcontextprotocol/typescript-sdk.git"
+    },
+    {
+      "id": "@pinojs/redact@0.4.0",
+      "packagePath": "node_modules/@pinojs/redact",
+      "metadataPath": "node_modules/@pinojs/redact/package.json",
+      "expectedHostVersion": "0.4.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/@pinojs/redact/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/pinojs/redact.git"
+    },
+    {
+      "id": "@selderee/plugin-htmlparser2@0.12.0",
+      "packagePath": "node_modules/@selderee/plugin-htmlparser2",
+      "metadataPath": "node_modules/@selderee/plugin-htmlparser2/package.json",
+      "expectedHostVersion": "0.12.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/@selderee/plugin-htmlparser2/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/mxxii/selderee.git"
     },
     {
       "id": "@types/d3-array@3.2.2",
@@ -670,6 +696,19 @@
       "upstreamRepository": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
     },
     {
+      "id": "@types/html-to-text@9.0.4",
+      "packagePath": "node_modules/@types/html-to-text",
+      "metadataPath": "node_modules/@types/html-to-text/package.json",
+      "expectedHostVersion": "9.0.4",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email implementation build-time type declarations",
+      "noticeFiles": [
+        "node_modules/@types/html-to-text/LICENSE"
+      ],
+      "upstreamRepository": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
+    },
+    {
       "id": "@types/mdast@4.0.4",
       "packagePath": "node_modules/@types/mdast",
       "metadataPath": "node_modules/@types/mdast/package.json",
@@ -774,6 +813,19 @@
       "upstreamRepository": "git://github.com/xmldom/xmldom.git"
     },
     {
+      "id": "@zone-eu/mailsplit@5.4.31",
+      "packagePath": "node_modules/@zone-eu/mailsplit",
+      "metadataPath": "node_modules/@zone-eu/mailsplit/package.json",
+      "expectedHostVersion": "5.4.31",
+      "declaredLicense": "(MIT OR EUPL-1.1+)",
+      "selectedLicense": "MIT",
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/@zone-eu/mailsplit/LICENSE.MIT"
+      ],
+      "upstreamRepository": "https://github.com/zone-eu/mailsplit.git"
+    },
+    {
       "id": "argparse@1.0.10",
       "packagePath": "node_modules/argparse",
       "metadataPath": "node_modules/argparse/package.json",
@@ -785,6 +837,19 @@
         "node_modules/argparse/LICENSE"
       ],
       "upstreamRepository": "nodeca/argparse"
+    },
+    {
+      "id": "atomic-sleep@1.0.0",
+      "packagePath": "node_modules/atomic-sleep",
+      "metadataPath": "node_modules/atomic-sleep/package.json",
+      "expectedHostVersion": "1.0.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/atomic-sleep/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/davidmarkclements/atomic-sleep.git"
     },
     {
       "id": "bail@2.0.2",
@@ -1580,6 +1645,19 @@
       "upstreamRepository": "wooorm/decode-named-character-reference"
     },
     {
+      "id": "deepmerge-ts@8.0.2",
+      "packagePath": "node_modules/deepmerge-ts",
+      "metadataPath": "node_modules/deepmerge-ts/package.json",
+      "expectedHostVersion": "8.0.2",
+      "declaredLicense": "BSD-3-Clause",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/deepmerge-ts/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/RebeccaStevens/deepmerge-ts.git"
+    },
+    {
       "id": "delaunator@5.1.0",
       "packagePath": "node_modules/delaunator",
       "metadataPath": "node_modules/delaunator/package.json",
@@ -1632,6 +1710,45 @@
       "upstreamRepository": "git+https://github.com/mwilliamson/dingbat-to-unicode.git"
     },
     {
+      "id": "dom-serializer@2.0.0",
+      "packagePath": "node_modules/dom-serializer",
+      "metadataPath": "node_modules/dom-serializer/package.json",
+      "expectedHostVersion": "2.0.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/dom-serializer/LICENSE"
+      ],
+      "upstreamRepository": "git://github.com/cheeriojs/dom-serializer.git"
+    },
+    {
+      "id": "domelementtype@2.3.0",
+      "packagePath": "node_modules/domelementtype",
+      "metadataPath": "node_modules/domelementtype/package.json",
+      "expectedHostVersion": "2.3.0",
+      "declaredLicense": "BSD-2-Clause",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/domelementtype/LICENSE"
+      ],
+      "upstreamRepository": "git://github.com/fb55/domelementtype.git"
+    },
+    {
+      "id": "domhandler@5.0.3",
+      "packagePath": "node_modules/domhandler",
+      "metadataPath": "node_modules/domhandler/package.json",
+      "expectedHostVersion": "5.0.3",
+      "declaredLicense": "BSD-2-Clause",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/domhandler/LICENSE"
+      ],
+      "upstreamRepository": "git://github.com/fb55/domhandler.git"
+    },
+    {
       "id": "dompurify@3.4.16",
       "packagePath": "node_modules/dompurify",
       "metadataPath": "node_modules/dompurify/package.json",
@@ -1645,6 +1762,19 @@
         "node_modules/dompurify/src/license_header"
       ],
       "upstreamRepository": "git://github.com/cure53/DOMPurify.git"
+    },
+    {
+      "id": "domutils@3.2.2",
+      "packagePath": "node_modules/domutils",
+      "metadataPath": "node_modules/domutils/package.json",
+      "expectedHostVersion": "3.2.2",
+      "declaredLicense": "BSD-2-Clause",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/domutils/LICENSE"
+      ],
+      "upstreamRepository": "git://github.com/fb55/domutils.git"
     },
     {
       "id": "duck@0.1.12",
@@ -1683,6 +1813,15 @@
       ]
     },
     {
+      "id": "electron-builder installer templates 26.18.1",
+      "declaredLicense": "MIT",
+      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
+      "noticeFiles": [
+        "third_party/installer/electron-builder-26.18.1/LICENSE"
+      ],
+      "upstreamRepository": "https://github.com/electron-userland/electron-builder"
+    },
+    {
       "id": "elkjs@0.9.3",
       "packagePath": "node_modules/elkjs",
       "metadataPath": "node_modules/elkjs/package.json",
@@ -1694,6 +1833,65 @@
         "node_modules/elkjs/LICENSE.md"
       ],
       "upstreamRepository": "https://github.com/kieler/elkjs.git"
+    },
+    {
+      "id": "EMF-GWT emf-common 2.12.4 (elkjs embedded)",
+      "declaredLicense": "EPL-1.0 (original fixed source-file headers)",
+      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
+      "noticeFiles": [
+        "third_party/elkjs/0.9.3/emf-common-2.12.4-NOTICES.txt",
+        "third_party/elkjs/0.9.3/EPL-1.0.html"
+      ],
+      "upstreamRepository": "https://repo.maven.apache.org/maven2/com/genmymodel/emf/gwt/emf-common/2.12.4/"
+    },
+    {
+      "id": "EMF-GWT emf-ecore 2.12.4 (elkjs embedded)",
+      "declaredLicense": "EPL-1.0 (original fixed source-file headers)",
+      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
+      "noticeFiles": [
+        "third_party/elkjs/0.9.3/emf-ecore-2.12.4-NOTICES.txt",
+        "third_party/elkjs/0.9.3/EPL-1.0.html"
+      ],
+      "upstreamRepository": "https://repo.maven.apache.org/maven2/com/genmymodel/emf/gwt/emf-ecore/2.12.4/"
+    },
+    {
+      "id": "encoding-japanese@2.5.0",
+      "packagePath": "node_modules/encoding-japanese",
+      "metadataPath": "node_modules/encoding-japanese/package.json",
+      "expectedHostVersion": "2.5.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/encoding-japanese/LICENSE"
+      ],
+      "upstreamRepository": "https://github.com/polygonplanet/encoding.js.git"
+    },
+    {
+      "id": "entities@4.5.0",
+      "packagePath": "node_modules/dom-serializer/node_modules/entities",
+      "metadataPath": "node_modules/dom-serializer/node_modules/entities/package.json",
+      "expectedHostVersion": "4.5.0",
+      "declaredLicense": "BSD-2-Clause",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/dom-serializer/node_modules/entities/LICENSE"
+      ],
+      "upstreamRepository": "git://github.com/fb55/entities.git"
+    },
+    {
+      "id": "entities@7.0.1",
+      "packagePath": "node_modules/htmlparser2/node_modules/entities",
+      "metadataPath": "node_modules/htmlparser2/node_modules/entities/package.json",
+      "expectedHostVersion": "7.0.1",
+      "declaredLicense": "BSD-2-Clause",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/htmlparser2/node_modules/entities/LICENSE"
+      ],
+      "upstreamRepository": "https://github.com/fb55/entities.git"
     },
     {
       "id": "es-define-property@1.0.1",
@@ -1866,6 +2064,27 @@
       "upstreamRepository": "git+https://github.com/ljharb/gopd.git"
     },
     {
+      "id": "Guava 31.1-jre (elkjs embedded)",
+      "declaredLicense": "Apache-2.0",
+      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
+      "noticeFiles": [
+        "third_party/elkjs/0.9.3/guava-31.1-jre-NOTICES.txt",
+        "third_party/elkjs/0.9.3/Apache-2.0.txt",
+        "third_party/elkjs/0.9.3/guava-gwt-31.1-jre-NOTICES.txt"
+      ],
+      "upstreamRepository": "https://github.com/google/guava/tree/v31.1"
+    },
+    {
+      "id": "GWT gwt-user 2.10.0 (elkjs embedded)",
+      "declaredLicense": "Apache-2.0",
+      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
+      "noticeFiles": [
+        "third_party/elkjs/0.9.3/gwt-user-2.10.0-NOTICES.txt",
+        "third_party/elkjs/0.9.3/Apache-2.0.txt"
+      ],
+      "upstreamRepository": "https://github.com/gwtproject/gwt/tree/2.10.0"
+    },
+    {
       "id": "hachure-fill@0.5.2",
       "packagePath": "node_modules/hachure-fill",
       "metadataPath": "node_modules/hachure-fill/package.json",
@@ -1918,6 +2137,19 @@
       "upstreamRepository": "syntax-tree/hast-util-whitespace"
     },
     {
+      "id": "html-to-text@10.0.1",
+      "packagePath": "node_modules/html-to-text",
+      "metadataPath": "node_modules/html-to-text/package.json",
+      "expectedHostVersion": "10.0.1",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/html-to-text/LICENSE"
+      ],
+      "upstreamRepository": "git://github.com/html-to-text/node-html-to-text.git"
+    },
+    {
       "id": "html-url-attributes@3.0.1",
       "packagePath": "node_modules/html-url-attributes",
       "metadataPath": "node_modules/html-url-attributes/package.json",
@@ -1931,6 +2163,19 @@
       "upstreamRepository": "https://github.com/rehypejs/rehype-minify/tree/main/packages/html-url-attributes"
     },
     {
+      "id": "htmlparser2@10.1.0",
+      "packagePath": "node_modules/htmlparser2",
+      "metadataPath": "node_modules/htmlparser2/package.json",
+      "expectedHostVersion": "10.1.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/htmlparser2/LICENSE"
+      ],
+      "upstreamRepository": "git://github.com/fb55/htmlparser2.git"
+    },
+    {
       "id": "iconv-lite@0.6.3",
       "packagePath": "node_modules/d3-dsv/node_modules/iconv-lite",
       "metadataPath": "node_modules/d3-dsv/node_modules/iconv-lite/package.json",
@@ -1942,6 +2187,45 @@
         "node_modules/d3-dsv/node_modules/iconv-lite/LICENSE"
       ],
       "upstreamRepository": "git://github.com/ashtuchkin/iconv-lite.git"
+    },
+    {
+      "id": "iconv-lite@0.7.3",
+      "packagePath": "node_modules/imapflow/node_modules/iconv-lite",
+      "metadataPath": "node_modules/imapflow/node_modules/iconv-lite/package.json",
+      "expectedHostVersion": "0.7.3",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/imapflow/node_modules/iconv-lite/LICENSE"
+      ],
+      "upstreamRepository": "https://github.com/pillarjs/iconv-lite.git"
+    },
+    {
+      "id": "iconv-lite@0.7.3",
+      "packagePath": "node_modules/libmime/node_modules/iconv-lite",
+      "metadataPath": "node_modules/libmime/node_modules/iconv-lite/package.json",
+      "expectedHostVersion": "0.7.3",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/libmime/node_modules/iconv-lite/LICENSE"
+      ],
+      "upstreamRepository": "https://github.com/pillarjs/iconv-lite.git"
+    },
+    {
+      "id": "imapflow@2.12.4",
+      "packagePath": "node_modules/imapflow",
+      "metadataPath": "node_modules/imapflow/package.json",
+      "expectedHostVersion": "2.12.4",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/imapflow/LICENSE.txt"
+      ],
+      "upstreamRepository": "git+https://github.com/postalsys/imapflow.git"
     },
     {
       "id": "immediate@3.0.6",
@@ -2202,6 +2486,58 @@
         "node_modules/cytoscape-fcose/node_modules/layout-base/LICENSE"
       ],
       "upstreamRepository": "git+https://github.com/iVis-at-Bilkent/layout-base.git"
+    },
+    {
+      "id": "leac@0.7.0",
+      "packagePath": "node_modules/leac",
+      "metadataPath": "node_modules/leac/package.json",
+      "expectedHostVersion": "0.7.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/leac/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/mxxii/leac.git"
+    },
+    {
+      "id": "libbase64@1.4.1",
+      "packagePath": "node_modules/libbase64",
+      "metadataPath": "node_modules/libbase64/package.json",
+      "expectedHostVersion": "1.4.1",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/libbase64/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/nodemailer/libbase64.git"
+    },
+    {
+      "id": "libmime@5.6.5",
+      "packagePath": "node_modules/libmime",
+      "metadataPath": "node_modules/libmime/package.json",
+      "expectedHostVersion": "5.6.5",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/libmime/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/nodemailer/libmime.git"
+    },
+    {
+      "id": "libqp@3.0.2",
+      "packagePath": "node_modules/libqp",
+      "metadataPath": "node_modules/libqp/package.json",
+      "expectedHostVersion": "3.0.2",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/libqp/LICENSE"
+      ],
+      "upstreamRepository": "git://github.com/nodemailer/libqp.git"
     },
     {
       "id": "lie@3.3.0",
@@ -2961,6 +3297,19 @@
       "selectedLicense": "LGPL-2.1 for plugin under the unversioned grant and LGPL section 13; not a relicensing of the SDK or NSIS API"
     },
     {
+      "id": "on-exit-leak-free@2.1.2",
+      "packagePath": "node_modules/on-exit-leak-free",
+      "metadataPath": "node_modules/on-exit-leak-free/package.json",
+      "expectedHostVersion": "2.1.2",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/on-exit-leak-free/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/mcollina/on-exit-or-gc.git"
+    },
+    {
       "id": "once@1.4.0",
       "packagePath": "node_modules/once",
       "metadataPath": "node_modules/once/package.json",
@@ -3026,6 +3375,19 @@
       "upstreamRepository": "wooorm/parse-entities"
     },
     {
+      "id": "parseley@0.13.1",
+      "packagePath": "node_modules/parseley",
+      "metadataPath": "node_modules/parseley/package.json",
+      "expectedHostVersion": "0.13.1",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/parseley/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/mxxii/parseley.git"
+    },
+    {
       "id": "path-data-parser@0.1.0",
       "packagePath": "node_modules/path-data-parser",
       "metadataPath": "node_modules/path-data-parser/package.json",
@@ -3086,6 +3448,19 @@
       "upstreamRepository": "git+https://github.com/mozilla/pdf.js.git"
     },
     {
+      "id": "peberminta@0.10.0",
+      "packagePath": "node_modules/peberminta",
+      "metadataPath": "node_modules/peberminta/package.json",
+      "expectedHostVersion": "0.10.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/peberminta/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/mxxii/peberminta.git"
+    },
+    {
       "id": "pend@1.2.0",
       "packagePath": "node_modules/pend",
       "metadataPath": "node_modules/pend/package.json",
@@ -3097,6 +3472,45 @@
         "node_modules/pend/LICENSE"
       ],
       "upstreamRepository": "https://github.com/andrewrk/node-pend.git"
+    },
+    {
+      "id": "pino-abstract-transport@3.0.0",
+      "packagePath": "node_modules/pino-abstract-transport",
+      "metadataPath": "node_modules/pino-abstract-transport/package.json",
+      "expectedHostVersion": "3.0.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/pino-abstract-transport/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/pinojs/pino-abstract-transport.git"
+    },
+    {
+      "id": "pino-std-serializers@7.1.0",
+      "packagePath": "node_modules/pino-std-serializers",
+      "metadataPath": "node_modules/pino-std-serializers/package.json",
+      "expectedHostVersion": "7.1.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/pino-std-serializers/LICENSE"
+      ],
+      "upstreamRepository": "git+ssh://git@github.com/pinojs/pino-std-serializers.git"
+    },
+    {
+      "id": "pino@10.3.1",
+      "packagePath": "node_modules/pino",
+      "metadataPath": "node_modules/pino/package.json",
+      "expectedHostVersion": "10.3.1",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/pino/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/pinojs/pino.git"
     },
     {
       "id": "pkce-challenge@5.0.1",
@@ -3138,6 +3552,19 @@
       "upstreamRepository": "git+https://github.com/pshihn/points-on-path.git"
     },
     {
+      "id": "postal-mime@4.2.1",
+      "packagePath": "node_modules/postal-mime",
+      "metadataPath": "node_modules/postal-mime/package.json",
+      "expectedHostVersion": "4.2.1",
+      "declaredLicense": "MIT-0",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/postal-mime/LICENSE.txt"
+      ],
+      "upstreamRepository": "git+https://github.com/postalsys/postal-mime.git"
+    },
+    {
       "id": "process-nextick-args@2.0.1",
       "packagePath": "node_modules/process-nextick-args",
       "metadataPath": "node_modules/process-nextick-args/package.json",
@@ -3151,6 +3578,19 @@
       "upstreamRepository": "https://github.com/calvinmetcalf/process-nextick-args.git"
     },
     {
+      "id": "process-warning@5.1.1",
+      "packagePath": "node_modules/process-warning",
+      "metadataPath": "node_modules/process-warning/package.json",
+      "expectedHostVersion": "5.1.1",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/process-warning/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/fastify/process-warning.git"
+    },
+    {
       "id": "property-information@7.2.0",
       "packagePath": "node_modules/property-information",
       "metadataPath": "node_modules/property-information/package.json",
@@ -3162,6 +3602,19 @@
         "node_modules/property-information/license"
       ],
       "upstreamRepository": "wooorm/property-information"
+    },
+    {
+      "id": "quick-format-unescaped@4.0.4",
+      "packagePath": "node_modules/quick-format-unescaped",
+      "metadataPath": "node_modules/quick-format-unescaped/package.json",
+      "expectedHostVersion": "4.0.4",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/quick-format-unescaped/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/davidmarkclements/quick-format.git"
     },
     {
       "id": "react-dom@19.2.8",
@@ -3227,6 +3680,32 @@
         "node_modules/jszip/node_modules/readable-stream/LICENSE"
       ],
       "upstreamRepository": "git://github.com/nodejs/readable-stream"
+    },
+    {
+      "id": "real-require@0.2.0",
+      "packagePath": "node_modules/real-require",
+      "metadataPath": "node_modules/real-require/package.json",
+      "expectedHostVersion": "0.2.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/real-require/LICENSE.md"
+      ],
+      "upstreamRepository": "git+https://github.com/pinojs/real-require.git"
+    },
+    {
+      "id": "real-require@1.0.0",
+      "packagePath": "node_modules/thread-stream/node_modules/real-require",
+      "metadataPath": "node_modules/thread-stream/node_modules/real-require/package.json",
+      "expectedHostVersion": "1.0.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/thread-stream/node_modules/real-require/LICENSE.md"
+      ],
+      "upstreamRepository": "git+https://github.com/pinojs/real-require.git"
     },
     {
       "id": "remark-gfm@4.0.1",
@@ -3346,6 +3825,19 @@
       "upstreamRepository": "git://github.com/feross/safe-buffer.git"
     },
     {
+      "id": "safe-stable-stringify@2.5.0",
+      "packagePath": "node_modules/safe-stable-stringify",
+      "metadataPath": "node_modules/safe-stable-stringify/package.json",
+      "expectedHostVersion": "2.5.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/safe-stable-stringify/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/BridgeAR/safe-stable-stringify.git"
+    },
+    {
       "id": "safer-buffer@2.1.2",
       "packagePath": "node_modules/safer-buffer",
       "metadataPath": "node_modules/safer-buffer/package.json",
@@ -3370,6 +3862,19 @@
         "node_modules/scheduler/LICENSE"
       ],
       "upstreamRepository": "https://github.com/facebook/react.git"
+    },
+    {
+      "id": "selderee@0.12.0",
+      "packagePath": "node_modules/selderee",
+      "metadataPath": "node_modules/selderee/package.json",
+      "expectedHostVersion": "0.12.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/selderee/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/mxxii/selderee.git"
     },
     {
       "id": "set-cookie-parser@2.7.2",
@@ -3424,6 +3929,32 @@
       "upstreamRepository": "sindresorhus/shebang-regex"
     },
     {
+      "id": "socks@2.8.11",
+      "packagePath": "node_modules/socks",
+      "metadataPath": "node_modules/socks/package.json",
+      "expectedHostVersion": "2.8.11",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/socks/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/JoshGlazebrook/socks.git"
+    },
+    {
+      "id": "sonic-boom@4.2.1",
+      "packagePath": "node_modules/sonic-boom",
+      "metadataPath": "node_modules/sonic-boom/package.json",
+      "expectedHostVersion": "4.2.1",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/sonic-boom/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/pinojs/sonic-boom.git"
+    },
+    {
       "id": "space-separated-tokens@2.0.2",
       "packagePath": "node_modules/space-separated-tokens",
       "metadataPath": "node_modules/space-separated-tokens/package.json",
@@ -3435,6 +3966,19 @@
         "node_modules/space-separated-tokens/license"
       ],
       "upstreamRepository": "wooorm/space-separated-tokens"
+    },
+    {
+      "id": "split2@4.2.0",
+      "packagePath": "node_modules/split2",
+      "metadataPath": "node_modules/split2/package.json",
+      "expectedHostVersion": "4.2.0",
+      "declaredLicense": "ISC",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/split2/LICENSE"
+      ],
+      "upstreamRepository": "https://github.com/mcollina/split2.git"
     },
     {
       "id": "sprintf-js@1.0.3",
@@ -3526,6 +4070,19 @@
         "node_modules/stylis/LICENSE"
       ],
       "upstreamRepository": "https://github.com/thysultan/stylis.js"
+    },
+    {
+      "id": "thread-stream@4.2.1",
+      "packagePath": "node_modules/thread-stream",
+      "metadataPath": "node_modules/thread-stream/package.json",
+      "expectedHostVersion": "4.2.1",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "Email IMAP/MIME/HTML runtime dependency closure; conservative inventory",
+      "noticeFiles": [
+        "node_modules/thread-stream/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/mcollina/thread-stream.git"
     },
     {
       "id": "tinyexec@1.3.1",
@@ -3797,6 +4354,16 @@
       "upstreamRepository": "git://github.com/oozcitak/xmlbuilder-js.git"
     },
     {
+      "id": "Xtext xbase library 2.28.0 (elkjs embedded)",
+      "declaredLicense": "EPL-2.0",
+      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
+      "noticeFiles": [
+        "third_party/elkjs/0.9.3/xtext-xbase-lib-2.28.0-NOTICES.txt",
+        "third_party/elkjs/0.9.3/EPL-2.0.txt"
+      ],
+      "upstreamRepository": "https://github.com/eclipse-xtext/xtext/tree/v2.28.0"
+    },
+    {
       "id": "yaml@2.9.1",
       "packagePath": "node_modules/yaml",
       "metadataPath": "node_modules/yaml/package.json",
@@ -3860,66 +4427,6 @@
         "node_modules/zwitch/license"
       ],
       "upstreamRepository": "wooorm/zwitch"
-    },
-    {
-      "id": "GWT gwt-user 2.10.0 (elkjs embedded)",
-      "declaredLicense": "Apache-2.0",
-      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
-      "noticeFiles": [
-        "third_party/elkjs/0.9.3/gwt-user-2.10.0-NOTICES.txt",
-        "third_party/elkjs/0.9.3/Apache-2.0.txt"
-      ],
-      "upstreamRepository": "https://github.com/gwtproject/gwt/tree/2.10.0"
-    },
-    {
-      "id": "Guava 31.1-jre (elkjs embedded)",
-      "declaredLicense": "Apache-2.0",
-      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
-      "noticeFiles": [
-        "third_party/elkjs/0.9.3/guava-31.1-jre-NOTICES.txt",
-        "third_party/elkjs/0.9.3/Apache-2.0.txt",
-        "third_party/elkjs/0.9.3/guava-gwt-31.1-jre-NOTICES.txt"
-      ],
-      "upstreamRepository": "https://github.com/google/guava/tree/v31.1"
-    },
-    {
-      "id": "EMF-GWT emf-common 2.12.4 (elkjs embedded)",
-      "declaredLicense": "EPL-1.0 (original fixed source-file headers)",
-      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
-      "noticeFiles": [
-        "third_party/elkjs/0.9.3/emf-common-2.12.4-NOTICES.txt",
-        "third_party/elkjs/0.9.3/EPL-1.0.html"
-      ],
-      "upstreamRepository": "https://repo.maven.apache.org/maven2/com/genmymodel/emf/gwt/emf-common/2.12.4/"
-    },
-    {
-      "id": "EMF-GWT emf-ecore 2.12.4 (elkjs embedded)",
-      "declaredLicense": "EPL-1.0 (original fixed source-file headers)",
-      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
-      "noticeFiles": [
-        "third_party/elkjs/0.9.3/emf-ecore-2.12.4-NOTICES.txt",
-        "third_party/elkjs/0.9.3/EPL-1.0.html"
-      ],
-      "upstreamRepository": "https://repo.maven.apache.org/maven2/com/genmymodel/emf/gwt/emf-ecore/2.12.4/"
-    },
-    {
-      "id": "Xtext xbase library 2.28.0 (elkjs embedded)",
-      "declaredLicense": "EPL-2.0",
-      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
-      "noticeFiles": [
-        "third_party/elkjs/0.9.3/xtext-xbase-lib-2.28.0-NOTICES.txt",
-        "third_party/elkjs/0.9.3/EPL-2.0.txt"
-      ],
-      "upstreamRepository": "https://github.com/eclipse-xtext/xtext/tree/v2.28.0"
-    },
-    {
-      "id": "electron-builder installer templates 26.18.1",
-      "declaredLicense": "MIT",
-      "inclusionReason": "Declared elkjs 0.9.3 Java/GWT build dependency, with matching namespace in the published worker; conservative original-source headers, not per-class binary SBOM",
-      "noticeFiles": [
-        "third_party/installer/electron-builder-26.18.1/LICENSE"
-      ],
-      "upstreamRepository": "https://github.com/electron-userland/electron-builder"
     }
   ],
   "excludedOptionalPlatforms": [],

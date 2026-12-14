@@ -1810,7 +1810,7 @@ function buildChatRows(conversation: Conversation | undefined, batches: Delegati
 }
 
 function deliveryLabel(status?: 'sending' | 'awaiting_confirmation' | 'delivered' | 'failed') {
-  return { sending: '发送中', awaiting_confirmation: '待确认', delivered: '已送达', failed: '发送失败' }[status ?? 'delivered'];
+  return { sending: '发送中', awaiting_confirmation: '待确认', delivered: '已读', failed: '发送失败' }[status ?? 'delivered'];
 }
 
 const delegationReviewReason: Record<string, string> = {

@@ -1,4 +1,5 @@
 import { groupQueryTools, groupHistoryQuerySchema } from '../../shared/groupQuery';
+import { mailToolDefinitions, mailReadSchema, mailSearchSchema } from '../../shared/mail';
 import { withHandoffContext } from '../../shared/contextHandoff';
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -401,6 +402,11 @@ export class ClaudeCodeAdapter implements PartnerAdapter {
           tool(delegationTools[1].name, delegationTools[1].description, delegationInput.shape, input => runtimeMemoryResult(() => runtimeTools.delegation!(delegationTools[1].name, input, abortController.signal))),
           tool(delegationTools[2].name, delegationTools[2].description, delegationWaitInput.shape, input => runtimeMemoryResult(() => runtimeTools.delegation!(delegationTools[2].name, input, abortController.signal))),
         ] : []),
+        ...(runtimeTools.mail ? [
+          tool('mail_list_accounts', mailToolDefinitions[0].description, {}, input => runtimeMemoryResult(() => runtimeTools.mail!('mail_list_accounts', input))),
+          tool('mail_search', mailToolDefinitions[1].description, mailSearchSchema.shape, input => runtimeMemoryResult(() => runtimeTools.mail!('mail_search', input))),
+          tool('mail_read', mailToolDefinitions[2].description, mailReadSchema.shape, input => runtimeMemoryResult(() => runtimeTools.mail!('mail_read', input))),
+        ] : []),
         ...(runtimeTools.groupQuery ? [
           tool('asterium_list_rooms', groupQueryTools[0].description, {}, async () => ({ content: [{ type: 'text', text: await runtimeTools.groupQuery!({ action: 'list' }) }] })),
           tool('asterium_read_history', groupQueryTools[1].description, groupHistoryQuerySchema.shape, async input => {
@@ -556,7 +562,7 @@ export class ClaudeCodeAdapter implements PartnerAdapter {
             try { await assertCanonicalPathOutsideProtectedRoots(path.resolve(this.workingDirectory, value), this.protectedRoots); }
             catch { return { behavior: 'deny', message: '这是星丛受保护的资料目录，只能通过星丛的受限资料服务访问。' }; }
           }
-          if (toolName === 'mcp__asterium__asterium_list_rooms' || toolName === 'mcp__asterium__asterium_read_history') return claudeApprovalAllow(input);
+          if (toolName === 'mcp__asterium__asterium_list_rooms' || toolName === 'mcp__asterium__asterium_read_history' || ['mcp__asterium__mail_list_accounts', 'mcp__asterium__mail_search', 'mcp__asterium__mail_read'].includes(toolName)) return claudeApprovalAllow(input);
           if (toolName === 'mcp__asterium__asterium_status') return claudeApprovalAllow(input);
           if (toolName === 'mcp__asterium__asterium_automation') return claudeApprovalAllow(input); // Main separately confirms every mutation.
           if (toolName === 'mcp__asterium__mention_partner') return claudeApprovalAllow(input);
@@ -941,6 +947,7 @@ export function claudeAsteriumAllowedTools(runtimeTools: AsteriumRuntimeToolCont
   return [
     'mcp__asterium__asterium_status',
     ...(runtimeTools.groupQuery ? ['mcp__asterium__asterium_list_rooms', 'mcp__asterium__asterium_read_history'] : []),
+    ...(runtimeTools.mail ? ['mcp__asterium__mail_list_accounts', 'mcp__asterium__mail_search', 'mcp__asterium__mail_read'] : []),
     ...(runtimeTools.automation ? ['mcp__asterium__asterium_automation'] : []),
     ...(runtimeTools.mentionPartner ? ['mcp__asterium__mention_partner'] : []),
     ...(runtimeTools.task ? ['mcp__asterium__asterium_task'] : []),

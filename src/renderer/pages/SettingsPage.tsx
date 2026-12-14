@@ -37,7 +37,7 @@ import type { ProjectNotebook } from '../../shared/projectNotebook';
 type SettingsSection = 'general' | 'automations' | 'appearance' | 'partners' | 'memory' | 'capabilities' | CapabilitySettingsTab | 'archives' | 'storage' | 'about';
 function settingsDestination(pathname: string, search: string): SettingsSection {
   const query = new URLSearchParams(search), section = query.get('section');
-  if (section && ['general', 'automations', 'appearance', 'partners', 'memory', 'capabilities', 'mcp', 'skills', 'archives', 'storage', 'security', 'about'].includes(section)) return section as SettingsSection;
+  if (section && ['general', 'automations', 'appearance', 'partners', 'memory', 'capabilities', 'mcp', 'skills', 'mail', 'archives', 'storage', 'security', 'about'].includes(section)) return section as SettingsSection;
   return query.has('partner') || pathname.endsWith('/partners') ? 'partners' : 'general';
 }
 

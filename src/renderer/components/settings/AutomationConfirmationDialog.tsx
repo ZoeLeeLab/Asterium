@@ -42,6 +42,7 @@ function Confirmation({ proposal, more }: { proposal: AutomationConfirmation; mo
 function scheduleLabel(schedule: AutomationSchedule, timezone: string) {
   if (schedule.type === 'once') return new Date(schedule.at).toLocaleString('zh-CN', { timeZone: timezone, year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   if (schedule.type === 'daily') return `每天 ${schedule.time}`;
+  if (schedule.type === 'daily_times') return `每天 ${schedule.times.join('、')}`;
   if (schedule.type === 'weekly') return `每周${schedule.weekdays.map(n => '日一二三四五六'[n]).join('、')} ${schedule.time}`;
   return `每 ${schedule.minutes} 分钟`;
 }

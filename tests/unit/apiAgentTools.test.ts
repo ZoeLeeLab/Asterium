@@ -19,6 +19,16 @@ async function tempDirectory() {
 }
 
 describe('ApiAgentTools', () => {
+  it('adds email tools only to private controllers and validates arguments before their handlers', async () => {
+    const mail = vi.fn(async () => '[]'), base = { status: vi.fn(async () => '{}'), workspace: vi.fn(async () => '{}'), update: vi.fn() };
+    const tools = new ApiAgentTools(undefined, [], undefined, { ...base, mail });
+    expect(tools.definitions.map(t => t.name)).toEqual(expect.arrayContaining(['mail_list_accounts', 'mail_search', 'mail_read']));
+    await tools.execute('mail_search', { accountId: 'synthetic-mail', unread: true }, new AbortController().signal);
+    expect(mail).toHaveBeenCalledWith('mail_search', { accountId: 'synthetic-mail', unread: true });
+    await expect(tools.execute('mail_read', { accountId: 'other' }, new AbortController().signal)).rejects.toThrow('TOOL_ARGUMENT_INVALID');
+    expect(mail).toHaveBeenCalledOnce();
+    expect(new ApiAgentTools(undefined, [], undefined, base).definitions.map(t => t.name)).not.toContain('mail_read');
+  });
   it('exposes group queries only when registered and validates history before the actor-bound controller', async () => {
     const groupQuery = vi.fn(async () => '{"rooms":[]}');
     const tools = new ApiAgentTools(undefined, [], undefined, { status: vi.fn(async () => '{}'), workspace: vi.fn(async () => '{}'), update: vi.fn(), groupQuery });

@@ -4,6 +4,12 @@ import { GroupBridgeService } from './studio/GroupBridgeService';
 import { GroupBridgeHost } from './studio/GroupBridgeHost';
 import { GroupQueryService } from './studio/GroupQueryService';
 import { registerGroupBridgeIpc } from './ipc/groupBridgeIpc';
+import { registerMailIpc } from './ipc/mailIpc';
+import { MailAccountStore } from './mail/MailAccountStore';
+import { MailJobStore } from './mail/MailJobStore';
+import { MailImapClient } from './mail/MailImapClient';
+import { MailParserWorker } from './mail/MailParserWorker';
+import { MailService } from './mail/MailService';
 import { AntigravitySessionService } from './runtime/AntigravitySessionService';
 import { app, net, safeStorage, session, shell, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from 'electron';
 import { ChatGptOAuthService } from './oauth/ChatGptOAuthService';
@@ -166,7 +172,7 @@ import { WriterLeaseCoordinator } from './runtime/WriterLeaseCoordinator';
 import { ArtifactRegistry } from './security/ArtifactRegistry';
 import { BridgeCursorStore } from './security/BridgeCursorStore';
 import { ConversationAttachmentStore } from './security/ConversationAttachmentStore';
-import { API_EXTENSION_CREDENTIAL_PREFIX, CredentialStore } from './security/CredentialStore';
+import { API_EXTENSION_CREDENTIAL_PREFIX, MAIL_CREDENTIAL_PREFIX, CredentialStore } from './security/CredentialStore';
 import { PartnerWorkspaceStore } from './security/PartnerWorkspaceStore';
 import { WorkspaceGrantStore } from './security/WorkspaceGrantStore';
 import type { AppUpdateService } from './settings/AppUpdateService';
@@ -538,6 +544,34 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     get scheduler() { return restoreBackgroundServices ? automationHandles.scheduler : undefined; },
     targets: targets,
   });
+  const mailParser = new MailParserWorker(path.join(__dirname, 'mailParseWorker.js'));
+  const mail = new MailService(
+    new MailAccountStore(() => path.join(app.getPath('userData'), 'mail-accounts.v1.json'), credentials.forNamespace(MAIL_CREDENTIAL_PREFIX)),
+    new MailJobStore(() => path.join(app.getPath('userData'), 'mail-jobs.v1.sqlite')),
+    new MailImapClient(mailParser), automationStore, {
+      targets,
+      supportsPartner: id => { const p = studioRuntimeCatalog.partner(id); return Boolean(p && p.sourceMode !== 'existing_thread' && (p.runtime.kind === 'api' || (p.runtime.kind === 'local' && ['codex_cli', 'claude_code'].includes(p.runtime.adapterType)))); },
+      validConversation: async owner => { const c = await singleChatMessages.getConversation(owner.conversationId); return Boolean(c && c.partnerId === owner.partnerId && !c.isArchived && !c.isDisabled && !await conversationDeletions.isDeleted(owner.conversationId) && (!owner.sessionId || c.sessionId === owner.sessionId)); },
+      backgroundEnabled: () => restoreBackgroundServices && !useLegacyRunPath,
+      scheduler: () => restoreBackgroundServices ? automationHandles.scheduler : undefined,
+      restoreResult: async (run, summary) => {
+        const t = run.definition.target, owner = `mail-recovery:${run.id}`;
+        const lease = writerLeases.tryAcquire({ kind: 'conversation', partnerId: t.partnerId, conversationId: t.conversationId }, owner);
+        if (!lease) throw new Error('MAIL_TARGET_UNAVAILABLE');
+        try { if (!(await checkAutomation(run, owner)).available) throw new Error('MAIL_TARGET_UNAVAILABLE');
+        await singleChatMessages.upsertMessage(t.conversationId, t.partnerId, {
+          messageId: 'automation-result:' + run.id, automationRunId: run.id, authorType: 'partner', authorId: run.definition.target.partnerId, content: summary,
+          createdAt: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }), occurredAt: run.startedAt ?? new Date().toISOString(), completedAt: new Date().toISOString(), fallbackEligible: true,
+        }, t.nativeThreadId); } finally { lease.release(); }
+      },
+    },
+  );
+  const checkAutomationWithMail = async (run: import('../shared/automations').AutomationRun, owner?: string) => {
+    const check = await checkAutomation(run, owner); if (!check.available || !run.definition.managedMail) return check;
+    try { await mail.briefings.validate(run, run.mailBatchId ? await mail.jobs.get(run.mailBatchId) : undefined); return check; }
+    catch { return { available: false, reason: '邮箱授权或简报设置已变化，请重新绑定。' }; }
+  };
+  const unsubscribeMail = mail.subscribe(() => { const window = getWindow(); if (window && !window.isDestroyed()) window.webContents.send(AGENT_IPC.mailChanged); });
   const unsubscribeAutomations = automationStore.subscribe(() => { if (notifications) void automationStore.snapshot().then(snapshot => notifications.automations(snapshot.runs)).catch(() => undefined); const window = getWindow(); if (window && !window.isDestroyed()) window.webContents.send(AGENT_IPC.automationsChanged); });
   const requireSender = (event: IpcMainInvokeEvent) => {
     const window = getWindow();
@@ -665,6 +699,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   registerStudioMcpCredentialIpc(ipcMain, { projectCoordinator, studioRuntimeCatalog, studioMcpAccess, studioMcpHost, wakeReadinessChanged,
     bindSingleChat: partnerId => externalPartnerTools.bind(partnerId) }, requireSender);
   registerGroupBridgeIpc(ipcMain, groupBridgeHost, groupBridgeStartup, requireSender);
+  registerMailIpc(ipcMain, mail, requireSender);
 
   registerStudioRoundIpc(ipcMain, { studioOrchestration, contextHandoff, prepareStudioTurn, studioRooms, isStudioRoomMetadata }, requireSender);
 
@@ -678,7 +713,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   const cancelDelegation = async (id: string) => await delegationHandles.delivery?.cancelConversation(id) ?? false;
   registerAttachmentMaintenanceIpc(ipcMain, { messageAttachments, cancelDelegation, delegation }, requireSender);
   const conversationLifecycle = new ConversationLifecycleService({ cancelDelegation, writerLeases, conversationDeletions, delegation, diarySettings, diaryScheduler, memoryFallbackInventory });
-  registerConversationHistoryIpc(ipcMain, { conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory }, requireSender);
+  registerConversationHistoryIpc(ipcMain, { conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory, mail }, requireSender);
 
   const delegationToolFor = createDelegationToolHandler({
     apiConnections,
@@ -705,6 +740,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   });
   studioMcpHost.partnerTools = externalPartnerTools;
   const runtimeToolsFor = createRuntimeToolBindings({
+    mail,
     groupQueries, bridgeOwns: groupBridge.owns,
     automationAgentTools: () => automationAgentTools,
     automationHandles,
@@ -722,7 +758,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   });
   const { hooks, persistFirstSingleChatBinding, captureGuidanceSource, markAcceptedStudioSpeakingMode } = createRuntimeRunHooks({
     automationHandles,
-    checkAutomation: (run, owner) => checkAutomation(run, owner),
+    checkAutomation: (run, owner) => checkAutomationWithMail(run, owner),
     delegation,
     delegationHandles,
     delivery,
@@ -971,11 +1007,12 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   }), requireSender);
 
   const { automationAgentTools, externalAutomation } = createAutomationExecutionBridge({
+    mail,
     automationConfirmations,
     automationHandles,
     automationService,
     automationStore,
-    checkAutomation,
+    checkAutomation: checkAutomationWithMail,
     getWindow,
     projectExecutionPolicies,
     runCoordinator,
@@ -1008,7 +1045,10 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   const delegationStartup = app.whenReady().then(() => {
     if (restoreBackgroundServices && !useLegacyRunPath) delegationHandles.delivery?.start();
   });
-  const automationStartup = app.whenReady().then(() => restoreBackgroundServices ? automationHandles.scheduler!.start() : undefined).catch(() => console.error('Automation startup requires storage review; no automatic replay.'));
+  const automationStartup = app.whenReady().then(async () => { if (restoreBackgroundServices) {
+    await mail.initialize().catch(() => console.error('MAIL_STARTUP_RECOVERY_FAILED; email delivery requires review.'));
+    await automationHandles.scheduler!.start();
+  } }).catch(() => console.error('Automation startup requires storage review; no automatic replay.'));
   const unsubscribeAutomationWriters = writerLeases.subscribeAvailable(() => { if (restoreBackgroundServices) void automationHandles.scheduler?.tick(); });
   registerAutomationIpc(ipcMain, automationService, automationConfirmations, requireSender);
 
@@ -1021,6 +1061,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     automationConfirmations.dispose();
     await automationStartup;
     await automationHandles.scheduler?.dispose();
+    unsubscribeMail(); await mail.dispose(); await mailParser.dispose();
     unsubscribeAutomationWriters();
     unsubscribeAutomations();
     disposeApiConnectionProbe();

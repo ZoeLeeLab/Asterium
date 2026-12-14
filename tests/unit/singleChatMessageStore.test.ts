@@ -30,6 +30,15 @@ const snapshot = {
 };
 
 describe('SingleChatMessageStore', () => {
+  it('checks an expected native binding inside the write and leaves ordinary managed writes unchanged', async () => {
+    const { store } = await setup(); await store.sync([{ ...snapshot, sessionId: 'synthetic-original' }]);
+    const message = { messageId: 'mail-result', authorType: 'partner' as const, authorId: snapshot.partnerId, content: '合成简报', createdAt: '10:04' };
+    await expect(store.upsertMessage(snapshot.conversationId, snapshot.partnerId, message, 'different-thread')).rejects.toThrow('THREAD_CHANGED');
+    await store.upsertMessage(snapshot.conversationId, snapshot.partnerId, message, 'synthetic-original');
+    expect((await store.getConversation(snapshot.conversationId))?.messages.filter(m => m.messageId === message.messageId)).toHaveLength(1);
+    await store.sync([{ ...snapshot, sessionId: 'synthetic-original', isArchived: true }]);
+    await expect(store.upsertMessage(snapshot.conversationId, snapshot.partnerId, { ...message, messageId: 'mail-late' }, 'synthetic-original')).rejects.toThrow('THREAD_CHANGED');
+  });
   it('keeps a Main-owned delegation reply when an older renderer snapshot arrives', async () => {
     const { store } = await setup();
     await store.sync([snapshot]);

@@ -11,8 +11,10 @@ import type { NativeThreadBindingStore } from '../studio/NativeThreadBindingStor
 import type { PartnerDiarySettingsStore } from '../diary/PartnerDiarySettingsStore';
 import type { PartnerDiaryScheduler } from '../diary/PartnerDiaryScheduler';
 import type { MemoryFallbackInventory } from '../memory/fallback/MemoryFallbackInventory';
+import type { MailService } from '../mail/MailService';
 
 interface ConversationHistoryDependencies {
+  mail?: Pick<MailService, 'onConversationUnavailable'>;
   conversationLifecycle: Pick<ConversationLifecycleService, 'delete'>;
   conversationDeletions: Pick<ConversationDeletionService, 'listDeletedIds' | 'isDeleted'>;
   singleChatHistory: Pick<SingleChatHistoryStore, 'open' | 'openRecent' | 'initialize' | 'previewSnapshotCleanup' | 'clearSnapshots' | 'readPage' | 'readToolOutput' | 'search' | 'write' | 'isActive'>;
@@ -25,13 +27,15 @@ interface ConversationHistoryDependencies {
 
 export function registerConversationHistoryIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
-  { conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory }: ConversationHistoryDependencies,
+  { conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory, mail }: ConversationHistoryDependencies,
   requireSender: (event: IpcMainInvokeEvent) => BrowserWindow,
 ) {
   ipcMain.handle(AGENT_IPC.conversationDelete, async (event, value: unknown) => {
     requireSender(event);
     const request = assertConversationDeleteRequest(value);
-    return conversationLifecycle.delete(request);
+    const result = await conversationLifecycle.delete(request);
+    void mail?.onConversationUnavailable(request.conversationId).catch(() => console.error('MAIL_TARGET_RECONCILE_FAILED'));
+    return result;
   });
   ipcMain.handle(AGENT_IPC.conversationListDeleted, async (event) => {
     requireSender(event);
@@ -117,6 +121,9 @@ export function registerConversationHistoryIpc(
     }
     const changes = value.changes.filter(change => !deleted.has(change.conversationId));
     await singleChatHistory.write({ ...value, changes });
+    for (const change of changes) if (!change.metadataOnCreateOnly && (change.metadata?.isArchived || change.metadata?.isDisabled)) {
+      void mail?.onConversationUnavailable(change.conversationId).catch(() => console.error('MAIL_TARGET_RECONCILE_FAILED'));
+    }
     if (changes.some(change => change.busy === false && (change.upsert.length || change.remove.length))) {
       void memoryFallbackInventory.refresh().catch(() => undefined);
     }
@@ -129,6 +136,9 @@ export function registerConversationHistoryIpc(
     if (await singleChatHistory.isActive()) return;
     assertSingleChatConversationSnapshots(value);
     await singleChatMessages.sync(value);
+    for (const conversation of value) if (conversation.isArchived || conversation.isDisabled) {
+      void mail?.onConversationUnavailable(conversation.conversationId).catch(() => console.error('MAIL_TARGET_RECONCILE_FAILED'));
+    }
     await diarySettings.reconcileSources(); await diaryScheduler.changed();
     await memoryFallbackInventory.refresh();
   });

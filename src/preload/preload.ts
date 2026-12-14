@@ -55,6 +55,22 @@ contextBridge.exposeInMainWorld('asteriumStudioWake', {
   control: (partnerId, action, triggerId) => ipcRenderer.invoke(AGENT_IPC.studioWakeControl, { partnerId, action, triggerId }),
 } satisfies import('../shared/studioWakeControl').AsteriumStudioWakeApi);
 
+contextBridge.exposeInMainWorld('asteriumMail', {
+  get: () => ipcRenderer.invoke(AGENT_IPC.mailGet),
+  saveAccount: input => ipcRenderer.invoke(AGENT_IPC.mailSaveAccount, input),
+  saveSetup: input => ipcRenderer.invoke(AGENT_IPC.mailSaveSetup, input),
+  testAccount: input => ipcRenderer.invoke(AGENT_IPC.mailTestAccount, input),
+  removeAccount: id => ipcRenderer.invoke(AGENT_IPC.mailRemoveAccount, id),
+  resyncAccount: id => ipcRenderer.invoke(AGENT_IPC.mailResyncAccount, id),
+  saveBriefing: input => ipcRenderer.invoke(AGENT_IPC.mailSaveBriefing, input),
+  removeBriefing: id => ipcRenderer.invoke(AGENT_IPC.mailRemoveBriefing, id),
+  checkNow: id => ipcRenderer.invoke(AGENT_IPC.mailCheckNow, id),
+  controlJob: (id, action) => ipcRenderer.invoke(AGENT_IPC.mailControlJob, id, action),
+  search: input => ipcRenderer.invoke(AGENT_IPC.mailSearch, input),
+  read: input => ipcRenderer.invoke(AGENT_IPC.mailRead, input),
+  onChanged: listener => { const handler = () => listener(); ipcRenderer.on(AGENT_IPC.mailChanged, handler); return () => ipcRenderer.removeListener(AGENT_IPC.mailChanged, handler); },
+} satisfies import('../shared/mail').AsteriumMailApi);
+
 contextBridge.exposeInMainWorld('asteriumGroupBridge', {
   status: () => ipcRenderer.invoke(AGENT_IPC.groupBridgeStatus),
   configure: configuration => ipcRenderer.invoke(AGENT_IPC.groupBridgeConfigure, configuration),

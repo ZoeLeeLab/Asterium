@@ -19,6 +19,8 @@ The collection is configured as an extra resource for future application builds.
 
 ## Desktop runtime dependencies
 
+The email development increment pins ImapFlow 2.12.4 (MIT), PostalMime 4.2.1 (MIT-0), and html-to-text 10.0.1 (MIT). Its resolved dependency closure is included in the collected inventory; the MIT option is selected for `@zone-eu/mailsplit`. Original license bytes, paths and hashes are recorded in the manifest. This does not change any existing release-clearance limitations.
+
 The collected texts cover React and React DOM, React Router, React Markdown, remark-gfm and their resolved dependency closure; Mermaid and its diagram/layout dependencies; Lucide; Mammoth; PDF.js; SheetJS; the PPTX renderer; MCP; YAML; Zod; and other entries identified in the manifest. Original terms remain applicable.
 
 - Lucide's complete license text includes both its ISC notice and the MIT notice for Feather-derived icons. Both are retained.

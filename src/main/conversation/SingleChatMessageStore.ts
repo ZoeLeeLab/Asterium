@@ -66,12 +66,16 @@ export class SingleChatMessageStore {
     return conversation?.messages.filter((message) => message.occurredAt && message.occurredAt >= from && message.occurredAt <= to) ?? [];
   }
 
-  async upsertMessage(conversationId: string, partnerId: string, message: SingleChatConversationSnapshot['messages'][number]) {
+  async upsertMessage(conversationId: string, partnerId: string, message: SingleChatConversationSnapshot['messages'][number], expectedThreadId?: string) {
     assertSingleChatConversationSnapshots([{ conversationId, partnerId, messages: [message] }]);
-    if (await this.history?.upsertManagedMessage(conversationId, partnerId, fromIndexedMessage(message))) return;
+    if (this.history) {
+      if (await this.history.upsertManagedMessage(conversationId, partnerId, fromIndexedMessage(message), expectedThreadId)) return;
+      if (expectedThreadId !== undefined) throw new Error('SINGLE_CHAT_THREAD_CHANGED');
+    }
     await this.storage.runExclusive(async () => {
       const value = await this.storage.readNow();
       const current = value.conversations[conversationId];
+      if (expectedThreadId !== undefined && (!current || current.sessionId !== expectedThreadId || current.isArchived || current.isDisabled)) throw new Error('SINGLE_CHAT_THREAD_CHANGED');
       if (current && current.partnerId !== partnerId) throw new Error('SINGLE_CHAT_MESSAGE_INDEX_INVALID');
       const messages = [...(current?.messages ?? [])];
       const index = messages.findIndex((item) => item.messageId === message.messageId);

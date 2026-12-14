@@ -1,4 +1,5 @@
 import { groupQueryTools, groupHistoryQuerySchema } from '../../shared/groupQuery';
+import { mailToolDefinitions, mailToolNames } from '../../shared/mail';
 import { codexHistoryMessageId, visibleNativeUserText, type CodexHistoryHit, type CodexHistoryPage, type CodexHistorySearchPage, type CodexHistorySearchRequest } from '../../shared/codexHistory';
 import { normalizeHistoryQuery, searchableHistoryText } from '../../shared/historySearchText';
 import { SINGLE_CHAT_SEARCH_SIZE } from '../../shared/singleChatHistory';
@@ -997,6 +998,10 @@ export class CodexCliAdapter implements PartnerAdapter {
               if (!runtimeTools.groupQuery) throw new Error('ASTERIUM_GROUP_QUERY_UNAVAILABLE');
               content = await runtimeTools.groupQuery(toolName === 'asterium_list_rooms' ? { action: 'list' } : { action: 'history', ...groupHistoryQuerySchema.parse(args) });
             }
+            else if ((mailToolNames as readonly string[]).includes(toolName)) {
+              if (!runtimeTools.mail) throw new Error('MAIL_ACCESS_DENIED');
+              content = await runtimeTools.mail(toolName, args);
+            }
             else if (toolName === 'asterium_status') content = await runtimeTools.status(text(args.key) as AsteriumStatusKey);
             else if (toolName === 'asterium_automation') {
               if (!runtimeTools.automation) throw new Error('AUTOMATION_TOOL_UNAVAILABLE');
@@ -1384,6 +1389,7 @@ export function asteriumDynamicTools(runtimeTools: AsteriumRuntimeToolController
   return [
     deliverFileDynamicTool(),
     ...(runtimeTools.groupQuery ? groupQueryTools.map(tool => ({ name: tool.name, description: tool.description, inputSchema: tool.parameters })) : []),
+    ...(runtimeTools.mail ? mailToolDefinitions.map(tool => ({ name: tool.name, description: tool.description, inputSchema: tool.parameters })) : []),
     ...(runtimeTools.automation ? [{ name: 'asterium_automation', description: AUTOMATION_TOOL_DESCRIPTION, inputSchema: automationToolJsonSchema }] : []),
     {
       name: 'asterium_status',
