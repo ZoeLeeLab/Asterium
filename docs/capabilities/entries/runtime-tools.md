@@ -56,7 +56,12 @@
     "src/shared/delegationDocuments.ts",
     "src/main/runtime/SessionMaintenanceRuntime.ts",
     "src/main/runtime/ExistingThreadService.ts",
-    "src/main/studio/StudioTurnRuntime.ts"
+    "src/main/studio/StudioTurnRuntime.ts",
+    "src/shared/mail.ts",
+    "src/main/mail/MailAccessService.ts",
+    "src/main/mail/MailImapClient.ts",
+    "src/main/mail/MailParserWorker.ts",
+    "src/main/mail/mailParseWorker.ts"
   ],
   "tests": [
     "tests/unit/asteriumRuntimeTools.test.ts",
@@ -95,7 +100,10 @@
     "tests/unit/singleChatMessageStore.test.ts",
     "tests/renderer/Phase6RunHistoryIntegration.test.tsx",
     "tests/renderer/ExistingPartnerReview.test.tsx",
-    "tests/unit/localRuntimeResolver.test.ts"
+    "tests/unit/localRuntimeResolver.test.ts",
+    "tests/unit/mail.test.ts",
+    "tests/unit/mailTransport.test.ts",
+    "tests/mail-worker-smoke.mjs"
   ],
   "docs": [
     "docs/capabilities/schema.md",
@@ -108,9 +116,11 @@
     "docs/delegation-integration-verification-20261124.md",
     "docs/agent-ipc-final-service-extraction.md",
     "docs/agent-ipc-final-service-granularity.md",
-    "docs/agent-ipc-final-service-verification-20261124.md"
+    "docs/agent-ipc-final-service-verification-20261124.md",
+    "docs/mail-connections.md",
+    "docs/mail-implementation.md"
   ],
-  "lastVerifiedCommit": "913bb07a691cb034ffa8727d4908bf901ac7061e"
+  "lastVerifiedCommit": "710d4d0cd01a949a29d9aa51e0aec39399f85f54"
 }
 ---
 
@@ -162,6 +172,6 @@ Markdown 复核阶段的代码提交为 `a8c1a7838c732fa834d23cc463dff39d393f44c
 最终业务辅助逻辑收尾的源码与合成回归核验绑定 `4ed57df4cab29444a48ad9f8b128e1dbc0ad5045`。模块归属与颗粒度审查见新增文档；既有工具、权限、协议和界面行为保持不变。该核验不扩展真实服务验收范围。
 
 
-## 邮箱接入源码增量（2026-12-14，未提交）
+## 邮箱接入源码增量（2026-12-14，本地已提交，未发布）
 
-当前邮箱任务分支新增 QQ／163 只读查询、单聊伙伴授权和托管邮件提醒。Codex 仅在新线程注册新增查询工具，旧线程可通过程序预取接收提醒；Claude Code 与直连伙伴沿用现有注册路径。Antigravity、接回伙伴、群聊和工作室不开放邮箱工具。每个邮箱独立设置提醒，一位伙伴负责定时提醒，其他获授权伙伴仍可按需查信；选择接收对话和时间后保存即生效，页面告知相应模型额度。未授权伙伴时不查信或提醒，不改变原生登录、线程与权限规则。此增量尚未绑定代码提交，以上 lastVerifiedCommit 只说明先前核验范围，不代表新增邮箱功能已在旧提交中存在。模块、合成验证与待真实验收项见 [邮箱实施记录](../../mail-implementation.md) 和 [邮箱使用说明](../../mail-connections.md)。
+当前邮箱任务分支新增 QQ／163 只读查询、单聊伙伴授权和托管邮件提醒。Codex 仅在新线程注册新增查询工具，旧线程可通过程序预取接收提醒；Claude Code 与直连伙伴沿用现有注册路径。Antigravity、接回伙伴、群聊和工作室不开放邮箱工具。每个邮箱独立设置提醒，一位伙伴负责定时提醒，其他获授权伙伴仍可按需查信；选择接收对话和时间后保存即生效，页面告知相应模型额度。未授权伙伴时不查信或提醒，不改变原生登录、线程与权限规则。本轮新增能力已核验并绑定已存在的代码提交 `710d4d0cd01a949a29d9aa51e0aec39399f85f54`；真实邮箱、伙伴主动提醒和安装包仍分别待验收，不沿用此前候选的结论。模块、合成验证与待真实验收项见 [邮箱实施记录](../../mail-implementation.md) 和 [邮箱使用说明](../../mail-connections.md)。

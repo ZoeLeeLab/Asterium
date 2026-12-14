@@ -82,7 +82,14 @@
     "src/renderer/components/settings/CapabilityConfigurationCards.tsx",
     "src/renderer/components/settings/CapabilityConfigurationDetail.tsx",
     "src/renderer/components/settings/partnerBuiltInCapabilities.ts",
-    "src/renderer/components/layout/WorkspaceShortcuts.tsx"
+    "src/renderer/components/layout/WorkspaceShortcuts.tsx",
+    "src/shared/mail.ts",
+    "src/main/ipc/mailIpc.ts",
+    "src/main/mail/MailAccountStore.ts",
+    "src/main/mail/MailService.ts",
+    "src/renderer/components/settings/mail/MailSettingsView.tsx",
+    "src/renderer/components/settings/mail/MailAccountEditor.tsx",
+    "src/renderer/components/settings/mail/MailPartnerSettings.tsx"
   ],
   "tests": [
     "tests/unit/generalSettings.test.ts",
@@ -127,7 +134,10 @@
     "tests/renderer/WorkspaceShortcuts.test.tsx",
     "tests/renderer/SettingsPage.test.tsx",
     "tests/renderer/McpSettingsView.test.tsx",
-    "tests/renderer/SkillSettingsView.test.tsx"
+    "tests/renderer/SkillSettingsView.test.tsx",
+    "tests/renderer/MailSettingsView.test.tsx",
+    "tests/mail-browser.mjs",
+    "tests/mail-desktop-smoke.mjs"
   ],
   "docs": [
     "docs/release-status.md",
@@ -152,9 +162,11 @@
     "docs/startup-responsiveness.md",
     "docs/startup-window-handoff.md",
     "docs/ui-guidelines.md",
-    "docs/releases/0.1.0-beta.10.md"
+    "docs/releases/0.1.0-beta.10.md",
+    "docs/mail-connections.md",
+    "docs/mail-implementation.md"
   ],
-  "lastVerifiedCommit": "c08634164d323a68ca5cf207cbbfa6573419812c"
+  "lastVerifiedCommit": "710d4d0cd01a949a29d9aa51e0aec39399f85f54"
 }
 ---
 
@@ -285,6 +297,6 @@ Beta.11 提醒规则核验绑定已存在的代码提交 `fae8666be58805069dbd4d
 增量设置保存核验绑定代码提交 `c08634164d323a68ca5cf207cbbfa6573419812c`：迁移默认值只用于读取存量设置，增量修改仅合入显式字段。新增回归覆盖选择系统通知和关闭更新后，再改审批开关、快捷键并重新读取，原有选择保持不变。相关 21 项测试通过，完整冻结候选检查另记。
 
 
-## 邮箱接入源码增量（2026-12-14，未提交）
+## 邮箱接入源码增量（2026-12-14，本地已提交，未发布）
 
-当前邮箱任务分支新增 QQ／163 只读查询、单聊伙伴授权和托管邮件提醒。Codex 仅在新线程注册新增查询工具，旧线程可通过程序预取接收提醒；Claude Code 与直连伙伴沿用现有注册路径。Antigravity、接回伙伴、群聊和工作室不开放邮箱工具。每个邮箱独立设置提醒，一位伙伴负责定时提醒，其他获授权伙伴仍可按需查信；选择接收对话和时间后保存即生效，页面告知相应模型额度。未授权伙伴时不查信或提醒，不改变原生登录、线程与权限规则。此增量尚未绑定代码提交，以上 lastVerifiedCommit 只说明先前核验范围，不代表新增邮箱功能已在旧提交中存在。模块、合成验证与待真实验收项见 [邮箱实施记录](../../mail-implementation.md) 和 [邮箱使用说明](../../mail-connections.md)。
+当前邮箱任务分支新增 QQ／163 只读查询、单聊伙伴授权和托管邮件提醒。Codex 仅在新线程注册新增查询工具，旧线程可通过程序预取接收提醒；Claude Code 与直连伙伴沿用现有注册路径。Antigravity、接回伙伴、群聊和工作室不开放邮箱工具。每个邮箱独立设置提醒，一位伙伴负责定时提醒，其他获授权伙伴仍可按需查信；选择接收对话和时间后保存即生效，页面告知相应模型额度。未授权伙伴时不查信或提醒，不改变原生登录、线程与权限规则。本轮新增能力已核验并绑定已存在的代码提交 `710d4d0cd01a949a29d9aa51e0aec39399f85f54`；真实邮箱、伙伴主动提醒和安装包仍分别待验收，不沿用此前候选的结论。模块、合成验证与待真实验收项见 [邮箱实施记录](../../mail-implementation.md) 和 [邮箱使用说明](../../mail-connections.md)。
