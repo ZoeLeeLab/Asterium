@@ -6,6 +6,7 @@ import { StudioMcpSettings } from './StudioMcpSettings';
 import { StudioWakeSettings } from './StudioWakeSettings';
 import { GroupBridgeSettings } from './GroupBridgeSettings';
 import { WebSearchSecurityView } from './WebSearchSecurityView';
+import { QQSettingsView } from './qq/QQSettingsView';
 import { MailSettingsView } from './mail/MailSettingsView';
 
 export function CapabilityConfigurationDetail({ configuration, partners, onDirtyChange, onOpen }: {
@@ -28,6 +29,7 @@ export function CapabilityConfigurationDetail({ configuration, partners, onDirty
     : <p>请在星丛桌面应用中配置群聊连接。</p>;
   if (configuration.kind === 'partner-tools') return <StudioMcpSettings partners={partners} mode="single" onOpenService={() => onOpen?.({ kind: 'studio-service' })} />;
   if (configuration.kind === 'studio-service') return <StudioMcpSettings partners={partners} mode="service" onDirtyChange={onDirtyChange} />;
+  if (configuration.kind === 'qq') return <QQSettingsView onDirtyChange={onDirtyChange} />;
   if (configuration.kind === 'mail') return <MailSettingsView partners={partners} onDirtyChange={onDirtyChange} />;
   switch (configuration.provider) {
     case 'brave': return <WebSearchSecurityView onDirtyChange={onDirtyChange} />;

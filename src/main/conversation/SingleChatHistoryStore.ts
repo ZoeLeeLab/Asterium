@@ -331,11 +331,11 @@ export class SingleChatHistoryStore {
         ? current.messages.get(message.id)
         : await this.withIndex(manifest.generation, index => index.message(conversationId, message.id))
           .catch(async () => (await this.readLog(conversationId)).messages.get(message.id));
-      if (existing && !message.automation && !message.delegationBatchId) return true;
+      if (existing && !message.automation && !message.delegationBatchId && !message.channelJobId) return true;
       await this.append(conversationId, current, {
-        type: 'checkpoint', upsert: [{ ...existing, ...message, ...(message.delegationBatchId ? { timeline: undefined } : {}), automation: existing?.automation ?? message.automation }], remove: [],
+        type: 'checkpoint', upsert: [{ ...existing, ...message, ...(message.delegationBatchId || message.channelJobId ? { timeline: undefined } : {}), automation: existing?.automation ?? message.automation }], remove: [],
       });
-      if (message.delegationBatchId) {
+      if (message.delegationBatchId || message.channelJobId) {
         this.delegationReplies.set(conversationId + '\0' + message.id, structuredClone(message));
         while (this.delegationReplies.size > 64) this.delegationReplies.delete(this.delegationReplies.keys().next().value!);
       }

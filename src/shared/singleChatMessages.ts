@@ -5,6 +5,7 @@ export interface SingleChatIndexedMessage {
   automationRunId?: string;
   /** Main-owned continuation reply, preserved when the renderer resyncs. */
   delegationBatchId?: string;
+  channelJobId?: string;
   authorType: 'user' | 'partner';
   authorId: string;
   content: string;
@@ -54,6 +55,7 @@ export function assertSingleChatConversationSnapshots(value: unknown): asserts v
         || typeof message.content !== 'string' || !hasText(message.createdAt)
         || (message.occurredAt !== undefined && !isMessageTimestamp(message.occurredAt))
         || (message.completedAt !== undefined && !isMessageTimestamp(message.completedAt))
+        || (message.channelJobId !== undefined && (!hasText(message.channelJobId) || message.channelJobId.length > 256))
         || (message.fallbackEligible !== undefined && typeof message.fallbackEligible !== 'boolean')) throw new Error('SINGLE_CHAT_MESSAGE_INDEX_INVALID');
       messages.add(message.messageId);
     }

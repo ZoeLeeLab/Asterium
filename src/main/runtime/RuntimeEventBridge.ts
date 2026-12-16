@@ -13,6 +13,8 @@ import type { StudioRuntimeCatalog } from '../studio/StudioRuntimeCatalog';
 import type { SessionCommandService } from './SessionCommandService';
 
 interface Dependencies {
+  channelOwns?: (clientMessageId: string) => boolean;
+  channelEvent?: (event: PartnerEvent) => void;
   automationConfirmations: AutomationConfirmations;
   automationHandles: { runtime?: AutomationRuntime };
   getWindow: () => BrowserWindow | null;
@@ -53,6 +55,10 @@ export function createRuntimeEventBridge(dependencies: Dependencies) {
         source: observed.source,
         observedAt: observed.observedAt,
       }).catch(() => undefined);
+    }
+    if ('clientMessageId' in event && dependencies.channelOwns?.(event.clientMessageId)) {
+      if (event.type !== 'message.delivery') dependencies.channelEvent?.(event);
+      return;
     }
     const window = getWindow();
     if (window && !window.isDestroyed()) {

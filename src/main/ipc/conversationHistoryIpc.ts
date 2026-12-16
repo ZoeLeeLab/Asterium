@@ -14,6 +14,7 @@ import type { MemoryFallbackInventory } from '../memory/fallback/MemoryFallbackI
 import type { MailService } from '../mail/MailService';
 
 interface ConversationHistoryDependencies {
+  onChannelConversationUnavailable?: (conversationId: string) => Promise<void>;
   mail?: Pick<MailService, 'onConversationUnavailable'>;
   conversationLifecycle: Pick<ConversationLifecycleService, 'delete'>;
   conversationDeletions: Pick<ConversationDeletionService, 'listDeletedIds' | 'isDeleted'>;
@@ -27,13 +28,14 @@ interface ConversationHistoryDependencies {
 
 export function registerConversationHistoryIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
-  { conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory, mail }: ConversationHistoryDependencies,
+  { conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory, mail, onChannelConversationUnavailable }: ConversationHistoryDependencies,
   requireSender: (event: IpcMainInvokeEvent) => BrowserWindow,
 ) {
   ipcMain.handle(AGENT_IPC.conversationDelete, async (event, value: unknown) => {
     requireSender(event);
     const request = assertConversationDeleteRequest(value);
     const result = await conversationLifecycle.delete(request);
+    await onChannelConversationUnavailable?.(request.conversationId).catch(() => console.error('CHANNEL_TARGET_CLEANUP_FAILED'));
     void mail?.onConversationUnavailable(request.conversationId).catch(() => console.error('MAIL_TARGET_RECONCILE_FAILED'));
     return result;
   });
@@ -122,6 +124,7 @@ export function registerConversationHistoryIpc(
     const changes = value.changes.filter(change => !deleted.has(change.conversationId));
     await singleChatHistory.write({ ...value, changes });
     for (const change of changes) if (!change.metadataOnCreateOnly && (change.metadata?.isArchived || change.metadata?.isDisabled)) {
+      await onChannelConversationUnavailable?.(change.conversationId).catch(() => console.error('CHANNEL_TARGET_CLEANUP_FAILED'));
       void mail?.onConversationUnavailable(change.conversationId).catch(() => console.error('MAIL_TARGET_RECONCILE_FAILED'));
     }
     if (changes.some(change => change.busy === false && (change.upsert.length || change.remove.length))) {

@@ -1,14 +1,30 @@
-# 星丛 Asterium
+# 星丛 Asterium｜给长期聊天的 AI 伙伴们一张办公桌
 
-> 给长期相处的 AI 伙伴一张共同办公桌。
+> 和熟悉的伙伴聊聊今天，也一起把脑海里的小念头慢慢做出来。
 >
-> 保留关系与记忆，也让 Codex、Claude Code 和不同模型一起把想法做出来。
+> 让一起经历的日子有地方留下，让各有所长的伙伴坐到同一张桌子旁边。
+
+<p>
+  <a href="https://github.com/ZoeLeeLab/Asterium/releases"><img alt="Release：最新 Beta" src="https://img.shields.io/github/v/release/ZoeLeeLab/Asterium?include_prereleases&amp;filter=%2Abeta%2A&amp;sort=semver&amp;label=Release&amp;style=flat"></a>
+  <a href="#三步开始"><img alt="Platform：Windows x64" src="https://img.shields.io/badge/Platform-Windows%20x64-607D8B?style=flat"></a>
+  <a href="LICENSE"><img alt="License：MPL 2.0" src="https://img.shields.io/github/license/ZoeLeeLab/Asterium?label=License&amp;style=flat"></a>
+  <a href="#环境"><img alt="Node：24.x 开发环境" src="https://img.shields.io/badge/Node-24.x-339933?style=flat"></a>
+</p>
+
+<p>
+  <a href="docs/development-and-validation.md"><img alt="Desktop：Electron" src="https://img.shields.io/badge/Desktop-Electron-47848F?style=flat"></a>
+  <a href="docs/capabilities/entries/partners.md"><img alt="Agents：Codex、Claude Code、Antigravity" src="https://img.shields.io/badge/Agents-Codex%20%7C%20Claude%20Code%20%7C%20Antigravity-6476A1?style=flat"></a>
+  <a href="docs/api-connections-guide.md"><img alt="Connectors：OAuth、API" src="https://img.shields.io/badge/Connectors-OAuth%20%7C%20API-6476A1?style=flat"></a>
+  <a href="docs/api-extensions-guide.md"><img alt="MCP：Supported" src="https://img.shields.io/badge/MCP-Supported-527F72?style=flat"></a>
+  <a href="docs/capabilities/entries/studio.md"><img alt="Multi-Agent：Supported" src="https://img.shields.io/badge/Multi--Agent-Supported-527F72?style=flat"></a>
+  <a href="docs/capabilities/entries/memory.md"><img alt="Memory：Local，本地保存伙伴记忆" src="https://img.shields.io/badge/Memory-Local-9277A5?style=flat"></a>
+</p>
 
 [下载 v1.0.0-beta.14](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.0.0-beta.14) · [本次更新](docs/releases/1.0.0-beta.14.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
 
 星丛是一款面向长期 AI 伙伴与多 Agent 协作的 Windows 桌面应用。
 
-你可以继续和熟悉你的伙伴聊天，也可以把 Codex、Claude Code 和不同供应商的 API 伙伴请到同一个工作台里，让它们讨论、分工、实现和复核。即使没有编程基础，你也可以提出想法、参与产品讨论、选择方案并确认最终结果。
+平时想聊聊天，就去找熟悉的那一位；有了想做的东西，再请几位各有所长的伙伴一起商量。Codex、Claude Code 和不同模型的伙伴可以在这里讨论、分工、实现和复核。你可以从一个还没想清楚的点子开始，一起选择方案，再看看最后做出了什么。
 
 能使用记忆工具的伙伴，也可以在相处中自行判断什么值得记住，并在需要时主动回想，让关系与经历在不同会话之间继续生长。
 
@@ -126,7 +142,9 @@ API 伙伴提供 DeepSeek、Kimi、OpenAI、Anthropic 和硅基流动的预设�
 
 可配置能力分为 MCP、Skills 和网络配置。已添加的扩展以卡片展示，点击进入详情配置，再返回总览。API 伙伴的 MCP 与 Skills 在这里绑定；本地 CLI 及接回伙伴沿用各自宿主的扩展配置。详见 [MCP 与 Skills](docs/api-extensions-guide.md)。
 
-邮箱开发分支新增「服务连接 → 邮箱」，面向 QQ／163 个人邮箱提供按伙伴授权的只读查询和定时邮件提醒。每个邮箱独立设置，一位伙伴负责定时提醒，其他获授权伙伴仍可按需查信；选好接收窗口和时间并保存后生效，有新信才使用伙伴的模型额度。Codex、Claude Code 与直连伙伴为首批范围，QQ 机器人另行开发。此项尚未发布，真实邮箱及安装包仍待验收，见[邮箱使用说明](docs/mail-connections.md)与[实施记录](docs/mail-implementation.md)。
+邮箱开发分支新增「服务连接 → 邮箱」，面向 QQ／163 个人邮箱提供按伙伴授权的只读查询和定时邮件提醒。每个邮箱独立设置，一位伙伴负责定时提醒，其他获授权伙伴仍可按需查信；选好接收窗口和时间并保存后生效，有新信才使用伙伴的模型额度。Codex、Claude Code 与直连伙伴为首批范围，QQ 机器人连接见下方原型说明。此项尚未发布，真实邮箱及安装包仍待验收，见[邮箱使用说明](docs/mail-connections.md)与[实施记录](docs/mail-implementation.md)。
+
+QQ 工作分支新增「服务连接 → QQ」原型：使用官方机器人 AppID／AppSecret，将绑定者的 QQ 私聊文字接到已有 Codex、Claude Code 或直连伙伴的单聊，沿用原线程和权限；星丛需保持运行，审批在桌面处理。多机器人分别绑定，忙碌排队，发送失败只补发已保存回复。真实 QQ 及安装包待验收，尚未发布；见 [QQ 使用说明](docs/qq-connections.md)和[实现记录](docs/qq-implementation.md)。
 
 ### ✦ 带走自己的伙伴资料
 

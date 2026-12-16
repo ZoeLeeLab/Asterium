@@ -8,6 +8,24 @@ import { AGENT_PROTOCOL_VERSION, CODEX_NATIVE_TOOL_PROTOCOL_VERSION } from '../.
 import { ASTERIUM_USER_ID } from '../../src/shared/identity';
 
 describe('prototypeReducer', () => {
+  it('shows QQ activity once in the bound single chat without changing the selected conversation', () => {
+    let state = createTestState(); const chat = state.conversations[0];
+    state.conversations[0] = { ...chat, sessionId: 'synthetic-qq-thread' };
+    const selected = state.activeConversationId;
+    const activity: import('../../src/shared/qq').QQActivity = {
+      jobId: 'synthetic-qq-job', target: { partnerId: chat.partnerId, conversationId: chat.id, sourceMode: 'api_partner', nativeThreadId: 'synthetic-qq-thread', bindingGeneration: 1 },
+      source: { messageId: 'synthetic-qq-user', authorType: 'user', authorId: ASTERIUM_USER_ID, content: '合成问题', createdAt: '09:00' },
+      event: { protocolVersion: AGENT_PROTOCOL_VERSION, type: 'session.bound', isNew: false, eventId: 'synthetic-bound', runId: 'synthetic-qq-run', sessionId: 'synthetic-qq-thread', clientMessageId: 'qq:synthetic-qq-job', connectionSource: 'api_partner', partnerId: chat.partnerId, conversationId: chat.id, sequence: 1, occurredAt: new Date().toISOString() },
+    };
+    state = prototypeReducer(state, { type: 'qqEvent', activity });
+    activity.event = { ...activity.event, type: 'text.delta', eventId: 'synthetic-text', sequence: 2, text: '合成回复' };
+    state = prototypeReducer(state, { type: 'qqEvent', activity }); state = prototypeReducer(state, { type: 'qqEvent', activity });
+    expect(state.activeConversationId).toBe(selected);
+    expect(state.conversations[0].messages.filter(m => m.id === 'synthetic-qq-user')).toHaveLength(1);
+    expect(state.conversations[0].messages.at(-1)).toMatchObject({ content: '合成回复', channelJobId: 'synthetic-qq-job' });
+    const unchanged = prototypeReducer(state, { type: 'qqEvent', activity: { ...activity, target: { ...activity.target, nativeThreadId: 'wrong-thread' } } });
+    expect(unchanged).toBe(state);
+  });
   it('keeps an API tool running until its real completion, then splits at the ordered guidance boundary', () => {
     let state = createTestState(); const chat = state.conversations[0];
     const apiPartner = state.partners.find((partner) => partner.sourceMode === 'api_partner')!;

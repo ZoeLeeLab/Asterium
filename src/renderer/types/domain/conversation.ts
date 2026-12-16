@@ -29,6 +29,7 @@ export interface MessageQuote {
 
 export interface Message {
   delegationBatchId?: string;
+  channelJobId?: string;
   automation?: { automationId: string; runId: string; name: string };
   id: string;
   authorId: string;

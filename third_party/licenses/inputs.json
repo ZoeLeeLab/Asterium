@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceReviewDate": "2026-12-14",
+  "sourceReviewDate": "2026-12-15",
   "scope": "Production bundle tracing preparation baseline plus retained conservative runtime/peer closure, upstream prebundled notices and vendored/installer texts. Claude Agent SDK dependency removed; not an exact binary SBOM. Project-owned code is separately MPL-2.0; this corpus does not grant project rights or certify release clearance.",
   "components": [
     {
@@ -226,6 +226,19 @@
         "node_modules/@selderee/plugin-htmlparser2/LICENSE"
       ],
       "upstreamRepository": "git+https://github.com/mxxii/selderee.git"
+    },
+    {
+      "id": "@tencent-connect/qqbot-nodejs@1.1.0",
+      "packagePath": "node_modules/@tencent-connect/qqbot-nodejs",
+      "metadataPath": "node_modules/@tencent-connect/qqbot-nodejs/package.json",
+      "expectedHostVersion": "1.1.0",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "QQ bot protocol-only runtime dependency; no model execution",
+      "noticeFiles": [
+        "node_modules/@tencent-connect/qqbot-nodejs/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/tencent-connect/qqbot-nodejs.git"
     },
     {
       "id": "@types/d3-array@3.2.2",
@@ -4325,6 +4338,19 @@
         "node_modules/wrappy/LICENSE"
       ],
       "upstreamRepository": "https://github.com/npm/wrappy"
+    },
+    {
+      "id": "ws@8.23.2",
+      "packagePath": "node_modules/ws",
+      "metadataPath": "node_modules/ws/package.json",
+      "expectedHostVersion": "8.23.2",
+      "declaredLicense": "MIT",
+      "selectedLicense": null,
+      "inclusionReason": "QQ bot protocol-only runtime dependency; no model execution",
+      "noticeFiles": [
+        "node_modules/ws/LICENSE"
+      ],
+      "upstreamRepository": "git+https://github.com/websockets/ws.git"
     },
     {
       "id": "xlsx@0.20.3",

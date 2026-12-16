@@ -39,6 +39,7 @@ export type NativeLifecycleUpdate = { type: 'syncNativeThreadLifecycle'; convers
 
 export type PrototypeAction =
   | { type: 'externalThreadSnapshot'; partnerId: string; conversationId: string; provider: import('../../../shared/externalThreads').ExternalThreadProvider; snapshot: import('../../../shared/externalThreads').ExternalThreadSnapshot }
+  | { type: 'qqEvent'; activity: import('../../../shared/qq').QQActivity }
   | { type: 'automationEvent'; run: AutomationRun; event: PartnerEvent }
   | { type: 'automationHydrate'; runs: AutomationRun[] }
   | { type: 'updateUserProfile'; profile: UserProfile }

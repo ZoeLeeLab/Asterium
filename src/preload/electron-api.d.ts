@@ -2,6 +2,7 @@ import type { DesktopBridge } from '../shared/desktopBridge';
 
 declare global {
   interface Window {
+    asteriumQQ?: DesktopBridge['asteriumQQ'];
     asteriumMail?: DesktopBridge['asteriumMail'];
     asteriumGroupBridge?: DesktopBridge['asteriumGroupBridge'];
     asteriumNotificationCards?: import('../shared/notificationCards').AsteriumNotificationCardsApi;

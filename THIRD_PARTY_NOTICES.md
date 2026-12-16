@@ -94,3 +94,5 @@ Asterium's stage-loading adapter is separate application code. Its native projec
 ## YAML
 
 API Skill metadata uses `yaml` 2.9.1, copyright Eemeli Aro, licensed under ISC. The unchanged license is included at `third_party/yaml/2.9.1/LICENSE`.
+
+The QQ development prototype pins `@tencent-connect/qqbot-nodejs` 1.1.0 (MIT) with its resolved `ws` 8.23.2 (MIT) runtime dependency. It uses the protocol client only, without a model runtime or third-party framework plugin. Original texts and hashes are included in the collected license inventory; QQ platform access and account permissions remain separate.

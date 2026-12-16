@@ -379,6 +379,7 @@ export interface AsteriumConversationsApi extends Partial<SnapshotCleanupApi> {
 }
 
 export interface DesktopBridge {
+  asteriumQQ?: import('./qq').AsteriumQQApi;
   asteriumMail?: import('./mail').AsteriumMailApi;
   asteriumStorage?: import('./generalSettings').AsteriumStorageApi;
   asteriumEnvironment?: import('./runtimeEnvironment').AsteriumEnvironmentApi;

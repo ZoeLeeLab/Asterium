@@ -63,7 +63,7 @@ export function CapabilityConfigurationCards({ onOpen }: { onOpen: (configuratio
     </section>
     <section className="capability-card-group" aria-labelledby="service-connections-heading">
       <h3 id="service-connections-heading">服务连接</h3>
-      <div className="built-in-capability-grid"><ConfigurationCard title="邮箱" summary="连接 QQ / 163 邮箱，授权伙伴查信与定时提醒。" onOpen={() => onOpen({ kind: 'mail' })} /></div>
+      <div className="built-in-capability-grid"><ConfigurationCard title="QQ" summary="绑定 QQ 机器人，在私聊里继续和星丛伙伴聊天。" onOpen={() => onOpen({ kind: 'qq' })} /><ConfigurationCard title="邮箱" summary="连接 QQ / 163 邮箱，授权伙伴查信与定时提醒。" onOpen={() => onOpen({ kind: 'mail' })} /></div>
     </section>
     <section className="capability-card-group" aria-labelledby="network-capability-heading">
       <h3 id="network-capability-heading">网络配置</h3>

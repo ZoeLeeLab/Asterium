@@ -17,6 +17,7 @@ import { streamFailureEvent } from './RunCoordinator';
 import type { SessionBootstrapRecorder } from './SessionBootstrapRecorder';
 import type { SessionBootstrapService } from './SessionBootstrapService';
 interface Dependencies {
+  channel?: { validate(command: SendMessageCommand): Promise<void>; observe(event: PartnerEvent, command: SendMessageCommand): Promise<void>; fail(command: SendMessageCommand): void; released(command: SendMessageCommand): Promise<void> };
   automationHandles: { runtime?: AutomationRuntime };
   checkAutomation: (run: AutomationRun, leaseOwner?: string) => Promise<{ available: boolean; reason?: string }>;
   delegation: PartnerDelegation;
@@ -72,6 +73,7 @@ export function createRuntimeRunHooks(dependencies: Dependencies) {
 
   const hooks: RunCoordinatorHooks = {
     prepare: async (command) => {
+      await dependencies.channel?.validate(command);
       await delegationHandles.delivery?.validateBeforeStart(command);
       const automatic = automationHandles.runtime?.runFor(command);
       if (automatic && (automationHandles.runtime?.isAborted(command) || !(await checkAutomation(automatic, `runtime:${command.commandId}`)).available || automationRunExpired(automatic, Date.now()))) throw new Error('AUTOMATION_REVALIDATION_FAILED');
@@ -96,6 +98,7 @@ export function createRuntimeRunHooks(dependencies: Dependencies) {
       else if (binding.nativeThreadId !== event.sessionId) throw new Error('NATIVE_THREAD_ROUTE_MISMATCH');
     },
     onBound: async (event, command) => {
+      await dependencies.channel?.observe(event, command);
       await delegationHandles.delivery?.observe(event);
       await persistFirstSingleChatBinding(event, command);
       await automationHandles.runtime?.bound(command, { runId: event.runId, sessionId: event.sessionId });
@@ -119,6 +122,8 @@ export function createRuntimeRunHooks(dependencies: Dependencies) {
     },
     transformEvent: transformRuntimeEvent,
     onStreamFailure: async (_error, context) => {
+      await dependencies.channel?.observe(streamFailureEvent(context), context.command);
+      dependencies.channel?.fail(context.command);
       await automationHandles.runtime?.fail(context.command);
       await projectChanges.finish(context.command, 'failed').catch(() => undefined);
       await projectTaskRuntimeRef.current?.invalidatePending(context.command);
@@ -131,6 +136,7 @@ export function createRuntimeRunHooks(dependencies: Dependencies) {
       sendEvent(failed);
     },
     onStartFailure: async (_error, command) => {
+      dependencies.channel?.fail(command);
       await automationHandles.runtime?.fail(command);
       await projectChanges.finish(command, 'failed').catch(() => undefined);
       projectChanges.failedStart(command);
@@ -142,6 +148,7 @@ export function createRuntimeRunHooks(dependencies: Dependencies) {
       await studioRooms.failPreparedTurn(command.route.roomId, command.route.roundId, command.partnerId).catch(() => undefined);
     },
     onReleased: async ({ command, receipt }) => {
+      await dependencies.channel?.released(command);
       await delegationHandles.delivery?.released(command);
       await delegation.releaseTurn(command.clientMessageId, false);
       await automationHandles.runtime?.fail(command);

@@ -25,6 +25,16 @@ function logPath(profile: string, id: string) {
 }
 
 describe('single chat migration activation', () => {
+  it('protects a Main-owned QQ reply against a late renderer partial checkpoint', async () => {
+    const store = new SingleChatHistoryStore(path.join(autoTestOutput(), 'qq-report-history'));
+    const manifest = await store.initialize(async () => ({ conversations: [chat('fixture-qq')], deletedConversationIds: [] }));
+    const partial: Message = { ...message('assistant-fixture-qq', '合成'), runId: 'fixture-qq', runState: 'running', channelJobId: 'fixture-qq-job' };
+    await store.write({ generation: manifest.generation, changes: [{ conversationId: 'fixture-qq', upsert: [partial], remove: [] }] });
+    await store.upsertManagedMessage('fixture-qq', 'fixture-partner', { ...partial, content: '合成完整回复', runState: 'completed', isStreaming: false }, 'native-fixture-thread');
+    await store.write({ generation: manifest.generation, changes: [{ conversationId: 'fixture-qq', upsert: [partial], remove: [] }] });
+    expect((await store.readConversation('fixture-qq'))?.conversation.messages.at(-1)).toMatchObject({ content: '合成完整回复', runState: 'completed', channelJobId: 'fixture-qq-job' });
+    await store.flush();
+  });
   it('persists a complete delegation report without the renderer and ignores a late partial checkpoint', async () => {
     const profile = path.join(autoTestOutput(), 'delegation-report-history');
     const store = new SingleChatHistoryStore(profile);

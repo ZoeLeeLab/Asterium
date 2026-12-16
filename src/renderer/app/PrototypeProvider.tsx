@@ -492,6 +492,20 @@ function eventBelongsToConversation(conversation: Conversation, event: PartnerEv
 export function prototypeReducer(state: PrototypeState, action: PrototypeAction): PrototypeState {
   if (action.type === 'externalThreadSnapshot') return syncExternalThreadMessages(state, action);
   switch (action.type) {
+    case 'qqEvent': {
+      const { event, target: t, source, jobId } = action.activity;
+      if (event.partnerId !== t.partnerId || event.conversationId !== t.conversationId || event.sessionId !== t.nativeThreadId || event.clientMessageId !== 'qq:' + jobId) return state;
+      return updateConversation(state, t.conversationId, c => {
+        if (c.partnerId !== t.partnerId || c.sessionId !== t.nativeThreadId || c.isArchived || c.isDisabled) return c;
+        const incoming = c.messages.some(m => m.id === source.messageId) ? c : { ...c, messages: [...c.messages, {
+          id: source.messageId, authorId: source.authorId, content: source.content, createdAt: source.createdAt,
+          occurredAt: source.occurredAt, clientMessageId: event.clientMessageId, status: 'delivered' as const,
+        }] };
+        const next = applyAgentEventToConversation(incoming, event);
+        return { ...next, messages: next.messages.map(m => m.runId === event.runId ? { ...m, channelJobId: jobId } : m),
+          ...(['run.completed','run.failed','run.cancelled'].includes(event.type) ? { unreadCompletedAt: event.occurredAt } : {}) };
+      });
+    }
     case 'automationEvent': {
       const t = action.run.definition.target;
         if (action.event.conversationId !== t.conversationId || action.event.partnerId !== t.partnerId || action.event.sessionId !== t.nativeThreadId) return state;
@@ -1431,6 +1445,11 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
     const offEvents = api.onEvent?.(payload => dispatch({ type: 'automationEvent', ...payload }));
     return () => { live = false; offChanged(); offEvents?.(); };
   }, [conversationAuthorityReady]);
+
+  useEffect(() => {
+    if (!conversationAuthorityReady) return;
+    return window.asteriumQQ?.onActivity(activity => dispatch({ type: 'qqEvent', activity }));
+  }, [conversationAuthorityReady, dispatch]);
 
   useLayoutEffect(() => {
     viewContextRef.current = { pathname: location.pathname, activeConversationId: state.activeConversationId, activeGroupChatId: state.activeGroupChatId };

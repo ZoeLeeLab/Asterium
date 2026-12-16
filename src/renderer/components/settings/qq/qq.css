@@ -1,0 +1,165 @@
+.partner-capability-center
+  > .capability-config-panel.capability-config-panel--qq {
+  width: 100%;
+}
+.qq-settings {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.qq-guide,
+.qq-panel {
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 18px;
+  background: var(--surface-strong);
+  min-width: 0;
+}
+.qq-guide ol {
+  margin: 10px 0;
+  padding-left: 22px;
+  line-height: 1.8;
+}
+.qq-guide p,
+.qq-hint,
+.qq-settings small {
+  font-size: var(--form-help-size);
+  color: var(--muted);
+  line-height: 1.6;
+}
+.qq-guide a {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.qq-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 310px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.qq-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.qq-heading h3 {
+  margin: 0;
+  font-size: var(--form-label-size);
+}
+.qq-heading .secondary-button {
+  min-height: 32px;
+  height: 32px;
+}
+.qq-choice {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.qq-choice.is-selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.qq-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.qq-editor label:not(.qq-switch) {
+  display: grid;
+  gap: 8px;
+  font-size: var(--form-label-size);
+  font-weight: 600;
+}
+.qq-editor input:not([type='checkbox']),
+.qq-editor select {
+  width: 100%;
+  min-width: 0;
+  height: var(--form-control-height);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0 12px;
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+}
+.qq-wide {
+  grid-column: 1 / -1;
+}
+.qq-section {
+  border-top: 1px solid var(--border-strong);
+  padding-top: 18px;
+  margin-top: 18px;
+}
+.qq-switch {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+.qq-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.qq-pair {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-soft);
+  border-radius: 10px;
+  margin-top: 14px;
+}
+.qq-pair code {
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.qq-pair small {
+  width: 100%;
+}
+.qq-job {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border-strong);
+}
+.qq-job small {
+  display: block;
+}
+.qq-job p {
+  margin: 4px 0 0;
+  font-size: var(--form-help-size);
+}
+.qq-job .qq-actions {
+  margin-top: 0;
+}
+@media (max-width: 1100px) {
+  .qq-layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .qq-fields {
+    grid-template-columns: 1fr;
+  }
+  .qq-job {
+    flex-direction: column;
+  }
+}

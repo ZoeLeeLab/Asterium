@@ -27,7 +27,7 @@ export class SingleChatMessageStore {
       const previous = await this.storage.readNow();
       const conversations = Object.fromEntries(snapshots.map((snapshot) => [snapshot.conversationId, structuredClone(snapshot)]));
       for (const [id, snapshot] of Object.entries(conversations)) {
-        const managed = previous.conversations[id]?.messages.filter(m => m.automationRunId || m.delegationBatchId) ?? [];
+        const managed = previous.conversations[id]?.messages.filter(m => m.automationRunId || m.delegationBatchId || m.channelJobId) ?? [];
         if (previous.conversations[id]?.partnerId !== snapshot.partnerId && managed.length) throw new Error('SINGLE_CHAT_MESSAGE_INDEX_INVALID');
         const ids = new Set(snapshot.messages.map(m => m.messageId));
         for (const m of managed) { const current = snapshot.messages.find(item => item.messageId === m.messageId); if (current) Object.assign(current, m); }
@@ -42,6 +42,16 @@ export class SingleChatMessageStore {
     if (active) return active.conversations.map(item => projectSingleChat(item, active.profile, active.busy.has(item.id)))[0];
     const value = (await this.storage.read()).conversations[conversationId];
     return value ? structuredClone(value) : undefined;
+  }
+
+  /** Native continuations only need binding/settings, not a full transcript. */
+  async getMetadata(conversationId: string) {
+    const active = await this.history?.readProjection(conversationId, undefined, { metadataOnly: true });
+    if (active) return active.conversations.map(item => projectSingleChat(item, active.profile, active.busy.has(item.id)))[0];
+    const value = (await this.storage.read()).conversations[conversationId];
+    if (!value) return undefined;
+    const { messages: _messages, ...metadata } = value; void _messages;
+    return { ...structuredClone(metadata), messages: [] };
   }
 
   async list(includesPartner?: (partnerId: string) => boolean) {

@@ -55,6 +55,15 @@ contextBridge.exposeInMainWorld('asteriumStudioWake', {
   control: (partnerId, action, triggerId) => ipcRenderer.invoke(AGENT_IPC.studioWakeControl, { partnerId, action, triggerId }),
 } satisfies import('../shared/studioWakeControl').AsteriumStudioWakeApi);
 
+contextBridge.exposeInMainWorld('asteriumQQ', {
+  get: () => ipcRenderer.invoke(AGENT_IPC.qqGet),
+  save: input => ipcRenderer.invoke(AGENT_IPC.qqSave, input),
+  accountAction: input => ipcRenderer.invoke(AGENT_IPC.qqAccountAction, input),
+  pair: id => ipcRenderer.invoke(AGENT_IPC.qqPair, id),
+  jobAction: input => ipcRenderer.invoke(AGENT_IPC.qqJobAction, input),
+  onChanged: listener => { const handler = () => listener(); ipcRenderer.on(AGENT_IPC.qqChanged, handler); return () => ipcRenderer.removeListener(AGENT_IPC.qqChanged, handler); },
+  onActivity: listener => { const handler = (_event: unknown, value: import('../shared/qq').QQActivity) => listener(value); ipcRenderer.on(AGENT_IPC.qqActivity, handler); return () => ipcRenderer.removeListener(AGENT_IPC.qqActivity, handler); },
+} satisfies import('../shared/qq').AsteriumQQApi);
 contextBridge.exposeInMainWorld('asteriumMail', {
   get: () => ipcRenderer.invoke(AGENT_IPC.mailGet),
   saveAccount: input => ipcRenderer.invoke(AGENT_IPC.mailSaveAccount, input),

@@ -4,6 +4,10 @@ import { GroupBridgeService } from './studio/GroupBridgeService';
 import { GroupBridgeHost } from './studio/GroupBridgeHost';
 import { GroupQueryService } from './studio/GroupQueryService';
 import { registerGroupBridgeIpc } from './ipc/groupBridgeIpc';
+import { createQQIntegration } from './qq/createQQIntegration';
+import { registerQQIpc } from './ipc/qqIpc';
+import type { QQService } from './qq/QQService';
+import type { QQRuntimeBridge } from './qq/QQRuntimeBridge';
 import { registerMailIpc } from './ipc/mailIpc';
 import { MailAccountStore } from './mail/MailAccountStore';
 import { MailJobStore } from './mail/MailJobStore';
@@ -585,8 +589,11 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   const unsubscribeUpdates = options.updates?.subscribe(snapshot => { const window = getWindow(); if (window && !window.isDestroyed()) window.webContents.send(AGENT_IPC.updatesChanged, snapshot); });
   registerGeneralSettingsIpc(ipcMain, generalSettings, requireSender, options.previewNotification);
   const unsubscribeGeneralSettings = generalSettings.subscribe(snapshot => { const window = getWindow(); if (window && !window.isDestroyed()) window.webContents.send(AGENT_IPC.generalSettingsChanged, snapshot); });
+  const qqHandles: { runtime?: QQRuntimeBridge; service?: QQService } = {};
   const projectTaskRuntimeRef: { current?: ProjectTaskRuntime } = {};
   const { sendEvent, transformRuntimeEvent, delivery, notifyHandoffDelivered } = createRuntimeEventBridge({
+    channelOwns: id => qqHandles.runtime?.owns(id) ?? false,
+    channelEvent: event => qqHandles.runtime?.incoming(event),
     automationConfirmations,
     automationHandles,
     getWindow,
@@ -713,7 +720,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   const cancelDelegation = async (id: string) => await delegationHandles.delivery?.cancelConversation(id) ?? false;
   registerAttachmentMaintenanceIpc(ipcMain, { messageAttachments, cancelDelegation, delegation }, requireSender);
   const conversationLifecycle = new ConversationLifecycleService({ cancelDelegation, writerLeases, conversationDeletions, delegation, diarySettings, diaryScheduler, memoryFallbackInventory });
-  registerConversationHistoryIpc(ipcMain, { conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory, mail }, requireSender);
+  registerConversationHistoryIpc(ipcMain, { onChannelConversationUnavailable: async id => { await qqHandles.service?.onConversationUnavailable(id); }, conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory, mail }, requireSender);
 
   const delegationToolFor = createDelegationToolHandler({
     apiConnections,
@@ -757,6 +764,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     workflowGenerationRuntimeRef,
   });
   const { hooks, persistFirstSingleChatBinding, captureGuidanceSource, markAcceptedStudioSpeakingMode } = createRuntimeRunHooks({
+    channel: { validate: async c => { await qqHandles.runtime?.validate(c); }, observe: async (e, c) => { await qqHandles.runtime?.observe(e, c); }, fail: c => qqHandles.runtime?.fail(c), released: async c => { await qqHandles.runtime?.released(c); } },
     automationHandles,
     checkAutomation: (run, owner) => checkAutomationWithMail(run, owner),
     delegation,
@@ -830,6 +838,18 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     startAdapterRun,
     useLegacyRunPath,
   });
+  const qq = createQQIntegration({ dataPath: () => app.getPath('userData'), credentials, targets,
+    workspaceSignature: automationWorkspaceSignature, backgroundEnabled: () => restoreBackgroundServices && !useLegacyRunPath,
+    messages: singleChatMessages, catalog: studioRuntimeCatalog, coordinator: runCoordinator, bindings: nativeBindings,
+    leases: writerLeases, deletions: conversationDeletions,
+    startApi: r => withDelegationChatPriority(r.command.conversationId, () => startApiRuntime(r)),
+    startLocal: r => withDelegationChatPriority(r.command.conversationId, () => startLocalRuntime(r)),
+    activity: value => { const window = getWindow(); if (window && !window.isDestroyed()) window.webContents.send(AGENT_IPC.qqActivity, value); },
+  });
+  qqHandles.runtime = qq.runtime;
+  qqHandles.service = qq.service;
+  registerQQIpc(ipcMain, qq.service, requireSender);
+  const unsubscribeQQ = qq.service.subscribe(() => { const window = getWindow(); if (window && !window.isDestroyed()) window.webContents.send(AGENT_IPC.qqChanged); });
   const taskOptions = createProjectTaskRuntimeOptions({
     studioRuntimeCatalog,
     nativeBindings,
@@ -1046,6 +1066,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     if (restoreBackgroundServices && !useLegacyRunPath) delegationHandles.delivery?.start();
   });
   const automationStartup = app.whenReady().then(async () => { if (restoreBackgroundServices) {
+    await qq.initialize().catch(() => console.error('QQ_STARTUP_FAILED; review QQ connection settings.'));
     await mail.initialize().catch(() => console.error('MAIL_STARTUP_RECOVERY_FAILED; email delivery requires review.'));
     await automationHandles.scheduler!.start();
   } }).catch(() => console.error('Automation startup requires storage review; no automatic replay.'));
@@ -1061,6 +1082,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     automationConfirmations.dispose();
     await automationStartup;
     await automationHandles.scheduler?.dispose();
+    unsubscribeQQ(); await qq.dispose();
     unsubscribeMail(); await mail.dispose(); await mailParser.dispose();
     unsubscribeAutomationWriters();
     unsubscribeAutomations();

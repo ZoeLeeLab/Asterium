@@ -1,4 +1,5 @@
 export const DESKTOP_IPC = {
+  qqGet: 'asterium:qq:get', qqSave: 'asterium:qq:save', qqAccountAction: 'asterium:qq:account', qqPair: 'asterium:qq:pair', qqJobAction: 'asterium:qq:job', qqChanged: 'asterium:qq:changed', qqActivity: 'asterium:qq:activity',
   mailGet: 'asterium:mail:get', mailSaveAccount: 'asterium:mail:account:save', mailSaveSetup: 'asterium:mail:setup:save', mailTestAccount: 'asterium:mail:account:test',
   mailRemoveAccount: 'asterium:mail:account:remove', mailResyncAccount: 'asterium:mail:account:resync',
   mailSaveBriefing: 'asterium:mail:briefing:save', mailRemoveBriefing: 'asterium:mail:briefing:remove',
@@ -295,6 +296,7 @@ const DESKTOP_INVOKE_KEYS = [
   'generalSettingsGet', 'generalSettingsUpdate', 'notificationPreview',
   'automationsConfirmationsGet', 'automationsConfirmationsResolve',
   'automationsGet', 'automationsMutate',
+  'qqGet', 'qqSave', 'qqAccountAction', 'qqPair', 'qqJobAction',
   'mailGet', 'mailSaveAccount', 'mailSaveSetup', 'mailTestAccount', 'mailRemoveAccount', 'mailResyncAccount', 'mailSaveBriefing', 'mailRemoveBriefing', 'mailCheckNow', 'mailControlJob', 'mailSearch', 'mailRead',
   'groupBridgeStatus', 'groupBridgeConfigure', 'groupBridgeCreate', 'groupBridgeUpdate', 'groupBridgeResetKey', 'groupBridgeRevoke', 'groupBridgeCopy',
   'studioWakeStatus', 'studioWakeConfigure', 'studioWakeControl',
@@ -345,6 +347,7 @@ const DESKTOP_INVOKE_KEYS = [
 export const DESKTOP_INVOKE_CHANNELS = DESKTOP_INVOKE_KEYS.map((key) => DESKTOP_IPC[key]) as readonly DesktopIpcChannel[];
 
 export const DESKTOP_PUSH_CHANNELS = [
+  DESKTOP_IPC.qqChanged, DESKTOP_IPC.qqActivity,
   DESKTOP_IPC.mailChanged,
   DESKTOP_IPC.updatesChanged,
   DESKTOP_IPC.desktopNavigationReady,
