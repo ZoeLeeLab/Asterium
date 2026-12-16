@@ -89,7 +89,13 @@
     "src/main/mail/MailService.ts",
     "src/renderer/components/settings/mail/MailSettingsView.tsx",
     "src/renderer/components/settings/mail/MailAccountEditor.tsx",
-    "src/renderer/components/settings/mail/MailPartnerSettings.tsx"
+    "src/renderer/components/settings/mail/MailPartnerSettings.tsx",
+    "src/shared/qq.ts",
+    "src/main/ipc/qqIpc.ts",
+    "src/main/qq/QQService.ts",
+    "src/main/qq/QQRuntimeBridge.ts",
+    "src/main/qq/QQJobStore.ts",
+    "src/renderer/components/settings/qq/QQSettingsView.tsx"
   ],
   "tests": [
     "tests/unit/generalSettings.test.ts",
@@ -137,7 +143,15 @@
     "tests/renderer/SkillSettingsView.test.tsx",
     "tests/renderer/MailSettingsView.test.tsx",
     "tests/mail-browser.mjs",
-    "tests/mail-desktop-smoke.mjs"
+    "tests/mail-desktop-smoke.mjs",
+    "tests/unit/qqService.test.ts",
+    "tests/unit/qqRuntime.test.ts",
+    "tests/unit/qqIpc.test.ts",
+    "tests/unit/qqJobStore.test.ts",
+    "tests/unit/qqTransport.test.ts",
+    "tests/unit/qqActivityDelivery.test.ts",
+    "tests/qq-browser.mjs",
+    "tests/qq-desktop-smoke.mjs"
   ],
   "docs": [
     "docs/release-status.md",
@@ -164,9 +178,12 @@
     "docs/ui-guidelines.md",
     "docs/releases/0.1.0-beta.10.md",
     "docs/mail-connections.md",
-    "docs/mail-implementation.md"
+    "docs/mail-implementation.md",
+    "docs/qq-connections.md",
+    "docs/qq-implementation.md",
+    "docs/releases/1.0.0-beta.15.md"
   ],
-  "lastVerifiedCommit": "710d4d0cd01a949a29d9aa51e0aec39399f85f54"
+  "lastVerifiedCommit": "98611dfdac03ad60ff741a30580cc37d6bfd592b"
 }
 ---
 
@@ -302,4 +319,4 @@ Beta.11 提醒规则核验绑定已存在的代码提交 `fae8666be58805069dbd4d
 当前邮箱任务分支新增 QQ／163 只读查询、单聊伙伴授权和托管邮件提醒。Codex 仅在新线程注册新增查询工具，旧线程可通过程序预取接收提醒；Claude Code 与直连伙伴沿用现有注册路径。Antigravity、接回伙伴、群聊和工作室不开放邮箱工具。每个邮箱独立设置提醒，一位伙伴负责定时提醒，其他获授权伙伴仍可按需查信；选择接收对话和时间后保存即生效，页面告知相应模型额度。未授权伙伴时不查信或提醒，不改变原生登录、线程与权限规则。本轮新增能力已核验并绑定已存在的代码提交 `710d4d0cd01a949a29d9aa51e0aec39399f85f54`；真实邮箱、伙伴主动提醒和安装包仍分别待验收，不沿用此前候选的结论。模块、合成验证与待真实验收项见 [邮箱实施记录](../../mail-implementation.md) 和 [邮箱使用说明](../../mail-connections.md)。
 
 
-QQ 工作分支原型的范围及待验证项见 [QQ 连接说明](../../qq-connections.md) 与 [实施记录](../../qq-implementation.md)。原型尚未提交和发布，当前条目的 lastVerifiedCommit 不代表 QQ 新增代码已绑定验收；后续在明确授权提交后独立核验，不沿用已有邮箱或发行版的结论。
+QQ 工作分支原型的范围及待验证项见 [QQ 连接说明](../../qq-connections.md) 与 [实施记录](../../qq-implementation.md)。QQ 源码已本地提交，定向复核 6 个测试文件、19 项通过，核验绑定已存在代码提交 `98611dfdac03ad60ff741a30580cc37d6bfd592b`。Beta.15 安装候选、真实 QQ 及原生伙伴实际往返分别记录，不沿用已有邮箱或发行版的结论。
