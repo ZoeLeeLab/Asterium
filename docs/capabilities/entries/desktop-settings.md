@@ -181,7 +181,9 @@
     "docs/mail-implementation.md",
     "docs/qq-connections.md",
     "docs/qq-implementation.md",
-    "docs/releases/1.0.0-beta.15.md"
+    "docs/releases/1.0.0-beta.15.md",
+    "docs/releases/1.1.0-beta.1.md",
+    "docs/versioning.md"
   ],
   "lastVerifiedCommit": "98611dfdac03ad60ff741a30580cc37d6bfd592b"
 }
@@ -320,3 +322,7 @@ Beta.11 提醒规则核验绑定已存在的代码提交 `fae8666be58805069dbd4d
 
 
 QQ 工作分支原型的范围及待验证项见 [QQ 连接说明](../../qq-connections.md) 与 [实施记录](../../qq-implementation.md)。QQ 源码已本地提交，定向复核 6 个测试文件、19 项通过，核验绑定已存在代码提交 `98611dfdac03ad60ff741a30580cc37d6bfd592b`。Beta.15 安装候选、真实 QQ 及原生伙伴实际往返分别记录，不沿用已有邮箱或发行版的结论。
+
+## v1.1.0-beta.1 范围
+
+邮箱和 QQ 按新的兼容功能目标准备发布，功能核验仍绑定此前实际代码提交，版本与文档调整不冒充新增功能核验。Beta.15 保留为历史本地候选；QQ 实际配对获维护者确认，其他真实往返和邮箱体验分别待验收。后续候选与发布状态见 [1.1.0-beta.1 说明](../../releases/1.1.0-beta.1.md)。

@@ -20,7 +20,7 @@
   <a href="docs/capabilities/entries/memory.md"><img alt="Memory：Local，本地保存伙伴记忆" src="https://img.shields.io/badge/Memory-Local-9277A5?style=flat"></a>
 </p>
 
-[下载 v1.0.0-beta.14](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.0.0-beta.14) · [本次更新](docs/releases/1.0.0-beta.14.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
+[下载 v1.1.0-beta.1](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.1.0-beta.1) · [本次更新](docs/releases/1.1.0-beta.1.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
 
 星丛是一款面向长期 AI 伙伴与多 Agent 协作的 Windows 桌面应用。
 
@@ -28,15 +28,13 @@
 
 能使用记忆工具的伙伴，也可以在相处中自行判断什么值得记住，并在需要时主动回想，让关系与经历在不同会话之间继续生长。
 
-## Beta.14 更新
+## v1.1.0-beta.1 更新
 
-- **群聊通用接入**：外部宿主通过地址、连接 ID 和 Key 接收群聊任务，每位伙伴在每个群使用独立线程，回复自动回到原群。宿主需要安装协议适配器，日常单聊沿用原接法。
-- **群聊查询工具**：Codex、Claude Code 与直连伙伴可查询自己已加入的群、成员及分页历史，不开放私聊或其他群，也不自动推进处理位置。旧 Codex 线程的工具仍以原生注册结果为准。
-- **连接配置分清用途**：能力中心将「群聊接入」与「单聊工具」分开；共用 MCP 服务独立设置，停用、撤销和重置前明确说明影响。
-- **减少切回窗口的卡顿**：沿用 Beta.12 焦点刷新修复，跳过重复快照和无变化保存，保留真实消息、外部资料变化和冲突保护。
-- **保留已有接入**：ChatGPT OAuth、Antigravity 原生 ACP、Codex、Claude Code、API 及单聊交付继续沿用既有链路。Beta 安装身份和资料目录保持不变。
+- **在 QQ 继续聊天**：将自己的 QQ 机器人绑定到已有伙伴单聊，用一次性口令配对后发送文字，沿用原线程和权限。星丛需要保持运行，审批与提问在桌面处理。
+- **让伙伴帮你看邮件**：连接 QQ／163 个人邮箱，授权 Codex、Claude Code 或直连伙伴按需查询；选好接收窗口和时间后，有新邮件时由负责伙伴发送日常提醒。
+- **保留熟悉的伙伴和资料**：延续 Beta 安装身份、聊天和资料目录；OAuth、Antigravity ACP、原生 CLI、群聊桥与文件交付沿用既有接入。
 
-完整范围、安装包校验和已知限制见 [Beta.14 发行说明](docs/releases/1.0.0-beta.14.md)。外部群聊附件首版仅提供元信息；原生审批往返仍待真实宿主验证，不代表所有宿主填入 Key 即可直接使用。
+QQ 首版仅支持绑定者私聊文字，邮箱首版只读收件箱。真实 QQ 配对已由维护者确认，完整收发、邮箱与定时提醒继续观察；支持范围和验证说明见 [1.1.0-beta.1 发行说明](docs/releases/1.1.0-beta.1.md)。[Beta.14 发行记录](docs/releases/1.0.0-beta.14.md)继续保留。
 
 ## 为什么做星丛
 
@@ -140,11 +138,11 @@ API 伙伴提供 DeepSeek、Kimi、OpenAI、Anthropic 和硅基流动的预设�
 
 「设置 → 伙伴能力中心」是独立入口，单聊与工作室侧栏也可以直接打开。内置能力按本地伙伴、API 伙伴和接回伙伴展示，卡片说明工具名称、归属、使用条件和对话中的运行提示。接回伙伴只展示连接中可以确认的能力。
 
-可配置能力分为 MCP、Skills 和网络配置。已添加的扩展以卡片展示，点击进入详情配置，再返回总览。API 伙伴的 MCP 与 Skills 在这里绑定；本地 CLI 及接回伙伴沿用各自宿主的扩展配置。详见 [MCP 与 Skills](docs/api-extensions-guide.md)。
+可配置能力分为 MCP、Skills、服务连接和网络配置。已添加的扩展以卡片展示，点击进入详情配置，再返回总览。API 伙伴的 MCP 与 Skills 在这里绑定；本地 CLI 及接回伙伴沿用各自宿主的扩展配置。详见 [MCP 与 Skills](docs/api-extensions-guide.md)。
 
-邮箱开发分支新增「服务连接 → 邮箱」，面向 QQ／163 个人邮箱提供按伙伴授权的只读查询和定时邮件提醒。每个邮箱独立设置，一位伙伴负责定时提醒，其他获授权伙伴仍可按需查信；选好接收窗口和时间并保存后生效，有新信才使用伙伴的模型额度。Codex、Claude Code 与直连伙伴为首批范围，QQ 机器人连接见下方原型说明。此项尚未发布，真实邮箱及安装包仍待验收，见[邮箱使用说明](docs/mail-connections.md)与[实施记录](docs/mail-implementation.md)。
+「服务连接 → 邮箱」支持 QQ／163 个人邮箱的只读查询和定时邮件提醒。每个邮箱独立设置，一位伙伴负责定时提醒，其他获授权伙伴仍可按需查信；选好接收窗口和时间并保存后生效，有新信才使用伙伴的模型额度。Codex、Claude Code 与直连伙伴为首批范围，真实邮箱及日常提醒仍待继续验收，见[邮箱使用说明](docs/mail-connections.md)与[实施记录](docs/mail-implementation.md)。
 
-QQ 工作分支新增「服务连接 → QQ」原型：使用官方机器人 AppID／AppSecret，将绑定者的 QQ 私聊文字接到已有 Codex、Claude Code 或直连伙伴的单聊，沿用原线程和权限；星丛需保持运行，审批在桌面处理。多机器人分别绑定，忙碌排队，发送失败只补发已保存回复。真实 QQ 及安装包待验收，尚未发布；见 [QQ 使用说明](docs/qq-connections.md)和[实现记录](docs/qq-implementation.md)。
+「服务连接 → QQ」使用官方机器人 AppID／AppSecret，将绑定者的 QQ 私聊文字接到已有 Codex、Claude Code 或直连伙伴的单聊，沿用原线程和权限；星丛需保持运行，审批在桌面处理。多机器人分别绑定，忙碌排队，发送失败只补发已保存回复。使用方法和限制见 [QQ 使用说明](docs/qq-connections.md)和[实现记录](docs/qq-implementation.md)。
 
 ### ✦ 带走自己的伙伴资料
 
@@ -164,7 +162,7 @@ QQ 工作分支新增「服务连接 → QQ」原型：使用官方机器人 App
 
 ### 1. 下载并安装
 
-前往 [Beta.14 发行页](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.0.0-beta.14)，下载 Windows x64 安装包。已有 Beta 用户可在「关于」中开启「接收测试版更新」，再点击「检查更新」。发行页也提供对应源码包和 SHA-256 校验文件。
+前往 [v1.1.0-beta.1 发行页](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.1.0-beta.1)，下载 Windows x64 安装包。已有 Beta 用户可在「关于」中开启「接收测试版更新」，再点击「检查更新」。发行页也提供对应源码包和 SHA-256 校验文件。
 
 当前安装包尚未进行代码签名，Windows 或浏览器可能提示“未知发布者”或“下载不常见”。请从本仓库的 Releases 下载，并核对发行页提供的哈希。
 
@@ -208,6 +206,8 @@ Beta.10 新增桌面卡片提醒和伙伴能力中心，整理常用设置与 AP
 Beta.11 增加 ChatGPT OAuth，完善 Antigravity 原生 ACP 接入，并把自动提醒限制为最小化或托盘状态。官方模型容量不足的连续交互复测暂缓；安装覆盖升级和长期使用仍欢迎反馈，不能把自动检查等同于所有账号与日常场景均已验收。
 
 Beta.14 汇总 Beta.12 的焦点刷新修复、Beta.13 的群聊桥和查询工具，以及新的连接配置界面。维护者已在安装后的使用版确认外部群聊文字收发；审批、附件传输及其他宿主能力仍按各自已验证范围说明。
+
+v1.1.0-beta.1 新增邮箱连接、伙伴邮件提醒和 QQ 私聊连接。QQ 配对已由维护者确认；新包安装、完整文字往返、邮箱与定时提醒分别记录，不把合成检查称为所有真实服务已验收。
 
 如果你也有一个陪了你很久的 AI 伙伴，又想和它一起做点什么，希望星丛能给你们放下一张办公桌。若它刚好帮到了你，欢迎点一颗 ⭐，让我们知道这间小工作室值得继续长大。
 
