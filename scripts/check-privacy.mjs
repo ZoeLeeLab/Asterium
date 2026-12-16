@@ -24,13 +24,13 @@ const publicHosts = new Set([
   'api-docs.deepseek.com', 'api.anthropic.com', 'api.deepseek.com', 'api.github.com',
   'api.moonshot.cn', 'api.openai.com', 'api.search.brave.com', 'api.siliconflow.cn',
   'code.claude.com', 'developers.openai.com', 'docs.github.com', 'docs.siliconflow.cn',
-  'github.com', 'img.shields.io', 'learn.microsoft.com', 'lite.duckduckgo.com', 'openai.com',
+  'github.com', 'raw.githubusercontent.com', 'img.shields.io', 'learn.microsoft.com', 'lite.duckduckgo.com', 'openai.com',
   'mail.qq.com', 'mail.163.com', 'q.qq.com',
   'platform.claude.com', 'platform.kimi.com', 'release-assets.githubusercontent.com', 'schemas.openxmlformats.org',
   'www.eclipse.org', 'www.electron.build', 'www.mozilla.org', 'www.w3.org',
 ]);
 const syntheticHost = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|(?:[\w-]+\.)*example\.(?:com|org|net)|(?:[\w-]+\.)+(?:invalid|test|example|localhost))$/i;
-const publicRepositories = new Set(['anqinou-art/mousecrew', 'anthropics/claude-code', 'example/asterium', 'zoeleelab/asterium', 'tencent-connect/qqbot-nodejs']);
+const publicRepositories = new Set(['anqinou-art/mousecrew', 'anthropics/claude-code', 'dasterprokio/awesome-ai-companion', 'example/asterium', 'zoeleelab/asterium', 'tencent-connect/qqbot-nodejs']);
 const testTailnet = /^(?:computer|isolated|server)\.tail-test\.ts\.net$/;
 // Fixed, deliberately fictional login identifiers for provider-domain validation.
 // Only test source may use these two exact values; never allow arbitrary QQ/163 accounts.
@@ -53,7 +53,7 @@ function scanText(text, strict, report, { checkUuids, allowPublicHosts, allowTes
         const host = authority.split('@').at(-1).split('$')[0].replace(/:\d*$/, '').toLowerCase();
         const allowedPublic = allowPublicHosts && publicHosts.has(host);
         if (!syntheticHost.test(host) && !(allowTestTailnet && testTailnet.test(host)) && !allowedPublic) types.add('unapproved-domain');
-        if (allowedPublic && host === 'github.com') {
+        if (allowedPublic && (host === 'github.com' || host === 'raw.githubusercontent.com')) {
           const repository = line.slice(match.index + match[0].length).match(/^\/([\w.-]+\/[\w.-]+)/)?.[1];
           if (repository && !publicRepositories.has(repository.replace(/\.git$/, '').toLowerCase())) types.add('unapproved-repository');
         }

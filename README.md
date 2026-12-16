@@ -20,6 +20,10 @@
   <a href="docs/capabilities/entries/memory.md"><img alt="Memory：Local，本地保存伙伴记忆" src="https://img.shields.io/badge/Memory-Local-9277A5?style=flat"></a>
 </p>
 
+<p>
+  <a href="https://github.com/DasterProkio/awesome-ai-companion#companion-clients--workspaces"><img src="https://raw.githubusercontent.com/DasterProkio/awesome-ai-companion/main/assets/featured-in-awesome-ai-companion.png" alt="Featured in Awesome AI Companion" height="20"></a>
+</p>
+
 [下载 v1.1.0-beta.1](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.1.0-beta.1) · [本次更新](docs/releases/1.1.0-beta.1.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
 
 星丛是一款面向长期 AI 伙伴与多 Agent 协作的 Windows 桌面应用。
