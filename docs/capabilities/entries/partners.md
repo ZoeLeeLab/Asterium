@@ -47,7 +47,11 @@
     "src/main/runtime/AntigravityModelService.ts",
     "src/main/runtime/AntigravitySessionService.ts",
     "src/renderer/components/settings/AntigravitySessionPicker.tsx",
-    "src/renderer/components/ui/AntigravityModelPicker.tsx"
+    "src/renderer/components/ui/AntigravityModelPicker.tsx",
+    "src/main/conversation/ConversationWorkspaceService.ts",
+    "src/main/ipc/conversationWorkspaceIpc.ts",
+    "src/main/runtime/MessageRuntime.ts",
+    "src/renderer/components/ui/ConversationWorkspacePicker.tsx"
   ],
   "tests": [
     "tests/unit/codexCliAdapter.test.ts",
@@ -82,7 +86,12 @@
     "tests/unit/antigravityPromptTurn.test.ts",
     "tests/unit/antigravitySessionInteractions.test.ts",
     "tests/renderer/AntigravityGuidanceOrder.test.tsx",
-    "tests/renderer/AntigravityInteractions.test.tsx"
+    "tests/renderer/AntigravityInteractions.test.tsx",
+    "tests/unit/conversationWorkspaceService.test.ts",
+    "tests/unit/conversationWorkspaceIpc.test.ts",
+    "tests/unit/conversationWorkspaceHost.test.ts",
+    "tests/renderer/WorkspaceSwitchFlow.test.tsx",
+    "tests/conversation-workspace-desktop-smoke.mjs"
   ],
   "docs": [
     "docs/capabilities/schema.md",
@@ -96,9 +105,11 @@
     "docs/antigravity-model-selection.md",
     "docs/antigravity-runtime.md",
     "docs/antigravity-session-interactions.md",
-    "docs/antigravity-acceptance.md"
+    "docs/antigravity-acceptance.md",
+    "docs/conversation-workspace-and-memory-details.md",
+    "docs/releases/1.2.0-beta.1.md"
   ],
-  "lastVerifiedCommit": "946fafa714c09b6f7c22908aeca251ca502dde90"
+  "lastVerifiedCommit": "7f12c8f4d28fea6e9c5e0454c38ac32a9285527b"
 }
 ---
 
@@ -213,3 +224,9 @@ Antigravity 阶段 2 开发中：单聊附件支持官方协商图片块及文�
 阶段 4 的离线回归、真实附件/权限/会话、长对话及高频更新结果见[综合验收记录](../../antigravity-acceptance.md)。连续交互组的两次超时已由隔离官方日志定位到模型容量不足的 HTTP 503 及官方内部重试，仍保留失败状态，待容量恢复后复测；不以成功重试替代完整组通过，也未完成安装候选和用户安装验收。
 
 阶段 3 及综合验收中的两项边界修复已形成代码提交 `946fafa714c09b6f7c22908aeca251ca502dde90`。本次纯文档核验将能力引用绑定该已存在提交；以上未提交表述是此前验收时点的记录。用户已授权暂缓容量问题并构建本地测试安装候选，授权不包含合并、远端推送或发布；安装结果以对应候选审计及用户反馈为准。
+
+## 2026-12-18 对话目录与记忆详情
+
+Codex、Claude Code 与直连伙伴的单聊可独立更换目录，保留原生线程及既有名称和说明；伙伴默认目录及其他对话保持原选择。原生登录、审批与工具接法不变。Antigravity 原会话跨目录恢复未通过真实连接核验，当前不开放更换入口；接回伙伴仍由宿主管理远端目录。
+
+本轮绑定上方已存在且完成自动检查的代码提交。341 个测试文件、2416 项测试通过，保留既有 2 项待办；独立 Electron 的 Main／Preload／界面及重启恢复通过，深浅主题与三种窗口尺寸使用合成资料验证。真实原生账号、模型与安装包未在本轮验收；未打包、未推送、未发布。范围见[本轮说明](../../conversation-workspace-and-memory-details.md)。

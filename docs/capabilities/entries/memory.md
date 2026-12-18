@@ -24,7 +24,11 @@
     "src/main/memory/MemoryImportService.ts",
     "src/shared/memoryImport.ts",
     "src/renderer/components/memory/MemoryImportPanel.tsx",
-    "src/main/runtime/RuntimeToolBindings.ts"
+    "src/main/runtime/RuntimeToolBindings.ts",
+    "src/main/memory/MemorySourceService.ts",
+    "src/renderer/components/memory/MemorySettingsView.tsx",
+    "src/renderer/components/memory/MemorySources.tsx",
+    "src/renderer/components/memory/memorySourcePresentation.ts"
   ],
   "tests": [
     "tests/unit/partnerMemoryToolService.test.ts",
@@ -40,7 +44,10 @@
     "tests/unit/memoryImportService.test.ts",
     "tests/renderer/MemoryImportPanel.test.tsx",
     "tests/unit/memoryImportIpc.test.ts",
-    "tests/renderer/Phase6RunHistoryIntegration.test.tsx"
+    "tests/renderer/Phase6RunHistoryIntegration.test.tsx",
+    "tests/unit/memorySourceService.test.ts",
+    "tests/renderer/MemorySources.test.tsx",
+    "tests/conversation-workspace-memory-browser.mjs"
   ],
   "docs": [
     "docs/capabilities/schema.md",
@@ -50,9 +57,11 @@
     "docs/avatar-memory-fallback-2026-11-02.md",
     "docs/agent-ipc-final-service-extraction.md",
     "docs/agent-ipc-final-service-granularity.md",
-    "docs/agent-ipc-final-service-verification-20261124.md"
+    "docs/agent-ipc-final-service-verification-20261124.md",
+    "docs/conversation-workspace-and-memory-details.md",
+    "docs/releases/1.2.0-beta.1.md"
   ],
-  "lastVerifiedCommit": "4ed57df4cab29444a48ad9f8b128e1dbc0ad5045"
+  "lastVerifiedCommit": "7f12c8f4d28fea6e9c5e0454c38ac32a9285527b"
 }
 ---
 
@@ -89,3 +98,9 @@
 本条核验绑定已存在代码提交 `10437a8d41a665073d7c091ce2dc31ad805ba0ad`，不继承旧候选验收归属。构建和人工验收分别以新候选独立报告为准；模拟、源码及配置核验不代表真实服务或普通账户验收通过。
 
 最终业务辅助逻辑收尾的源码与合成回归核验绑定 `4ed57df4cab29444a48ad9f8b128e1dbc0ad5045`。模块归属与颗粒度审查见新增文档；既有工具、权限、协议和界面行为保持不变。该核验不扩展真实服务验收范围。
+
+## 2026-12-18 对话目录与记忆详情
+
+记忆详情单列展示正文、补充和来源。来源名称、时间和有界摘录来自已有资料，不调用模型；上下文按需读取，快速切换不接收旧请求结果。长标识展开换行，来源不可访问不等同于已删除，旧时分数据不猜测日期。
+
+本轮绑定上方已存在且完成自动检查的代码提交。341 个测试文件、2416 项测试通过，保留既有 2 项待办；独立 Electron 的 Main／Preload／界面及重启恢复通过，深浅主题与三种窗口尺寸使用合成资料验证。真实原生账号、模型与安装包未在本轮验收；未打包、未推送、未发布。范围见[本轮说明](../../conversation-workspace-and-memory-details.md)。

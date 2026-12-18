@@ -40,7 +40,10 @@
     "src/main/project/ProjectTaskOrchestrator.ts",
     "src/main/project/ProjectWorkflowGenerationRuntime.ts",
     "src/main/security/localPath.ts",
-    "src/main/notebook/PartnerProjectNotebookService.ts"
+    "src/main/notebook/PartnerProjectNotebookService.ts",
+    "src/main/conversation/ConversationWorkspaceService.ts",
+    "src/main/runtime/MessageRuntime.ts",
+    "src/renderer/components/ui/ConversationWorkspacePicker.tsx"
   ],
   "tests": [
     "tests/unit/apiAgentTools.test.ts",
@@ -68,7 +71,10 @@
     "tests/renderer/MarkdownContent.test.tsx",
     "tests/renderer/FilePreviewPane.test.tsx",
     "tests/unit/partnerProjectNotebookService.test.ts",
-    "tests/unit/projectTaskRuntime.test.ts"
+    "tests/unit/projectTaskRuntime.test.ts",
+    "tests/unit/conversationWorkspaceService.test.ts",
+    "tests/unit/conversationWorkspaceHost.test.ts",
+    "tests/conversation-workspace-desktop-smoke.mjs"
   ],
   "docs": [
     "docs/release-status.md",
@@ -81,9 +87,11 @@
     "docs/development-data-isolation-s5.md",
     "docs/agent-ipc-final-service-extraction.md",
     "docs/agent-ipc-final-service-granularity.md",
-    "docs/agent-ipc-final-service-verification-20261124.md"
+    "docs/agent-ipc-final-service-verification-20261124.md",
+    "docs/conversation-workspace-and-memory-details.md",
+    "docs/releases/1.2.0-beta.1.md"
   ],
-  "lastVerifiedCommit": "4ed57df4cab29444a48ad9f8b128e1dbc0ad5045"
+  "lastVerifiedCommit": "7f12c8f4d28fea6e9c5e0454c38ac32a9285527b"
 }
 ---
 
@@ -145,3 +153,9 @@ Windows 沙箱为实验能力；Full 使用 Native，普通审批不授予沙箱
 本阶段的核验来源是代码提交 `a4a5ace1446b0a2601099cae337c21fbb56a8fb8`，之前的真实来源 `bff2507f7dfab0cfca4436e7b754b2557554d3de` 仍在历史中保留。全套检查及新包验收结果另见独立候选报告；不继承旧候选验收归属。
 
 最终业务辅助逻辑收尾的源码与合成回归核验绑定 `4ed57df4cab29444a48ad9f8b128e1dbc0ad5045`。模块归属与颗粒度审查见新增文档；既有工具、权限、协议和界面行为保持不变。该核验不扩展真实服务验收范围。
+
+## 2026-12-18 对话目录与记忆详情
+
+单聊的有效 CWD 由主进程保存的对话选择解析，伙伴的附加授权目录继续共享。更换目录不扩大到其他对话、不迁移文件、不构成项目间沙箱隔离。过期目录版本及撤销授权在执行前复查；修改默认目录之前先固定尚无独立选择的旧对话。
+
+本轮绑定上方已存在且完成自动检查的代码提交。341 个测试文件、2416 项测试通过，保留既有 2 项待办；独立 Electron 的 Main／Preload／界面及重启恢复通过，深浅主题与三种窗口尺寸使用合成资料验证。真实原生账号、模型与安装包未在本轮验收；未打包、未推送、未发布。范围见[本轮说明](../../conversation-workspace-and-memory-details.md)。
