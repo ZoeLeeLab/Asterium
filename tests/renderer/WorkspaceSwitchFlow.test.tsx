@@ -108,8 +108,7 @@ describe('conversation workspace switching', () => {
       sessionId: 'thread-old', workspaceBinding: { version: 1, cwdGrantId: 'grant-selected', directory: 'K:\\selected' } }));
     window.asteriumAgents!.changeConversationWorkspace = change;
     renderChat();
-    fireEvent.click(await screen.findByRole('button', { name: '更换' }));
-    fireEvent.click(screen.getByRole('button', { name: '选择其他文件夹…' }));
+    fireEvent.click(await screen.findByRole('button', { name: '更换目录' }));
     await waitFor(() => expect(change).toHaveBeenCalledWith({ partnerId: 'fixture-local-a', conversationId: 'conversation-a-1', cwdGrantId: 'grant-selected', expectedVersion: 0 }));
     const input = screen.getByPlaceholderText(/给 .*发送消息/);
     fireEvent.change(input, { target: { value: '在新目录继续' } });
