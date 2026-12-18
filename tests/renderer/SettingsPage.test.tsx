@@ -746,8 +746,8 @@ describe('SettingsPage partner workflows', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '查看记忆：用户偏好先审计再实施。' }));
     const detail = screen.getByRole('dialog', { name: '记忆详情' });
-    fireEvent.click(within(detail).getByRole('button', { name: /单聊消息/ }));
-    expect(await within(detail).findByText('原消息内容已变化，以下显示冻结摘录')).toBeInTheDocument();
+    fireEvent.click(within(detail).getByRole('button', { name: '查看上下文' }));
+    expect(await within(detail).findByText('原消息内容已变化，以下显示保存的摘录')).toBeInTheDocument();
     expect(within(detail).getByText('冻结的来源消息')).toBeInTheDocument();
     expect(readSource).toHaveBeenCalledWith({ partnerId: 'fixture-api', memoryId: 'memory-1', sourceIndex: 0 });
 
@@ -981,7 +981,7 @@ describe('SettingsPage partner workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: '记忆' }));
     fireEvent.click(await screen.findByRole('button', { name: '查看记忆：可定位的单聊记忆' }));
     const detail = screen.getByRole('dialog', { name: '记忆详情' });
-    fireEvent.click(within(detail).getByRole('button', { name: /单聊消息/ }));
+    fireEvent.click(within(detail).getByRole('button', { name: '查看上下文' }));
     fireEvent.click(await within(detail).findByRole('button', { name: '打开原消息' }));
 
     expect(await screen.findByText('需要定位的单聊原消息')).toBeInTheDocument();
@@ -1021,7 +1021,7 @@ describe('SettingsPage partner workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: '记忆' }));
     fireEvent.click(await screen.findByRole('button', { name: '查看记忆：可定位的 Studio 记忆' }));
     const detail = screen.getByRole('dialog', { name: '记忆详情' });
-    fireEvent.click(within(detail).getByRole('button', { name: /Studio 消息/ }));
+    fireEvent.click(within(detail).getByRole('button', { name: '查看上下文' }));
     fireEvent.click(await within(detail).findByRole('button', { name: '打开原消息' }));
 
     expect(await screen.findByText('需要定位的 Studio 原消息')).toBeInTheDocument();

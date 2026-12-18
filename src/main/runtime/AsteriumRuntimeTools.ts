@@ -68,6 +68,7 @@ interface RuntimeToolsOptions {
   delegation?: AsteriumRuntimeToolController['delegation'];
   workspaceBoundary?: { projectId: string; projectRoot: string };
   workspaces: PartnerWorkspaceStore;
+  workspaceSnapshot?: (mode: PermissionMode) => ReturnType<PartnerWorkspaceStore['snapshot']>;
   artifacts: ArtifactRegistry;
   attachments: ConversationAttachmentStore;
 }
@@ -97,7 +98,7 @@ export function createAsteriumRuntimeTools(options: RuntimeToolsOptions): Asteri
       if (key === 'conversation') return json({ conversationId: options.conversationId, partnerId: options.partnerId, ...(current.context?.conversation ?? { title: '' }) });
       if (key === 'workspace') return options.workspaceBoundary
         ? json({ cwd: options.workspaceBoundary.projectRoot, workspaceFolders: [options.workspaceBoundary.projectRoot], permissionMode: current.permissionMode, projectId: options.workspaceBoundary.projectId, fixedProjectBoundary: true })
-        : json(await options.workspaces.snapshot(options.partnerId, current.permissionMode));
+        : json(await (options.workspaceSnapshot?.(current.permissionMode) ?? options.workspaces.snapshot(options.partnerId, current.permissionMode)));
       if (key === 'conversation_files') {
         const [attachments, deliveries] = await Promise.all([
           options.attachments.list(options.conversationId),
@@ -113,16 +114,18 @@ export function createAsteriumRuntimeTools(options: RuntimeToolsOptions): Asteri
     async workspace(action, targetPath) {
       if (action === 'list') return options.workspaceBoundary
         ? json({ cwd: options.workspaceBoundary.projectRoot, workspaceFolders: [options.workspaceBoundary.projectRoot], permissionMode: current.permissionMode, projectId: options.workspaceBoundary.projectId, fixedProjectBoundary: true })
-        : json(await options.workspaces.snapshot(options.partnerId, current.permissionMode));
+        : json(await (options.workspaceSnapshot?.(current.permissionMode) ?? options.workspaces.snapshot(options.partnerId, current.permissionMode)));
       if (options.workspaceChangesAllowed === false) throw new Error('AUTOMATION_WORKSPACE_FIXED');
       if (options.workspaceBoundary) throw new Error('PROJECT_WORKSPACE_FIXED');
       if (!targetPath?.trim()) throw new Error('WORKSPACE_PATH_REQUIRED');
       if (action === 'add') return json({
         ...(await options.workspaces.add(options.partnerId, targetPath, current.permissionMode)),
+        ...(options.workspaceSnapshot ? await options.workspaceSnapshot(current.permissionMode) : {}),
         change: { action: 'add', committed: true, availableToFileTools: 'next_turn' },
       });
       if (action === 'remove') return json({
         ...(await options.workspaces.remove(options.partnerId, targetPath, current.permissionMode)),
+        ...(options.workspaceSnapshot ? await options.workspaceSnapshot(current.permissionMode) : {}),
         change: { action: 'remove', committed: true, availableToFileTools: 'next_turn' },
       });
       throw new Error('WORKSPACE_ACTION_UNSUPPORTED');
@@ -171,7 +174,7 @@ export const ASTERIUM_TOOL_INSTRUCTIONS = [
   '需要确认当前 cwd 或 workspaceFolders 时，先查询 asterium_status(key=workspace) 或 asterium_workspace(action=list)，不要从旧消息猜测。',
   '任务只需创建或覆盖一个明确的工作区外文件时，直接使用文件写入工具请求一次性授权；这不会把目录加入工作区。本次运行内只可回读这个确切文件来验证写入，不可列出或搜索父目录、读取相邻文件，也不可延续到下一轮。',
   '只有任务需要反复读取、搜索或操作工作区外目录时，才调用 asterium_workspace(action=add, path=目标目录的绝对路径) 请求持久加入工作区，并向用户说明原因。不要把单文件写入升级成目录授权。',
-  'asterium_workspace 用于查询、增加和移除当前伙伴共享的额外工作区；同一伙伴的所有对话共享同一套 CWD 与 workspaceFolders。只有任务确实需要访问该目录时才请求 add/remove，cwd 只能由用户在星丛界面更改。',
+  'asterium_workspace 用于查询、增加和移除当前伙伴共享的额外工作区；cwd 属于当前对话，额外目录由同一伙伴共享。只有任务确实需要访问该目录时才请求 add/remove，cwd 只能由用户在星丛界面更改。',
   'add/remove 遵循当前会话权限与审批；只读模式会返回失败，完整权限会直接执行而不逐次询问。移除只撤销该伙伴所有对话的访问，不会删除目录或任何文件。',
   '命令中出现工作区外路径不等于新增工作区，也不得据此自动调用 add；只有确实需要后续轮次持续访问该目录时才显式 add。',
   '工作区变更成功后从后续轮次起提供给文件工具；当前轮不要假设新的文件访问范围已经生效。变更会对该伙伴的其他对话生效。',

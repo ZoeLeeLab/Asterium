@@ -303,6 +303,21 @@ export class SingleChatHistoryStore {
     });
   }
 
+  setWorkspaceBinding(partnerId: string, conversationId: string, expectedVersion: number | undefined,
+    binding: import('../../shared/conversationWorkspace').ConversationWorkspaceBinding) {
+    return this.exclusive(async () => {
+      const manifest = await this.readManifest();
+      if (!manifest || manifest.deleted.includes(conversationId) || !manifest.chats.includes(conversationId)) throw new Error('CONVERSATION_WORKSPACE_UNAVAILABLE');
+      const log = await this.readTip(conversationId);
+      if (log.metadata.partnerId !== partnerId || (expectedVersion !== undefined && (log.metadata.isArchived || log.metadata.isDisabled))) throw new Error('CONVERSATION_WORKSPACE_UNAVAILABLE');
+      if (expectedVersion === undefined && log.metadata.workspaceBinding) return log.metadata;
+      if (expectedVersion !== undefined && (log.metadata.workspaceBinding?.version ?? 0) !== expectedVersion) throw new Error('CONVERSATION_WORKSPACE_CHANGED');
+      const metadata = withWorkspaceBinding(log.metadata, binding);
+      await this.append(conversationId, log, { type: 'checkpoint', metadata, upsert: [], remove: [] });
+      return metadata;
+    });
+  }
+
   bindInitialSession(conversationId: string, partnerId: string, sessionId: string) {
     return this.exclusive(async () => {
       const manifest = await this.readManifest();
@@ -427,13 +442,16 @@ export class SingleChatHistoryStore {
   }
 
   private async applyChange(manifest: HistoryManifest, change: SingleChatHistoryChange) {
-    const { conversationId, metadata, metadataOnCreateOnly, upsert, remove, busy, order } = change;
+    const { conversationId, metadataOnCreateOnly, upsert, remove, busy, order } = change;
+    let metadata = change.metadata;
     if (manifest.deleted.includes(conversationId)) {
       if (upsert.some(message => message.status === 'sending')) throw new Error('SINGLE_CHAT_HISTORY_CONVERSATION_DELETED');
       return;
     }
     if (!manifest.chats.includes(conversationId)) {
       if (!metadata) throw new Error('SINGLE_CHAT_HISTORY_UNKNOWN_CONVERSATION');
+      metadata = withWorkspaceBinding(metadata, metadata.importedCodexThread ? undefined
+        : { version: 0, cwdGrantId: metadata.partnerRootGrantId, directory: metadata.partnerRoot });
       const target = eventPath(this.root, conversationId);
       await mkdir(path.dirname(target), { recursive: true });
       const source = JSON.stringify({ type: 'conversation.imported', conversation: withoutDeliveryState(metadata) }) + '\n'
@@ -449,6 +467,8 @@ export class SingleChatHistoryStore {
 
     const log = await this.readTip(conversationId);
     if (metadata && metadata.partnerId !== log.metadata.partnerId) throw new Error('SINGLE_CHAT_HISTORY_WRONG_PARTNER');
+    // Renderer checkpoints cannot forge or roll back the Main-owned selection.
+    if (metadata) metadata = withWorkspaceBinding(metadata, log.metadata.workspaceBinding);
     // A metadata refresh must not append identical checkpoints or fsync/index
     // every conversation. Real message, ordering, busy and recovery writes remain.
     if (!log.tail.length && !upsert.length && !remove.length && order === undefined
@@ -611,6 +631,23 @@ async function fingerprint(target: string) {
 
 function isBrokenIndex(error: unknown) {
   return error instanceof Error && /file is not a database|database disk image is malformed|SINGLE_CHAT_INDEX_INVALID_ROW|SINGLE_CHAT_INDEX_SCHEMA_UNSUPPORTED|malformed JSON|no such (?:table|column)/i.test(error.message);
+}
+
+/** Keep optional selection fields identical to their persisted JSON shape.
+ * Adding an own undefined property makes isDeepStrictEqual report a change. */
+function withWorkspaceBinding(metadata: SingleChatMetadata, binding?: import('../../shared/conversationWorkspace').ConversationWorkspaceBinding): SingleChatMetadata {
+  const result = { ...metadata };
+  delete result.workspaceBinding;
+  if (binding) {
+    result.workspaceBinding = { version: binding.version,
+      ...(binding.cwdGrantId !== undefined ? { cwdGrantId: binding.cwdGrantId } : {}),
+      ...(binding.directory !== undefined ? { directory: binding.directory } : {}) };
+    result.partnerRoot = binding.directory;
+    result.partnerRootGrantId = binding.cwdGrantId;
+  }
+  if (result.partnerRoot === undefined) delete result.partnerRoot;
+  if (result.partnerRootGrantId === undefined) delete result.partnerRootGrantId;
+  return result;
 }
 
 function eventPath(root: string, conversationId: string) {

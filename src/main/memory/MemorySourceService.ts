@@ -90,7 +90,7 @@ export function memoryMessageContentHash(content: string) {
   return createHash('sha256').update(content, 'utf8').digest('hex');
 }
 
-function excerptMessage(message: { messageId: string; authorType: 'user' | 'partner'; authorId: string; content: string; createdAt: string }, offset: number): MemorySourceExcerptMessage {
+function excerptMessage(message: { messageId: string; authorType: 'user' | 'partner'; authorId: string; content: string; createdAt: string; occurredAt?: string }, offset: number): MemorySourceExcerptMessage {
   return {
     ...message,
     contentHash: memoryMessageContentHash(message.content),

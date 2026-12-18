@@ -10,6 +10,22 @@ import { AGENT_PROTOCOL_VERSION, CODEX_NATIVE_TOOL_PROTOCOL_VERSION, type Partne
 
 const temporaryDirectories: string[] = [];
 
+it('resumes an existing thread in a different CWD without registering a new thread or replacing native tools', async () => {
+  const oldTransport = new FakeTransport();
+  const oldAdapter = new CodexCliAdapter('codex.exe', 'K:\\fixture-A', () => oldTransport);
+  await collect(oldAdapter.sendMessage(command('thread-kept', 'fixture-before')));
+  await oldAdapter.dispose();
+  const nextTransport = new FakeTransport();
+  const nextAdapter = new CodexCliAdapter('codex.exe', 'K:\\fixture-B', () => nextTransport);
+  const events = await collect(nextAdapter.sendMessage(command('thread-kept', 'fixture-after')));
+  expect(events[0]).toMatchObject({ type: 'session.bound', sessionId: 'thread-kept', isNew: false });
+  expect(nextTransport.requests[0]).toMatchObject({ method: 'thread/resume', params: { threadId: 'thread-kept', cwd: 'K:\\fixture-B' } });
+  expect(nextTransport.requests.some(r => r.method === 'thread/start')).toBe(false);
+  expect(nextTransport.requests[0].params).not.toHaveProperty('dynamicTools');
+  expect(oldTransport.connected).toBe(false);
+  await nextAdapter.dispose();
+});
+
 afterEach(async () => {
   await Promise.all(temporaryDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
 });

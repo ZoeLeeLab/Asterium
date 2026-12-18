@@ -84,63 +84,41 @@ function renderChat() {
 }
 
 describe('conversation workspace switching', () => {
-  afterEach(() => {
-    window.asteriumAgents = undefined;
-    window.asteriumAttachments = undefined;
-  });
+  afterEach(() => { window.asteriumAgents = undefined; window.asteriumAttachments = undefined; });
 
-  it('keeps the mismatched conversation editable and restores focus after cancelling the choice', async () => {
-    installWorkspaceMismatch();
-    const { sendLocalCliMessage } = installAgentBridge();
-    renderChat();
-
-    const input = await screen.findByRole('textbox', { name: '发送时将确认切换到当前工作区的新 session' });
-    await waitFor(() => expect(input).toHaveFocus());
-    expect(input).not.toBeDisabled();
-
-    fireEvent.change(input, { target: { value: '保留这条草稿' } });
-    fireEvent.click(screen.getByRole('button', { name: '发送' }));
-    expect(await screen.findByRole('dialog', { name: '这条对话绑定了另一个工作区' })).toBeInTheDocument();
-    expect(screen.getByText('K:\\old-cwd')).toBeInTheDocument();
-    expect(screen.getAllByText('D:\\current-cwd').length).toBeGreaterThan(0);
-
-    fireEvent.click(screen.getByRole('button', { name: '取消' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: '这条对话绑定了另一个工作区' })).not.toBeInTheDocument());
-    expect(input).toHaveValue('保留这条草稿');
-    await waitFor(() => expect(input).toHaveFocus());
-    expect(sendLocalCliMessage).not.toHaveBeenCalled();
-  });
-
-  it('can switch the partner back to the conversation cwd and resume its old native thread', async () => {
+  it('continues an existing conversation in its saved directory and original thread without changing the partner', async () => {
     installWorkspaceMismatch();
     const { sendLocalCliMessage, syncPartnerWorkspace } = installAgentBridge();
     renderChat();
-
-    const input = await screen.findByRole('textbox', { name: '发送时将确认切换到当前工作区的新 session' });
-    fireEvent.change(input, { target: { value: '继续旧线程' } });
+    const input = await screen.findByPlaceholderText(/给 .*发送消息/);
+    fireEvent.change(input, { target: { value: '继续项目 A' } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
-    fireEvent.click(await screen.findByRole('button', { name: '切回旧 cwd' }));
-
-    await waitFor(() => expect(syncPartnerWorkspace).toHaveBeenCalledWith('fixture-local-a', 'grant-old', []));
     await waitFor(() => expect(sendLocalCliMessage).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog', { name: '这条对话绑定了另一个工作区' })).not.toBeInTheDocument();
+    expect(syncPartnerWorkspace).not.toHaveBeenCalled();
     expect(sendLocalCliMessage.mock.calls[0][2]).toBe('grant-old');
     expect(sendLocalCliMessage.mock.calls[0][4]).toEqual(expect.objectContaining({ sessionId: 'thread-old' }));
-    expect(sendLocalCliMessage.mock.calls[0][6]).toBe('desktop_app');
   });
 
-  it('can keep the current cwd and start a separate native thread for the visible conversation', async () => {
+  it('changes only this conversation and resumes the same native thread', async () => {
     installWorkspaceMismatch();
     const { sendLocalCliMessage, syncPartnerWorkspace } = installAgentBridge();
+    window.asteriumAgents!.selectWorkspace = vi.fn(async () => ({ grantId: 'grant-selected', displayPath: 'K:\\selected' }));
+    const change = vi.fn(async () => ({ id: 'conversation-a-1', partnerId: 'fixture-local-a', title: '合成对话', updatedAt: '',
+      sessionId: 'thread-old', workspaceBinding: { version: 1, cwdGrantId: 'grant-selected', directory: 'K:\\selected' } }));
+    window.asteriumAgents!.changeConversationWorkspace = change;
     renderChat();
-
-    const input = await screen.findByRole('textbox', { name: '发送时将确认切换到当前工作区的新 session' });
-    fireEvent.change(input, { target: { value: '使用当前工作区' } });
+    fireEvent.click(await screen.findByRole('button', { name: '更换' }));
+    fireEvent.click(screen.getByRole('button', { name: '选择其他文件夹…' }));
+    await waitFor(() => expect(change).toHaveBeenCalledWith({ partnerId: 'fixture-local-a', conversationId: 'conversation-a-1', cwdGrantId: 'grant-selected', expectedVersion: 0 }));
+    const input = screen.getByPlaceholderText(/给 .*发送消息/);
+    fireEvent.change(input, { target: { value: '在新目录继续' } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
-    fireEvent.click(await screen.findByRole('button', { name: '在当前 cwd 新建线程' }));
-
     await waitFor(() => expect(sendLocalCliMessage).toHaveBeenCalledTimes(1));
+    expect(sendLocalCliMessage.mock.calls[0][2]).toBe('grant-selected');
+    expect(sendLocalCliMessage.mock.calls[0][4].sessionId).toBe('thread-old');
     expect(syncPartnerWorkspace).not.toHaveBeenCalled();
-    expect(sendLocalCliMessage.mock.calls[0][2]).toBe('grant-current');
-    expect(sendLocalCliMessage.mock.calls[0][4].sessionId).toBeUndefined();
+    expect(screen.getByText('伙伴配置来源')).toBeInTheDocument();
+    expect(screen.getByText('仅可在伙伴设置中修改')).toBeInTheDocument();
   });
 });

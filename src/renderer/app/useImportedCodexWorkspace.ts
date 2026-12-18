@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CodexImportedWorkspaceStatus } from '../../shared/codexThreadImport';
 import type { Conversation } from '../types/domain';
 
-export function useImportedCodexWorkspace(conversation: Conversation | undefined) {
+export function useImportedCodexWorkspace(conversation: Conversation | undefined, onChange?: (grant: import('../../shared/agentProtocol').WorkspaceGrant) => Promise<void>) {
   const id = conversation?.importedCodexThread ? conversation.id : undefined;
   const partnerId = conversation?.partnerId;
   const busyRun = Boolean(conversation?.activeRun || conversation?.awaitingFirstResponse);
@@ -30,14 +30,18 @@ export function useImportedCodexWorkspace(conversation: Conversation | undefined
     refresh();
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
-  }, [busyRun, check, id]);
+  }, [busyRun, check, id, conversation?.workspaceBinding?.version]);
 
   const choose = async () => {
     if (!id || !partnerId || choosingId || busyRun) return;
     setChoosingId(id);
     setError(undefined);
     try {
-      const workspace = await window.asteriumAgents?.chooseCodexImportedDirectory?.(partnerId, id);
+      let workspace: CodexImportedWorkspaceStatus | null | undefined;
+      if (onChange && window.asteriumAgents?.changeConversationWorkspace) {
+        const grant = await window.asteriumAgents.selectWorkspace('workspace');
+        if (grant) { await onChange(grant); workspace = { directory: grant.displayPath, available: true }; }
+      } else workspace = await window.asteriumAgents?.chooseCodexImportedDirectory?.(partnerId, id);
       if (workspace) {
         revision.current++;
         setStatus({ id, workspace });

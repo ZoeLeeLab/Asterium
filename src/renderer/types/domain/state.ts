@@ -66,6 +66,7 @@ export type PrototypeAction =
   | { type: 'setConversationAntigravityModel'; conversationId: string; selection: import('../../../shared/antigravityModels').AntigravityModelSelection }
   | { type: 'setConversationPlanMode'; conversationId: string; mode: PlanMode }
   | { type: 'switchConversationWorkspace'; conversationId: string; conversation: Conversation }
+  | { type: 'setConversationWorkspace'; conversationId: string; binding: import('../../../shared/conversationWorkspace').ConversationWorkspaceBinding }
   | { type: 'createProject'; project: Project }
   | { type: 'hydrateProjectDomain'; snapshot: ProjectDomainSnapshot }
   | { type: 'updateProject'; project: Project }

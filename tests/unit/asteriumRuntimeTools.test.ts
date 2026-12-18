@@ -2,6 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAsteriumRuntimeTools, formatAsteriumBootstrapContext, formatAsteriumMemoryBriefing, formatAsteriumPublicContext, memoryToolAccess, parseAsteriumTaskToolInput, parseHoldMemoryInput, parseProjectNotebookToolInput, parseUpdateMemoryInput, projectNotebookToolAccess, runtimeToolInstructions } from '../../src/main/runtime/AsteriumRuntimeTools';
 
 describe('AsteriumRuntimeTools', () => {
+  it('reports the current conversation CWD with the current permission mode', async () => {
+    const workspaceSnapshot = vi.fn(async mode => ({ cwd: 'K:\\fixture-conversation', workspaceFolders: ['K:\\fixture-conversation'], permissionMode: mode }));
+    const tools = createAsteriumRuntimeTools({ partnerId: 'p', conversationId: 'c', permissionMode: 'manual', planMode: 'default',
+      workspaceSnapshot: workspaceSnapshot as never, workspaces: {} as never, artifacts: {} as never, attachments: {} as never });
+    tools.update({ permissionMode: 'read_only', planMode: 'default' });
+    expect(JSON.parse(await tools.status('workspace'))).toMatchObject({ cwd: 'K:\\fixture-conversation', permissionMode: 'read_only' });
+    expect(workspaceSnapshot).toHaveBeenCalledWith('read_only');
+  });
   it('allows automation to inspect existing workspaces but forbids persistent grant changes even in full mode', async () => {
     const snapshot = vi.fn(async () => ({ cwd: 'K:\\allowed' })), add = vi.fn(), remove = vi.fn();
     const controller = createAsteriumRuntimeTools({ partnerId: 'p', conversationId: 'c', permissionMode: 'full', planMode: 'default', workspaceChangesAllowed: false,

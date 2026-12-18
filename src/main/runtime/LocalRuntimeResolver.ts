@@ -89,6 +89,14 @@ export function createLocalRuntimeResolver(dependencies: LocalRuntimeResolverDep
     }
     if (binding.state !== 'active' || (threadId !== undefined && binding.nativeThreadId !== threadId)
       || await conversationDeletions.isDeleted(conversationId)) throw new Error('CODEX_IMPORTED_THREAD_MISMATCH');
+    const selected = (await singleChatHistory.readMetadata(conversationId))?.workspaceBinding;
+    if (selected?.cwdGrantId) {
+      const directory = await workspaceGrants.get(selected.cwdGrantId);
+      if (!directory) throw new Error('WORKSPACE_GRANT_REQUIRED');
+      const canonicalDirectory = await availableImportedDirectory(directory);
+      if (!canonicalDirectory) throw new Error('CODEX_IMPORTED_DIRECTORY_UNAVAILABLE');
+      return { binding, workspace: { ...binding.importedCodexWorkspace, directory, canonicalDirectory } };
+    }
     return { binding, workspace: binding.importedCodexWorkspace };
   }
 

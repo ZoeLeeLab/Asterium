@@ -830,6 +830,12 @@
 .memory-detail {
   gap: 12px;
   max-height: min(70vh,680px);
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
   padding: 16px 18px 18px;
   background: color-mix(in srgb,var(--surface-soft) 52%,transparent);
 }
@@ -863,7 +869,21 @@
 .memory-detail dl div { min-width: 0; gap: 4px; }
 .memory-detail dt { color: var(--muted); font-size: calc(10px * var(--ui-font-scale,1)); }
 .memory-detail dd { overflow-wrap: anywhere; color: var(--text); font-size: calc(12px * var(--ui-font-scale,1)); }
-.memory-detail-secondary { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(260px,.85fr); gap: 12px; }
+.memory-detail::-webkit-scrollbar { display: none; }
+.memory-detail-secondary { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; min-width: 0; }
+.memory-detail > *, .memory-detail-heading, .memory-detail-heading > div { min-width: 0; }
+.memory-detail-heading { flex-wrap: wrap; }
+.memory-detail-heading > div { flex-wrap: wrap; }
+.memory-detail-body, .memory-detail li, .memory-source-evidence { overflow-wrap: anywhere; }
+.memory-source-cards { display: grid; gap: 12px; margin-top: 12px; min-width: 0; }
+.memory-source-cards > article { display: grid; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-soft); overflow-wrap: anywhere; }
+.memory-source-cards > article > strong { font-size: calc(14px * var(--ui-font-scale,1)); }
+.memory-source-cards > article > .text-button { justify-self: start; min-height: 32px; }
+.memory-source-cards .memory-source-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; }
+.memory-source-cards details { min-width: 0; font-size: calc(12px * var(--ui-font-scale,1)); }
+.memory-source-cards summary { cursor: pointer; color: var(--muted); }
+.memory-source-cards code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; padding-top: 6px; }
+.memory-source-cards .memory-source-evidence header { flex-wrap: wrap; gap: 8px; }
 .memory-detail-secondary > section { min-width: 0; }
 .memory-detail-secondary > section > .memory-muted { margin: 12px 0 0; }
 .memory-detail-secondary ul { margin-top: 12px; }

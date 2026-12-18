@@ -12,6 +12,7 @@ import type { StudioRuntimeCatalog } from '../studio/StudioRuntimeCatalog';
 import type { AutomationRuntime } from './AutomationRuntime';
 
 interface Dependencies {
+  conversationWorkspaces?: import('../conversation/ConversationWorkspaceService').ConversationWorkspaceService;
   automationHandles: { runtime?: AutomationRuntime };
   conversationDeletions: ConversationDeletionService;
   nativeBindings: NativeThreadBindingStore;
@@ -26,8 +27,14 @@ interface Dependencies {
 
 export function createAutomationTargetPolicy(dependencies: Dependencies) {
   const { automationHandles, conversationDeletions, nativeBindings, partnerWorkspaces, projectWorkspaces, singleChatMessages, studioRooms, studioRuntimeCatalog, useLegacyRunPath, writerLeases } = dependencies;
-  async function automationWorkspaceSignature(partnerId: string, projectId?: string) {
+  async function automationWorkspaceSignature(partnerId: string, projectId?: string, conversationId?: string) {
     const workspace = projectId ? await projectWorkspaces.get(projectId) : await partnerWorkspaces.grantIds(partnerId);
+    if (!projectId && conversationId && dependencies.conversationWorkspaces) {
+      const binding = await dependencies.conversationWorkspaces.runtimeBinding(partnerId, conversationId);
+      const effective = workspace && binding ? { ...workspace, cwdGrantId: binding.cwdGrantId } : workspace;
+      // Preserve existing signatures until the first explicit directory change.
+      return createHash('sha256').update(JSON.stringify(binding?.version ? { workspace: effective, conversation: binding } : effective ?? null)).digest('hex');
+    }
     return createHash('sha256').update(JSON.stringify(workspace ?? null)).digest('hex');
   }
 
@@ -37,7 +44,7 @@ export function createAutomationTargetPolicy(dependencies: Dependencies) {
     if (useLegacyRunPath) return unavailable('旧运行路径尚不支持自动化');
     if (!partner || !partner.available || partner.sourceMode !== t.sourceMode) return unavailable('伙伴暂不可用');
     if (partner.sourceMode === 'existing_thread') return unavailable('外部宿主尚未声明自动化能力');
-    if (!t.workspaceSignature || t.workspaceSignature !== await automationWorkspaceSignature(t.partnerId, t.projectId)) return unavailable('工作区已变化，请编辑后重新绑定');
+    if (!t.workspaceSignature || t.workspaceSignature !== await automationWorkspaceSignature(t.partnerId, t.projectId, t.conversationId)) return unavailable('工作区已变化，请编辑后重新绑定');
     const binding = await nativeBindings.getForScope(t.partnerId, t.roomId ? 'group' : 'single', t.roomId ?? t.conversationId);
     if (!binding || binding.state !== 'active' || binding.nativeThreadId !== t.nativeThreadId || binding.generation !== t.bindingGeneration || binding.profileRecoveryRequired) return unavailable('原线程绑定已变化或需要恢复');
     const owner = writerLeases.ownerFor({ kind: 'conversation', partnerId: t.partnerId, conversationId: t.conversationId });
@@ -55,7 +62,7 @@ export function createAutomationTargetPolicy(dependencies: Dependencies) {
       if (await conversationDeletions.isDeleted(t.conversationId) || !source || source.partnerId !== t.partnerId || source.isArchived || source.isDisabled || source.sessionId !== t.nativeThreadId) return unavailable('原对话不可用');
       if (source.busy && !leaseOwner) return unavailable('原对话忙碌，等待空闲');
       const workspace = await partnerWorkspaces.grantIds(t.partnerId);
-      if (source.partnerRootGrantId && source.partnerRootGrantId !== workspace?.cwdGrantId) return unavailable('请先切回原对话的工作区');
+      if (!dependencies.conversationWorkspaces && source.partnerRootGrantId && source.partnerRootGrantId !== workspace?.cwdGrantId) return unavailable('请先切回原对话的工作区');
     }
     return { available: true };
   }
@@ -78,7 +85,7 @@ export function createAutomationTargetPolicy(dependencies: Dependencies) {
       const b = await nativeBindings.getForScope(c.partnerId, 'single', c.conversationId);
       if ((!b || b.state !== 'active' || b.nativeThreadId !== c.sessionId) && partner.sourceMode !== 'existing_thread') continue;
       targets.push({
-        target: { partnerId: c.partnerId, conversationId: c.conversationId, sourceMode: partner.sourceMode, nativeThreadId: c.sessionId, bindingGeneration: b?.generation ?? 1, workspaceSignature: await automationWorkspaceSignature(c.partnerId) },
+        target: { partnerId: c.partnerId, conversationId: c.conversationId, sourceMode: partner.sourceMode, nativeThreadId: c.sessionId, bindingGeneration: b?.generation ?? 1, workspaceSignature: await automationWorkspaceSignature(c.partnerId, undefined, c.conversationId) },
         label: `${partner.publicIdentity.displayName} · ${c.title || '单聊'}`, available: partner.sourceMode !== 'existing_thread' && partner.available,
         ...(partner.sourceMode === 'existing_thread' ? { reason: '外部宿主尚未声明自动化能力' } : {})
       });

@@ -962,6 +962,9 @@ export function prototypeReducer(state: PrototypeState, action: PrototypeAction)
       return updateConversation(state, action.conversationId, (conversation) => ({ ...conversation, planMode: action.mode, planStatus: action.mode === 'plan' ? 'planning' : undefined, updatedAt: new Date().toISOString() }));
     case 'switchConversationWorkspace':
       return updateConversation(state, action.conversationId, () => action.conversation);
+    case 'setConversationWorkspace':
+      return updateConversation(state, action.conversationId, current => ({ ...current, workspaceBinding: action.binding,
+        partnerRoot: action.binding.directory, partnerRootGrantId: action.binding.cwdGrantId }));
     case 'addProjectFile':
       return {
         ...state,
@@ -1301,6 +1304,7 @@ interface PrototypeContextValue {
   removeGroupChat: (groupChatId: string) => Promise<void>;
   toggleGroupMember: (groupChatId: string, partnerId: string) => void;
   prepareConversationWorkspace: (conversationId: string, decision: WorkspaceSwitchDecision) => Promise<boolean>;
+  changeConversationWorkspace: (conversationId: string, grant: WorkspaceGrant) => Promise<void>;
   contextHandoffDraft?: ContextHandoff;
   setContextHandoffDraft: (draft?: ContextHandoff) => void;
   sendChatMessage: (conversationId: string, content: string, attachments?: MessageAttachment[], messageId?: string, workspaceDecision?: WorkspaceSwitchDecision, quote?: MessageQuote, contextHandoff?: ContextHandoff) => Promise<boolean>;
@@ -1400,6 +1404,10 @@ function newConversation(partner: Partner, title?: string, sessionId?: string): 
       partnerRootKind: partner.partnerRootKind ?? 'private',
       ...(partner.partnerRoot ? { partnerRoot: partner.partnerRoot } : {}),
       ...(partner.partnerRootGrantId ? { partnerRootGrantId: partner.partnerRootGrantId } : {}),
+    } : {}),
+    ...(partner.sourceMode === 'api_partner' ? {
+      partnerRootGrantId: partner.primaryWorkspaceGrantId,
+      partnerRoot: partner.workingDirectories?.[Math.max(0, partner.workspaceGrantIds?.indexOf(partner.primaryWorkspaceGrantId ?? '') ?? 0)],
     } : {}),
   };
 }
@@ -2136,6 +2144,15 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
       } });
       return true;
     },
+    changeConversationWorkspace: async (conversationId, grant) => {
+      const current = state.conversations.find(c => c.id === conversationId);
+      if (!current || current.activeRun || current.awaitingFirstResponse || current.pendingAuthorization || current.pendingUserInput || compactingRef.current.has(conversationId)) throw new Error('CONVERSATION_WORKSPACE_BUSY');
+      if (!window.asteriumAgents?.changeConversationWorkspace) throw new Error('CONVERSATION_WORKSPACE_UNSUPPORTED');
+      if (!await saveBeforeSend(current)) throw new Error('CONVERSATION_WORKSPACE_UNAVAILABLE');
+      const result = await window.asteriumAgents.changeConversationWorkspace({ partnerId: current.partnerId, conversationId,
+        cwdGrantId: grant.grantId, expectedVersion: current.workspaceBinding?.version ?? 0 });
+      if (result.workspaceBinding) dispatch({ type: 'setConversationWorkspace', conversationId, binding: result.workspaceBinding });
+    },
     createProject: async (name, options) => {
       const projectId = makeId('project');
       const projectName = name.trim();
@@ -2607,7 +2624,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
       });
     },
     addProjectMember: (projectId, partnerId) => dispatch({ type: 'addProjectMember', projectId, partnerId }),
-  }), [chatHistory.ready, chatHistory.writeFailed, chatHistory.needsRecent, chatHistory.selectedPage, historyPending, submitChatMessage, confirmProjectLocation, contextHandoffDraft, changeConversationLifecycle, dispatch, refreshProfiles, refreshConversationArtifacts, replaceConversationArtifacts, dismissChatCommandResult, dismissChatCompaction, chatMaintenanceRunning, chatCommandResults, chatCompactions, state, studioInteractions, studioRooms, theme, appearanceError, appearance, updateAppearance, setTheme, toggleTheme]);
+  }), [saveBeforeSend, chatHistory.ready, chatHistory.writeFailed, chatHistory.needsRecent, chatHistory.selectedPage, historyPending, submitChatMessage, confirmProjectLocation, contextHandoffDraft, changeConversationLifecycle, dispatch, refreshProfiles, refreshConversationArtifacts, replaceConversationArtifacts, dismissChatCommandResult, dismissChatCompaction, chatMaintenanceRunning, chatCommandResults, chatCompactions, state, studioInteractions, studioRooms, theme, appearanceError, appearance, updateAppearance, setTheme, toggleTheme]);
 
   return <PrototypeContext.Provider value={value}>
     {conversationAuthorityReady ? children : window.asteriumStartup ? null : <StartupStatus failed={chatHistory.startupFailed} onRetry={chatHistory.retryStartup} />}

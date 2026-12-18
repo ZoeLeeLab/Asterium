@@ -26,6 +26,8 @@
 
 [下载 v1.1.0-beta.1](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.1.0-beta.1) · [本次更新](docs/releases/1.1.0-beta.1.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
 
+源码正在准备 `v1.2.0-beta.1`：每条对话独立选择目录及记忆详情整理，尚未打包发布。范围与验证边界见[本轮说明](docs/conversation-workspace-and-memory-details.md)。
+
 星丛是一款面向长期 AI 伙伴与多 Agent 协作的 Windows 桌面应用。
 
 平时想聊聊天，就去找熟悉的那一位；有了想做的东西，再请几位各有所长的伙伴一起商量。Codex、Claude Code 和不同模型的伙伴可以在这里讨论、分工、实现和复核。你可以从一个还没想清楚的点子开始，一起选择方案，再看看最后做出了什么。

@@ -17,6 +17,7 @@ import type { DelegationResultDelivery } from './DelegationResultDelivery';
 import type { createDelegationToolHandler } from './DelegationToolHandler';
 import type { GroupQueryService } from '../studio/GroupQueryService';
 interface Dependencies {
+  conversationWorkspaces?: import('../conversation/ConversationWorkspaceService').ConversationWorkspaceService;
   mail?: import('../mail/MailService').MailService;
   groupQueries?: GroupQueryService;
   bridgeOwns?: (roomId: string, partnerId: string) => boolean;
@@ -94,6 +95,9 @@ export function createRuntimeToolBindings(dependencies: Dependencies) {
         }
       } : {}),
       workspaces: partnerWorkspaces,
+      ...((!command.route || command.route.scope === 'single') && dependencies.conversationWorkspaces ? {
+        workspaceSnapshot: mode => dependencies.conversationWorkspaces!.snapshot(command.partnerId, command.conversationId, mode),
+      } : {}),
       artifacts,
       attachments: messageAttachments,
       ...projectTaskRuntimeRef.current?.toolOptions(command),

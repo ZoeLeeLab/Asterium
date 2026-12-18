@@ -22,7 +22,7 @@ interface Options {
   dataPath(): string;
   credentials: CredentialStore;
   targets(): Promise<AutomationTargetOption[]>;
-  workspaceSignature(partnerId: string): Promise<string>;
+  workspaceSignature(partnerId: string, projectId?: string, conversationId?: string): Promise<string>;
   backgroundEnabled(): boolean;
   messages: SingleChatMessageStore;
   catalog: StudioRuntimeCatalog;
@@ -65,7 +65,7 @@ export function createQQIntegration(o: Options) {
       b.profileRecoveryRequired ||
       b.generation !== t.bindingGeneration ||
       b.nativeThreadId !== t.nativeThreadId ||
-      (await o.workspaceSignature(t.partnerId)) !== t.workspaceSignature
+      (await o.workspaceSignature(t.partnerId, undefined, t.conversationId)) !== t.workspaceSignature
     )
       return 'unavailable';
     const c = await o.messages.getMetadata(t.conversationId);

@@ -17,6 +17,7 @@ import {
 import { isPartnerEvent } from '../../shared/agentProtocolValidation';
 import { codexThreadInUseFailure } from '../../shared/codexThreadInUse';
 import { conversationWriterScope, WriterLeaseCoordinator, type WriterLease } from './WriterLeaseCoordinator';
+import { conversationWorkspaceFailure } from '../../shared/conversationWorkspace';
 
 export interface RunCoordinatorHooks {
   prepare?: (command: SendMessageCommand) => Promise<void>;
@@ -116,7 +117,7 @@ export class RunCoordinator {
       await iterator?.return?.().catch(() => undefined);
       await this.release(lease, adapter, options.disposeAfter).catch(() => undefined);
       await this.hooks.onStartFailure?.(error, command);
-      this.hooks.deliver(command, 'failed', startFailure ?? codexThreadInUseFailure(error) ?? {
+      this.hooks.deliver(command, 'failed', startFailure ?? conversationWorkspaceFailure(error) ?? codexThreadInUseFailure(error) ?? {
         code: 'ADAPTER_START_FAILED',
         message: '无法启动伙伴会话。',
         stage: 'adapter',

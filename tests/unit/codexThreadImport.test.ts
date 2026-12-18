@@ -268,6 +268,9 @@ it('imports a different working directory, recovers it after a rename, and keeps
     });
     const waitForRun = async (count: number) => vi.waitFor(() => expect(sendEvent.mock.calls.filter(call => call[1]?.type === 'run.completed')).toHaveLength(count));
 
+    await invoke(AGENT_IPC.conversationWriteHistory, { generation: restored.generation, changes: [{ conversationId: 'ordinary-chat',
+      metadata: { id: 'ordinary-chat', partnerId, title: '合成普通对话', updatedAt: '2026-01-01T00:00:00.000Z',
+        sessionId: 'ordinary-thread', partnerRoot: partnerCwd, partnerRootGrantId: grant.grantId }, upsert: [], remove: [] }] });
     await send('ordinary-chat', 'ordinary-thread', 'ordinary-message');
     await waitForRun(1);
     const beforeRetry = state.closeCount;

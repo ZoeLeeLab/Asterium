@@ -23,6 +23,7 @@ export interface MemorySourceExcerptMessage {
   authorId: string;
   content: string;
   createdAt: string;
+  occurredAt?: string;
   contentHash: string;
   offset: MemorySourceExcerptOffset;
 }

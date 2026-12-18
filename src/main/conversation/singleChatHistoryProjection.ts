@@ -7,7 +7,7 @@ export function projectSingleChat(conversation: Conversation, profile: SingleCha
   const partner = profile.partners.find(candidate => candidate.id === conversation.partnerId);
   return {
     conversationId: conversation.id, partnerId: conversation.partnerId, title: conversation.title, busy,
-    sessionId: conversation.sessionId, partnerRootGrantId: conversation.partnerRootGrantId,
+    sessionId: conversation.sessionId, partnerRootGrantId: conversation.partnerRootGrantId, workspaceBinding: conversation.workspaceBinding,
     permissionMode: conversation.permissionMode ?? partner?.defaultPermissionMode ?? 'manual',
     planMode: conversation.planMode ?? 'default', planStatus: conversation.planStatus,
     isArchived: Boolean(conversation.isArchived), isDisabled: Boolean(conversation.isDisabled),

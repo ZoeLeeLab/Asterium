@@ -21,6 +21,7 @@ import { SessionProfileReloadService, profileReloadPrompt } from './SessionProfi
 import type { WriterLeaseCoordinator } from './WriterLeaseCoordinator';
 
 interface Dependencies {
+  conversationWorkspaces?: import('../conversation/ConversationWorkspaceService').ConversationWorkspaceService;
   apiConnections: ApiConnectionStore;
   apiProviders: ApiProviderRegistry;
   apiSessions: ApiAgentSessionStore;
@@ -83,10 +84,13 @@ export function createSessionMaintenanceRuntime(dependencies: Dependencies) {
         adapterType: 'codex_cli', runtimeId: selected.runtimeId,
         partnerId: request.partnerId, conversationId: request.conversationId, partnerRoot: root, additionalDirectories: []
       });
-      return runtimeFactory.getLocal({ adapterType: 'codex_cli', adapterKey, executablePath: selected.executablePath, partnerRoot: root, additionalDirectories: [], importedCodexThread: true });
+      const adapter = runtimeFactory.getLocal({ adapterType: 'codex_cli', adapterKey, executablePath: selected.executablePath, partnerRoot: root, additionalDirectories: [], importedCodexThread: true });
+      runtimeFactory.trackConversation(adapter, request);
+      return adapter;
     }
     const workspace = await partnerWorkspaces.grantIds(request.partnerId);
-    const rootGrant = workspace?.cwdGrantId ?? runtime.partnerRootGrantId;
+    const selection = await dependencies.conversationWorkspaces?.runtimeBinding(request.partnerId, request.conversationId, runtime.partnerRootGrantId);
+    const rootGrant = selection?.cwdGrantId ?? workspace?.cwdGrantId ?? runtime.partnerRootGrantId;
     if (!rootGrant) throw new Error('PARTNER_ROOT_GRANT_REQUIRED');
     const partnerRoot = await resolveWorkspaceGrant(rootGrant);
     if (!partnerRoot) throw new Error('PARTNER_ROOT_GRANT_REQUIRED');
@@ -104,6 +108,7 @@ export function createSessionMaintenanceRuntime(dependencies: Dependencies) {
       adapterKey: localRuntimeAdapterKey({ adapterType: runtime.adapterType, runtimeId, partnerId: request.partnerId, conversationId: request.conversationId, partnerRoot, additionalDirectories }),
       adapterType: runtime.adapterType, executablePath, partnerRoot, additionalDirectories,
     });
+    runtimeFactory.trackConversation(adapter, request);
     return adapter;
   }
 

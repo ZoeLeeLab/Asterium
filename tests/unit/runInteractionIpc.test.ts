@@ -22,6 +22,8 @@ import { DESKTOP_IPC } from '../../src/shared/desktopIpc';
 import { AGENT_PROTOCOL_VERSION, type MessageAttachment, type PendingMessageAttachment, type ResolveUserInputCommand, type SendGuidanceCommand, type SendGuidanceResult } from '../../src/shared/agentProtocol';
 import { MockAdapter } from '../helpers/MockAdapter';
 import { testRm } from '../helpers/autoTest.mjs';
+import { SingleChatHistoryStore } from '../../src/main/conversation/SingleChatHistoryStore';
+import { createTestState } from '../fixtures/applicationState';
 
 const electron = vi.hoisted(() => ({ userData: '' }));
 vi.mock('electron', () => ({
@@ -51,6 +53,13 @@ const input: ResolveUserInputCommand = {
 async function withRunInteraction(run: (invoke: (channel: string, value: unknown, caller?: object) => Promise<unknown>, sent: unknown[][]) => Promise<void>) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'asterium-run-interaction-ipc-'));
   electron.userData = root;
+  // Normal UI sends persist their conversation before invoking the runtime.
+  const history = new SingleChatHistoryStore(root);
+  const { conversations: _fixtureChats, ...profile } = createTestState();
+  void _fixtureChats;
+  await history.initialize(async () => ({ conversations: [{ id: target.conversationId, partnerId: target.partnerId,
+    title: '合成运行对话', updatedAt: '2026-01-01T00:00:00.000Z', messages: [] }], deletedConversationIds: [], profile }));
+  await history.flush();
   const sender = { send: vi.fn() };
   const window = { webContents: sender, isDestroyed: () => false } as unknown as BrowserWindow;
   type Handler = (event: { sender: object }, value: unknown) => Promise<unknown>;
@@ -177,7 +186,7 @@ it('returns the API runtime receipt through the existing factory and coordinator
     const start = vi.spyOn(RunCoordinator.prototype, 'start').mockResolvedValue(receipt);
     await expect(invoke(DESKTOP_IPC.sendApiMessage, apiRequest())).resolves.toBe(receipt);
     expect(create).toHaveBeenCalledTimes(1); expect(create.mock.calls[0][0]).toMatchObject({ provider: 'openai', endpoint: apiConnection.endpoint + '/chat/completions', model: apiConnection.model, apiKey: 'fixture-secret' });
-    expect(start).toHaveBeenCalledExactlyOnceWith(adapter, create.mock.calls[0][0].command, { disposeAfter: true, artifactBaseDirectory: undefined, waitForWriter: true });
+    expect(start).toHaveBeenCalledExactlyOnceWith(adapter, create.mock.calls[0][0].command, { disposeAfter: true, artifactBaseDirectory: undefined, waitForWriter: true, validateBeforeStart: expect.any(Function) });
   });
 });
 

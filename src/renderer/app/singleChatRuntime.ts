@@ -1,3 +1,4 @@
+import { conversationWorkspaceFailure } from '../../shared/conversationWorkspace';
 import type { ContextHandoff } from '../../shared/contextHandoff';
 import { CODEX_THREAD_IN_USE, codexThreadInUseFailure } from '../../shared/codexThreadInUse';
 import type { AsteriumAgentsApi, AsteriumAttachmentsApi } from '../../shared/desktopBridge';
@@ -91,10 +92,8 @@ export function nativeLifecycleRequest(partner: LocalCliPartner, threadIds: stri
 }
 
 export function conversationWorkspaceMismatch(partner: Partner | undefined, conversation: Conversation | undefined) {
-  if (!partner || !conversation || conversation.importedCodexThread || partner.sourceMode !== 'local_cli') return false;
-  const current = normalizeWorkspacePath(partner.partnerRoot);
-  const bound = normalizeWorkspacePath(conversation.partnerRoot);
-  return Boolean(current && bound && current !== bound);
+  // A saved conversation root is independent of the partner's current default.
+  return Boolean(partner?.sourceMode === 'local_cli' && conversation?.isDisabled && !conversation.partnerRootGrantId && !conversation.importedCodexThread);
 }
 
 export function conversationForCurrentWorkspace(partner: Extract<Partner, { sourceMode: 'local_cli' }>, conversation: Conversation) {
@@ -354,7 +353,7 @@ export async function sendSingleChatMessage({
       credentialRef: partner.credentialRef,
       thinkingMode: partner.thinkingMode,
       reasoningEffort: partner.reasoningEffort,
-      primaryWorkspaceGrantId: partner.primaryWorkspaceGrantId,
+      primaryWorkspaceGrantId: conversation.workspaceBinding?.cwdGrantId ?? conversation.partnerRootGrantId ?? partner.primaryWorkspaceGrantId,
       workspaceGrantIds: partner.workspaceGrantIds,
       attachmentCapabilities: partner.attachmentCapabilities,
     }, command).then((receipt) => dispatch({ type: 'bindRunReceipt', conversationId, clientMessageId, ...receipt })).catch((error) => fail({
@@ -366,7 +365,7 @@ export async function sendSingleChatMessage({
     return true;
   }
   const grantIds = partner.workspaceGrantIds ?? [];
-  const partnerRootGrantId = partner.partnerRootGrantId;
+  const partnerRootGrantId = conversation.workspaceBinding?.cwdGrantId ?? conversation.partnerRootGrantId ?? partner.partnerRootGrantId;
   if (!bridge.agents || (partner.adapterType === 'antigravity_acp' && !bridge.agents.sendLocalCliMessage)) {
     fail({ code: 'LOCAL_BRIDGE_UNAVAILABLE', message: '本地桥接暂不可用。', stage: 'transport', retryable: true });
     return false;
@@ -399,7 +398,7 @@ export async function sendSingleChatMessage({
   const send = bridge.agents.sendLocalCliMessage
     ? bridge.agents.sendLocalCliMessage(partner.adapterType, partner.id, partnerRootGrantId, grantIds, command, partner.codexRuntimeId, partner.codexRuntime?.environment)
     : bridge.agents.sendClaudeMessage(partner.id, partnerRootGrantId, grantIds, command);
-  void send.then((receipt) => dispatch({ type: 'bindRunReceipt', conversationId, clientMessageId, ...receipt })).catch((error) => fail(codexThreadInUseFailure(error) ?? {
+  void send.then((receipt) => dispatch({ type: 'bindRunReceipt', conversationId, clientMessageId, ...receipt })).catch((error) => fail(conversationWorkspaceFailure(error) ?? codexThreadInUseFailure(error) ?? {
     code: 'LOCAL_CLI_SEND_FAILED',
     message: error instanceof Error && error.message.includes('PARTNER_ROOT_GRANT_REQUIRED') ? '伙伴配置来源授权已失效，请在伙伴管理中重新导入。' : `消息未能发送给 ${partner.adapterType === 'antigravity_acp' ? 'Antigravity' : partner.adapterType === 'codex_cli' ? 'Codex' : 'Claude Code'}。`,
     stage: 'transport',
@@ -461,7 +460,7 @@ export function regenerateSingleChatTurn({ state, dispatch, bridge, conversation
       credentialRef: partner.credentialRef,
       thinkingMode: partner.thinkingMode,
       reasoningEffort: partner.reasoningEffort,
-      primaryWorkspaceGrantId: partner.primaryWorkspaceGrantId,
+      primaryWorkspaceGrantId: conversation.workspaceBinding?.cwdGrantId ?? conversation.partnerRootGrantId ?? partner.primaryWorkspaceGrantId,
       workspaceGrantIds: partner.workspaceGrantIds,
       attachmentCapabilities: partner.attachmentCapabilities,
     }, command)
@@ -470,7 +469,7 @@ export function regenerateSingleChatTurn({ state, dispatch, bridge, conversation
     return;
   }
   const grantIds = partner.workspaceGrantIds ?? [];
-  const partnerRootGrantId = partner.partnerRootGrantId;
+  const partnerRootGrantId = conversation.workspaceBinding?.cwdGrantId ?? conversation.partnerRootGrantId ?? partner.partnerRootGrantId;
   if (!bridge.agents) return fail({ code: 'LOCAL_BRIDGE_UNAVAILABLE', message: '本地桥接暂不可用。', stage: 'transport', retryable: true });
   const agents = bridge.agents;
   const codexTurn = (messages: Message[]) => partner.adapterType === 'codex_cli'

@@ -132,13 +132,13 @@ export function useSingleChatHistory(reducer: (state: PrototypeState, action: Pr
     });
   }, [bridge, generation, pending, writeFailed]);
 
-  const saveBeforeSend = useCallback(async (conversation: Conversation, message: Message) => {
+  const saveBeforeSend = useCallback(async (conversation: Conversation, message?: Message) => {
     if (!bridge) return true;
     if (!generation || writeFailed) return false;
     try {
       await bridge.writeHistory({ generation, changes: [{
         conversationId: conversation.id, metadata: withoutDeliveryState(prepareSingleChatMetadata(conversation)), metadataOnCreateOnly: true,
-        upsert: [prepareSingleChatMessage(message)], remove: [], busy: Boolean(message.clientMessageId),
+        upsert: message ? [prepareSingleChatMessage(message)] : [], remove: [], busy: message ? Boolean(message.clientMessageId) : undefined,
       }] });
       setSendSaveFailed(false);
       return true;

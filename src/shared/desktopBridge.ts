@@ -151,6 +151,7 @@ export interface AsteriumAgentsApi {
   revokeWorkspaceGrants?: (grantIds: string[]) => Promise<void>;
   syncPartnerWorkspace?: (partnerId: string, cwdGrantId: string | undefined, workspaceGrantIds: string[], expectedVersion?: number) => Promise<PartnerWorkspaceState>;
   getPartnerWorkspace?: (partnerId: string) => Promise<PartnerWorkspaceState>;
+  changeConversationWorkspace?: (request: import('./conversationWorkspace').ConversationWorkspaceRequest) => Promise<import('./singleChatHistory').SingleChatMetadata>;
   onPartnerWorkspaceChanged?: (listener: (state: PartnerWorkspaceState) => void) => () => void;
   sendClaudeMessage: (partnerId: string, partnerRootGrantId: string | undefined, workspaceGrantIds: string[], command: SendMessageCommand) => Promise<SendMessageReceipt>;
   sendLocalCliMessage?: (adapterType: import('./agentProtocol').LocalCliAdapterType, partnerId: string, partnerRootGrantId: string | undefined, workspaceGrantIds: string[], command: SendMessageCommand, codexRuntimeId?: string, codexRuntimeEnvironment?: CodexRuntimeInfo['environment']) => Promise<SendMessageReceipt>;

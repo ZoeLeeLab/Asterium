@@ -6,6 +6,7 @@ import type { Conversation, Partner, Project } from '../../types/domain';
 import { Avatar } from './Avatar';
 import { CodexQuotaDetail } from './CodexQuotaDetail';
 import { directPartnerConnectionLabel } from '../../app/partnerConnectionPresentation';
+import { ConversationWorkspacePicker } from './ConversationWorkspacePicker';
 
 interface PartnerQuickCardProps {
   partner?: Partner;
@@ -15,9 +16,10 @@ interface PartnerQuickCardProps {
   visible?: boolean;
   onUpdatePartner: (partner: Partner) => void | Promise<void>;
   onUpdateWorkspaceGrants: (partnerId: string, grants: WorkspaceGrant[], preferredGrantId?: string) => void;
+  onChangeConversationWorkspace?: (conversationId: string, grant: WorkspaceGrant) => Promise<void>;
 }
 
-export function PartnerQuickCard({ partner, conversation, projects = [], codexModelPicker, visible = true, onUpdatePartner, onUpdateWorkspaceGrants }: PartnerQuickCardProps) {
+export function PartnerQuickCard({ partner, conversation, projects = [], codexModelPicker, visible = true, onUpdatePartner, onUpdateWorkspaceGrants, onChangeConversationWorkspace }: PartnerQuickCardProps) {
   const [open, setOpen] = useState(true);
   const [models, setModels] = useState<string[]>([]);
   const [modelsBusy, setModelsBusy] = useState(false);
@@ -34,6 +36,8 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
   const apiWorkspace = partner.sourceMode === 'api_partner'
     ? partner.workingDirectories?.[apiWorkspaceIndex] ?? partner.workingDirectories?.[0]
     : undefined;
+  const directory = conversation?.workspaceBinding ? conversation.workspaceBinding.directory
+    : conversation?.partnerRoot ?? (partner.sourceMode === 'local_cli' ? partner.partnerRoot : apiWorkspace);
   const source = partner.sourceMode === 'existing_thread'
     ? 'CyberBoss · 现有线程'
     : partner.sourceMode === 'local_cli'
@@ -167,8 +171,9 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
           {partner.sourceMode === 'local_cli' ? <>
             <div className="quick-detail">
               <span>伙伴配置来源</span>
-              <strong title={partner.partnerRoot}>{partner.partnerRoot || '旧版星丛私有目录（请重新选择）'}</strong>
+              <strong title={directory}>{directory || '旧版星丛私有目录（请重新选择）'}</strong>
               <small>仅可在伙伴设置中修改</small>
+              {conversation && onChangeConversationWorkspace && <ConversationWorkspacePicker key={conversation.id} partner={partner} conversation={conversation} onChange={grant => onChangeConversationWorkspace(conversation.id, grant)} />}
             </div>
             {localCodex && <CodexQuotaDetail
               key={JSON.stringify([partner.id, partner.codexRuntimeId, partner.codexRuntime?.environment, importedConversationId])}
@@ -178,8 +183,9 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
             />}
           </> : <div className="quick-detail">
             <span>{partner.sourceMode === 'api_partner' ? '伙伴配置来源' : '伙伴工作区'}</span>
-            <strong title={partner.sourceMode === 'api_partner' ? apiWorkspace : partner.workspaceRoot}>{partner.sourceMode === 'api_partner' ? apiWorkspace || '空' : partner.workspaceRoot || '空'}</strong>
+            <strong title={partner.sourceMode === 'api_partner' ? directory : partner.workspaceRoot}>{partner.sourceMode === 'api_partner' ? directory || '空' : partner.workspaceRoot || '空'}</strong>
             {partner.sourceMode === 'api_partner' && <small>Agent 主工作目录，仅可在伙伴设置中修改</small>}
+            {conversation && onChangeConversationWorkspace && <ConversationWorkspacePicker key={conversation.id} partner={partner} conversation={conversation} onChange={grant => onChangeConversationWorkspace(conversation.id, grant)} />}
           </div>}
           <DirectorySection label="子目录" entries={subdirectories} expanded={expandedDirectories.subdirectories} onToggle={() => setExpandedDirectories((current) => ({ ...current, subdirectories: !current.subdirectories }))} />
           {partner.sourceMode !== 'existing_thread' && <button className="quick-action quick-directory-add" type="button" onClick={addWorkspace}><FolderPlus size={14} />添加子目录</button>}

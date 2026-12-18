@@ -106,6 +106,7 @@ export function ChatPage() {
     setConversationCodexModel,
     setConversationAntigravityModel,
     prepareConversationWorkspace,
+    changeConversationWorkspace,
     sendChatMessage,
     retryCodexMessage,
     selectGroupChat,
@@ -163,7 +164,7 @@ export function ChatPage() {
   const historyDetached = historyWindow.detached || nativeHistory.detached;
   const returnToLatestNative = nativeHistory.returnToLatest;
   const activeConversation = nativeHistory.conversation;
-  const importedWorkspace = useImportedCodexWorkspace(activeConversation);
+  const importedWorkspace = useImportedCodexWorkspace(activeConversation, grant => activeConversation ? changeConversationWorkspace(activeConversation.id, grant) : Promise.resolve());
   const importedDirectoryUnavailable = importedWorkspace.workspace?.available === false;
   const activeConversationId = activeConversation?.id;
   const localFileLinkRequest = useRef(0);
@@ -1489,6 +1490,7 @@ export function ChatPage() {
           visible={!rails.right}
           onUpdatePartner={updatePartner}
           onUpdateWorkspaceGrants={updatePartnerWorkspaceGrants}
+          onChangeConversationWorkspace={changeConversationWorkspace}
           codexModelPicker={activeConversation && activePartner?.sourceMode === 'local_cli' && activePartner.connectionKind === 'local_codex'
             && (activeConversation.importedCodexThread || (activePartner.codexRuntimeId && (activeConversation.partnerRootGrantId || activePartner.partnerRootGrantId)))
             && window.asteriumAgents?.listCodexModels ? <CodexModelPicker

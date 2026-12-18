@@ -17,6 +17,7 @@ export interface SingleChatIndexedMessage {
 }
 
 export interface SingleChatConversationSnapshot {
+  workspaceBinding?: import('./conversationWorkspace').ConversationWorkspaceBinding;
   conversationId: string;
   partnerId: string;
   messages: SingleChatIndexedMessage[];

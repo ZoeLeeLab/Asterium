@@ -560,7 +560,7 @@ describe('studio queue and shared partner characterization', () => {
     }));
   });
 
-  it('uses the updated partner identity, model, capabilities, and workspace grants in both single and group runs', async () => {
+  it('shares updated identity, model, capabilities and extra grants while retaining the single conversation CWD', async () => {
     const initial = apiPartner('partner-shared', '共享伙伴');
     const single = conversation('conversation-shared', initial.id, 'session-shared');
     const metadata = { roomId: 'room-shared', projectId: 'project-shared', name: '共享配置讨论组', memberIds: [initial.id] };
@@ -644,7 +644,7 @@ describe('studio queue and shared partner characterization', () => {
     const singleCall = sendApiMessage.mock.calls.find(([, command]) => !command.route)!;
     expect(singleCall[0]).toMatchObject({
       model: 'shared-model-v2',
-      primaryWorkspaceGrantId: 'shared-root-v2',
+      primaryWorkspaceGrantId: initial.primaryWorkspaceGrantId,
       workspaceGrantIds: ['shared-extra-v2'],
       attachmentCapabilities: { maxImageBytes: 2048 },
     });

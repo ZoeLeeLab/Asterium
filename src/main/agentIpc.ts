@@ -80,6 +80,8 @@ import { registerPartnerDiaryIpc } from './ipc/partnerDiaryIpc';
 import { registerFeatherBoxIpc } from './ipc/featherBoxIpc';
 import { FeatherBoxStore } from './featherBox/FeatherBoxStore';
 import { registerPartnerWorkspaceIpc } from './ipc/partnerWorkspaceIpc';
+import { registerConversationWorkspaceIpc } from './ipc/conversationWorkspaceIpc';
+import { ConversationWorkspaceService } from './conversation/ConversationWorkspaceService';
 import { registerPartnerProfileIpc, registerPartnerProfileRefreshIpc, registerProfileDirectoryIpc, registerUserProfileIpc } from './ipc/profileIpc';
 import { registerPartnerBundleIpc } from './ipc/partnerBundleIpc';
 import { PartnerBundleService } from './partner/PartnerBundleService';
@@ -214,7 +216,8 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   const workspaceGrants = new WorkspaceGrantStore(() => path.join(app.getPath('userData'), 'workspace-grants.v1.json'));
   const profileDataRoot = path.join(app.getPath('userData'), 'AsteriumData');
   const protectedRoots = [profileDataRoot];
-  const partnerWorkspaces = new PartnerWorkspaceStore(() => path.join(app.getPath('userData'), 'conversation-workspaces.v1.json'), workspaceGrants, protectedRoots);
+  const partnerWorkspaces: PartnerWorkspaceStore = new PartnerWorkspaceStore(() => path.join(app.getPath('userData'), 'conversation-workspaces.v1.json'), workspaceGrants, protectedRoots,
+    (partnerId, previousGrantId) => conversationWorkspaces.pinDefaults(partnerId, previousGrantId));
   const partnerProfiles = new PartnerProfileStore(profileDataRoot);
   const studioRuntimeCatalog = new StudioRuntimeCatalog();
   const projectWorkspaces = new ProjectWorkspaceStore(
@@ -340,6 +343,21 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   });
   const singleChatHistory = new SingleChatHistoryStore(() => app.getPath('userData'));
   const singleChatMessages = new SingleChatMessageStore(() => path.join(app.getPath('userData'), 'single-chat-messages.v1.json'), singleChatHistory);
+  const conversationWorkspaces: ConversationWorkspaceService = new ConversationWorkspaceService({
+    history: singleChatHistory, partners: partnerWorkspaces, grants: workspaceGrants, leases: writerLeases,
+    protectedRoots: [...protectedRoots, app.getPath('userData')],
+    canSwitch: (id, hasSession) => {
+      const p = studioRuntimeCatalog.partner(id);
+      void hasSession;
+      return Boolean(p?.available && (p.sourceMode === 'api_partner' || p.runtime.kind === 'local'));
+    },
+    releaseRuntime: (partnerId, conversationId) => host.releaseConversation(partnerId, conversationId),
+    isDeleted: id => conversationDeletions.isDeleted(id),
+    importedDirectory: async (partnerId, conversationId) => {
+      const binding = await nativeBindings.getForScope(partnerId, 'single', conversationId);
+      return binding?.state === 'active' ? binding.importedCodexWorkspace?.directory : undefined;
+    },
+  });
   const studioAttachments = new StudioAttachments(messageAttachments, {
     workspaces: projectWorkspaces,
     rooms: studioRooms,
@@ -444,6 +462,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   });
   const existingThreadWatches = new ExistingThreadWatchRegistry<ExistingThreadConnectionStatus>();
   const { sessionCompactions, profileReloads } = createSessionMaintenanceRuntime({
+    conversationWorkspaces,
     apiConnections,
     apiProviders,
     apiSessions,
@@ -532,6 +551,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   const automationConfirmations = new AutomationConfirmations(() => { notifications?.confirmations(automationConfirmations.list()); const window = getWindow(); if (window && !window.isDestroyed()) window.webContents.send(AGENT_IPC.automationsConfirmationsChanged); });
   const automationHandles: { runtime?: AutomationRuntime; scheduler?: AutomationScheduler } = {};
   const { automationWorkspaceSignature, checkAutomation, attachAutomationCommand, targets } = createAutomationTargetPolicy({
+    conversationWorkspaces,
     automationHandles,
     conversationDeletions,
     nativeBindings,
@@ -747,6 +767,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   });
   studioMcpHost.partnerTools = externalPartnerTools;
   const runtimeToolsFor = createRuntimeToolBindings({
+    conversationWorkspaces,
     mail,
     groupQueries, bridgeOwns: groupBridge.owns,
     automationAgentTools: () => automationAgentTools,
@@ -803,6 +824,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   });
   const antigravitySessions = new AntigravitySessionService();
   const { startApiRuntime, startLocalRuntime } = createMessageRuntime({
+    conversationWorkspaces,
     apiConnections,
     apiProviders,
     attachAutomationCommand: command => attachAutomationCommand(command),
@@ -812,8 +834,8 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
       const binding = await nativeBindings.getForScope(command.partnerId, 'single', command.conversationId);
       if (!binding && command.sessionId) {
         if (await nativeBindings.isBoundNativeThread(command.sessionId, { scope: 'single', scopeId: command.conversationId })) throw new Error('ANTIGRAVITY_SESSION_ALREADY_BOUND');
-        const grants = await partnerWorkspaces.grantIds(command.partnerId);
-        const cwd = grants?.cwdGrantId && await resolveWorkspaceGrant(grants.cwdGrantId);
+        const selection = await conversationWorkspaces.binding(command.partnerId, command.conversationId);
+        const cwd = selection.cwdGrantId && await resolveWorkspaceGrant(selection.cwdGrantId);
         if (!cwd) throw new Error('PARTNER_ROOT_GRANT_REQUIRED');
         await antigravitySessions.assertSession(await antigravityInstallation.executable(), cwd, command.sessionId, await antigravityProxy());
       } else if ((binding?.nativeThreadId || undefined) !== command.sessionId) throw new Error('ANTIGRAVITY_SESSION_MISMATCH');
@@ -922,6 +944,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   );
 
   registerNativeSessionImportIpc(ipcMain, {
+    conversationWorkspaces, workspaceGrants,
     nativeBindings, singleChatHistory, conversationDeletions, studioRuntimeCatalog, partnerProfiles, writerLeases,
     resolveCodexDirectoryRuntime, availableImportedDirectory, importedCodexBinding,
   }, requireSender);
@@ -953,6 +976,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   registerWorkspaceGrantRevocationIpc(ipcMain, { workspaceGrants, grants, extensionLaunchBackend, mcpConnections }, requireSender);
 
   registerPartnerWorkspaceIpc(ipcMain, partnerWorkspaces, requireSender);
+  registerConversationWorkspaceIpc(ipcMain, conversationWorkspaces, requireSender);
 
   registerApiCredentialIpc(ipcMain, apiCredentialAccess, apiConnections, requireSender);
   registerChatGptOAuthIpc(ipcMain, chatGptOAuth, requireSender);
@@ -1053,7 +1077,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     conversationDeletions,
     studioRuntimeCatalog,
     writerLeases,
-    automationWorkspaceSignature: (partnerId, projectId) => automationWorkspaceSignature(partnerId, projectId),
+    automationWorkspaceSignature: (partnerId, projectId, conversationId) => automationWorkspaceSignature(partnerId, projectId, conversationId),
     startApiRuntime,
     startLocalRuntime,
     runCoordinator,

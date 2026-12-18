@@ -62,6 +62,8 @@ export function registerNativeSingleBindingIpc(
 }
 
 interface NativeSessionImportDependencies extends Pick<NativeRuntimeResolvers, 'importedCodexBinding'> {
+  conversationWorkspaces?: import('../conversation/ConversationWorkspaceService').ConversationWorkspaceService;
+  workspaceGrants?: Pick<import('../security/WorkspaceGrantStore').WorkspaceGrantStore, 'add'>;
   nativeBindings: Pick<NativeThreadBindingStore, 'reserveCodexImport' | 'activate' | 'updateImportedCodexDirectory'>;
   singleChatHistory: Pick<SingleChatHistoryStore, 'readMetadata' | 'createImportedCodexConversation'>;
   conversationDeletions: Pick<ConversationDeletionService, 'isDeleted'>;
@@ -75,7 +77,7 @@ interface NativeSessionImportDependencies extends Pick<NativeRuntimeResolvers, '
 export function registerNativeSessionImportIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   { nativeBindings, singleChatHistory, conversationDeletions, studioRuntimeCatalog, partnerProfiles, writerLeases,
-    resolveCodexDirectoryRuntime, availableImportedDirectory, importedCodexBinding }: NativeSessionImportDependencies,
+    resolveCodexDirectoryRuntime, availableImportedDirectory, importedCodexBinding, conversationWorkspaces, workspaceGrants }: NativeSessionImportDependencies,
   requireSender: (event: IpcMainInvokeEvent) => BrowserWindow,
 ) {
   type CodexImportSelection = {
@@ -195,6 +197,13 @@ export function registerNativeSessionImportIpc(
   ipcMain.handle(AGENT_IPC.codexImportedWorkspaceStatus, async (event, value: unknown) => {
     requireSender(event);
     if (!isRecord(value) || typeof value.partnerId !== 'string' || typeof value.conversationId !== 'string') throw new Error('INVALID_CODEX_IMPORTED_WORKSPACE');
+    const metadata = await singleChatHistory.readMetadata(value.conversationId);
+    if (conversationWorkspaces && metadata?.importedCodexThread && metadata.partnerId === value.partnerId && metadata.workspaceBinding?.cwdGrantId) {
+      if (await conversationDeletions.isDeleted(value.conversationId)) throw new Error('CODEX_IMPORTED_THREAD_MISMATCH');
+      const selected = metadata.workspaceBinding;
+      const directory = selected.cwdGrantId ? await conversationWorkspaces.directory(selected.cwdGrantId).catch(() => undefined) : undefined;
+      return { directory: selected.directory ?? '', available: Boolean(directory) };
+    }
     const imported = await importedCodexBinding(value.partnerId, value.conversationId);
     if (!imported) throw new Error('INVALID_CODEX_IMPORTED_WORKSPACE');
     const { directory, canonicalDirectory } = imported.workspace;
@@ -204,6 +213,16 @@ export function registerNativeSessionImportIpc(
   ipcMain.handle(AGENT_IPC.chooseCodexImportedDirectory, async (event, value: unknown) => {
     const window = requireSender(event);
     if (!isRecord(value) || typeof value.partnerId !== 'string' || typeof value.conversationId !== 'string') throw new Error('INVALID_CODEX_IMPORTED_WORKSPACE');
+    const metadata = await singleChatHistory.readMetadata(value.conversationId);
+    if (conversationWorkspaces && workspaceGrants && metadata?.importedCodexThread && metadata.partnerId === value.partnerId) {
+      const result = await dialog.showOpenDialog(window, { title: '重新选择目录', buttonLabel: '使用此目录', properties: ['openDirectory'] });
+      if (result.canceled || !result.filePaths[0]) return null;
+      const directory = await availableImportedDirectory(result.filePaths[0]);
+      if (!directory) throw new Error('该目录不可访问，请选择有效的项目目录。');
+      const grant = await workspaceGrants.add(directory);
+      await conversationWorkspaces.change({ partnerId: value.partnerId, conversationId: value.conversationId, cwdGrantId: grant.grantId, expectedVersion: metadata.workspaceBinding?.version ?? 0 });
+      return { directory, available: true };
+    }
     const imported = await importedCodexBinding(value.partnerId, value.conversationId);
     if (!imported) throw new Error('INVALID_CODEX_IMPORTED_WORKSPACE');
     const { workspace, binding } = imported;

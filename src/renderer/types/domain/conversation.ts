@@ -88,6 +88,7 @@ export interface ConversationArtifact {
 }
 
 export interface Conversation {
+  workspaceBinding?: import('../../../shared/conversationWorkspace').ConversationWorkspaceBinding;
   id: string;
   partnerId: string;
   title: string;

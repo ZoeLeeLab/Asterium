@@ -53,6 +53,10 @@ export class WriterLeaseCoordinator {
     return this.active.get(writerLeaseKey(scope));
   }
 
+  hasWaiting(scope: WriterLeaseScope) {
+    return Boolean(this.waiting.get(writerLeaseKey(scope))?.length);
+  }
+
   private createLease(scope: WriterLeaseScope, ownerId: string): WriterLease {
     const key = writerLeaseKey(scope);
     let released = false;

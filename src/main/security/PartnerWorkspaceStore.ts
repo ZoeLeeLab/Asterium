@@ -44,6 +44,7 @@ export class PartnerWorkspaceStore {
     filePath: string | (() => string),
     private readonly grants: WorkspaceGrantStore,
     private readonly protectedRoots: readonly string[] = [],
+    private readonly beforeDefaultChange?: (partnerId: string, previousGrantId?: string) => Promise<void>,
   ) {
     this.storage = new AtomicJsonStore({
       filePath,
@@ -80,6 +81,7 @@ export class PartnerWorkspaceStore {
       const data = await this.readUnlocked();
       const current = data.partners[partnerId];
       if (expectedVersion !== undefined && (current?.version ?? 0) !== expectedVersion) throw new Error('PARTNER_WORKSPACE_VERSION_CONFLICT');
+      if (current && current.cwdGrantId !== cwdGrantId) await this.beforeDefaultChange?.(partnerId, current.cwdGrantId);
       data.partners[partnerId] = {
         partnerId,
         ...(cwdGrantId ? { cwdGrantId } : {}),

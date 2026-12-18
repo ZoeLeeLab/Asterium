@@ -6,6 +6,7 @@ import type { ApiConnectionStore } from '../api/ApiConnectionStore';
 import type { ApiProviderRegistry } from '../api/ApiProviderRegistry';
 import { type createApiRuntimeConfiguration, resolveApiAttachmentCapabilities } from '../api/ApiRuntimeConfiguration';
 import type { SingleChatMessageStore } from '../conversation/SingleChatMessageStore';
+import type { ConversationWorkspaceService } from '../conversation/ConversationWorkspaceService';
 import type { ApiSendRequest, LocalCliSendRequest } from '../ipc/runInteractionIpc';
 import type { ConversationAttachmentStore } from '../security/ConversationAttachmentStore';
 import type { PartnerWorkspaceStore } from '../security/PartnerWorkspaceStore';
@@ -27,6 +28,7 @@ interface Dependencies {
   importedCodexBinding: ReturnType<typeof createLocalRuntimeResolver>['importedCodexBinding'];
   messageAttachments: ConversationAttachmentStore;
   partnerWorkspaces: PartnerWorkspaceStore;
+  conversationWorkspaces?: ConversationWorkspaceService;
   protectedRoots: string[];
   resolveImportedCodexRuntime: ReturnType<typeof createLocalRuntimeResolver>['resolveImportedCodexRuntime'];
   resolveSelectedCodexRuntime: ReturnType<typeof createLocalRuntimeResolver>['resolveSelectedCodexRuntime'];
@@ -56,7 +58,10 @@ export function createMessageRuntime(dependencies: Dependencies) {
     const attachmentCapabilities = resolveApiAttachmentCapabilities(request.connection);
     const normalizedProvider = apiProviders.normalizeConnection(request.connection);
     const apiOptions = await configuredApiOptions(request.connection);
+    const conversationWorkspace = !request.projectRootOverride && (!request.command.route || request.command.route.scope === 'single')
+      ? await dependencies.conversationWorkspaces?.runtimeBinding(request.command.partnerId, request.command.conversationId, request.connection.primaryWorkspaceGrantId) : undefined;
     const fingerprint = JSON.stringify({
+      conversationWorkspace,
       connection: request.connection,
       command: { ...request.command, sessionBootstrap: undefined, sessionBootstrapVersion: undefined, contextHandoff: handoffFingerprint(request.command) },
     });
@@ -66,10 +71,13 @@ export function createMessageRuntime(dependencies: Dependencies) {
       if (request.projectRootOverride) {
         primaryDirectory = await resolveProjectRuntimeRoot(request.projectRootOverride, protectedRoots);
       } else {
-        await partnerWorkspaces.ensure(request.command.partnerId, request.connection.primaryWorkspaceGrantId, request.connection.workspaceGrantIds ?? []);
-        const partnerBindings = await partnerWorkspaces.grantIds(request.command.partnerId);
+        let partnerBindings = await partnerWorkspaces.grantIds(request.command.partnerId);
+        if (!partnerBindings) {
+          await partnerWorkspaces.ensure(request.command.partnerId, request.connection.primaryWorkspaceGrantId, request.connection.workspaceGrantIds ?? []);
+          partnerBindings = await partnerWorkspaces.grantIds(request.command.partnerId);
+        }
         const grantIds = [...new Set(partnerBindings?.workspaceGrantIds ?? request.connection.workspaceGrantIds ?? [])];
-        const primaryGrantId = partnerBindings?.cwdGrantId ?? request.connection.primaryWorkspaceGrantId;
+        const primaryGrantId = conversationWorkspace ? conversationWorkspace.cwdGrantId : partnerBindings?.cwdGrantId ?? request.connection.primaryWorkspaceGrantId;
         primaryDirectory = primaryGrantId ? await resolveWorkspaceGrant(primaryGrantId) : undefined;
         if (primaryGrantId && !primaryDirectory) throw new Error('WORKSPACE_GRANT_REQUIRED');
         const resolvedDirectories = await Promise.all(grantIds.map((grantId) => resolveWorkspaceGrant(grantId)));
@@ -91,9 +99,11 @@ export function createMessageRuntime(dependencies: Dependencies) {
         attachmentCapabilities,
         runtimeTools: runtimeToolsFor(request.command, storedProfile?.management.memoryMode),
       });
+      const validateBeforeStart = conversationWorkspace ? () => dependencies.conversationWorkspaces!.assertCurrent(request.command.partnerId, request.command.conversationId, conversationWorkspace.version, conversationWorkspace.cwdGrantId) : undefined;
       return useLegacyRunPath
-        ? startAdapterRun(adapter, request.command, true, primaryDirectory)
-        : runCoordinator.start(adapter, request.command, { disposeAfter: true, artifactBaseDirectory: primaryDirectory, waitForWriter: !background });
+        ? startAdapterRun(adapter, request.command, true, primaryDirectory, validateBeforeStart)
+        : runCoordinator.start(adapter, request.command, { disposeAfter: true, artifactBaseDirectory: primaryDirectory, waitForWriter: !background,
+          validateBeforeStart });
     });
   }
 
@@ -114,21 +124,31 @@ export function createMessageRuntime(dependencies: Dependencies) {
     request.command = await messageAttachments.prepareSend(request.command, protectedRoots, request.adapterType === 'antigravity_acp');
     if (request.command.sourceMessage) await singleChatMessages.upsertMessage(request.command.conversationId, request.command.partnerId, request.command.sourceMessage);
     const storedProfile = await hydrateManagedRuntimeProfile(request.command);
+    const conversationWorkspace = !request.projectRootOverride && (!request.command.route || request.command.route.scope === 'single')
+      ? await dependencies.conversationWorkspaces?.runtimeBinding(request.command.partnerId, request.command.conversationId, request.partnerRootGrantId) : undefined;
     let partnerRoot: string;
     let grantIds: string[] = [];
     let additionalDirectories: string[] = [];
     if (importedDirectory) {
       partnerRoot = importedDirectory;
+      grantIds = (await partnerWorkspaces.grantIds(request.command.partnerId))?.workspaceGrantIds ?? [];
+      const extra = await Promise.all(grantIds.map(grant => resolveWorkspaceGrant(grant)));
+      if (extra.some(directory => !directory)) throw new Error('WORKSPACE_GRANT_REQUIRED');
+      additionalDirectories = extra.filter((directory): directory is string => Boolean(directory && directory !== partnerRoot));
     } else if (request.projectRootOverride) {
       partnerRoot = await resolveProjectRuntimeRoot(request.projectRootOverride, protectedRoots);
     } else {
-      if (!request.partnerRootGrantId) throw new Error('PARTNER_ROOT_GRANT_REQUIRED');
-      await partnerWorkspaces.ensure(request.command.partnerId, request.partnerRootGrantId, request.workspaceGrantIds);
-      const partnerBindings = await partnerWorkspaces.grantIds(request.command.partnerId);
+      if (!(conversationWorkspace ? conversationWorkspace.cwdGrantId : request.partnerRootGrantId)) throw new Error('PARTNER_ROOT_GRANT_REQUIRED');
+      let partnerBindings = await partnerWorkspaces.grantIds(request.command.partnerId);
+      if (!partnerBindings) {
+        await partnerWorkspaces.ensure(request.command.partnerId, request.partnerRootGrantId, request.workspaceGrantIds);
+        partnerBindings = await partnerWorkspaces.grantIds(request.command.partnerId);
+      }
       grantIds = [...new Set(partnerBindings?.workspaceGrantIds ?? request.workspaceGrantIds)];
       const workingDirectories = await Promise.all(grantIds.map((grantId) => resolveWorkspaceGrant(grantId)));
       if (workingDirectories.some((directory) => !directory)) throw new Error('WORKSPACE_GRANT_REQUIRED');
-      const partnerRootGrantId = partnerBindings?.cwdGrantId ?? request.partnerRootGrantId;
+      const partnerRootGrantId = conversationWorkspace ? conversationWorkspace.cwdGrantId : partnerBindings?.cwdGrantId ?? request.partnerRootGrantId;
+      if (!partnerRootGrantId) throw new Error('PARTNER_ROOT_GRANT_REQUIRED');
       const resolvedPartnerRoot = await resolveWorkspaceGrant(partnerRootGrantId);
       if (!resolvedPartnerRoot) throw new Error('PARTNER_ROOT_GRANT_REQUIRED');
       partnerRoot = resolvedPartnerRoot;
@@ -168,6 +188,7 @@ export function createMessageRuntime(dependencies: Dependencies) {
       workspaceGrantIds: grantIds,
       projectRootOverride: request.projectRootOverride,
       importedDirectory,
+      conversationWorkspace,
     });
     return runCoordinator.runIdempotent(request.command.clientMessageId, fingerprint, async (): Promise<SendMessageReceipt> => {
       const adapterKey = localRuntimeAdapterKey({
@@ -190,7 +211,9 @@ export function createMessageRuntime(dependencies: Dependencies) {
         deferRuntimeConfiguration: true,
         importedCodexThread: Boolean(imported),
       });
+      runtimeFactory.trackConversation(adapter, request.command);
       const validateBeforeStart = async () => {
+        if (conversationWorkspace) await dependencies.conversationWorkspaces!.assertCurrent(request.command.partnerId, request.command.conversationId, conversationWorkspace.version, conversationWorkspace.cwdGrantId);
         if (imported) {
           const { partnerId, conversationId, sessionId } = request.command;
           const current = await importedCodexBinding(partnerId, conversationId, sessionId);

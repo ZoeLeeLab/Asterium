@@ -112,7 +112,7 @@ interface DelegationRuntimeDependencies {
   conversationDeletions: ConversationDeletionService;
   studioRuntimeCatalog: StudioRuntimeCatalog;
   writerLeases: WriterLeaseCoordinator;
-  automationWorkspaceSignature: (partnerId: string, projectId?: string) => Promise<string>;
+  automationWorkspaceSignature: (partnerId: string, projectId?: string, conversationId?: string) => Promise<string>;
   startApiRuntime: ReturnType<typeof createMessageRuntime>['startApiRuntime'];
   startLocalRuntime: ReturnType<typeof createMessageRuntime>['startLocalRuntime'];
   runCoordinator: RunCoordinator;
@@ -126,7 +126,7 @@ export function createDelegationRuntimeBridge(dependencies: DelegationRuntimeDep
     source: id => singleChatMessages.getConversation(id), deleted: id => conversationDeletions.isDeleted(id),
     partner: id => studioRuntimeCatalog.partner(id), leases: writerLeases,
     workspaceSignature: async (partnerId, binding) => createHash('sha256').update(JSON.stringify({
-      workspace: await automationWorkspaceSignature(partnerId), imported: binding.importedCodexWorkspace,
+      workspace: await automationWorkspaceSignature(partnerId, undefined, binding.conversationId), imported: binding.importedCodexWorkspace,
       runtime: studioRuntimeCatalog.partner(partnerId)?.runtime,
     })).digest('hex'),
     save: (conversationId, partnerId, message) => singleChatMessages.upsertMessage(conversationId, partnerId, message),

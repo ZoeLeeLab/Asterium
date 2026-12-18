@@ -178,6 +178,10 @@ export class PartnerRuntimeFactory {
       : new ClaudeCodeAdapter(request.executablePath, request.partnerRoot, undefined, undefined, request.additionalDirectories, resolveAttachment, request.runtimeTools, this.options.protectedRoots);
     return this.options.host.set(request.adapterKey, adapter);
   }
+
+  trackConversation(adapter: import('../adapters/PartnerAdapter').PartnerAdapter, command: Pick<SendMessageCommand, 'partnerId' | 'conversationId'>) {
+    this.options.host.trackConversation(command.partnerId, command.conversationId, adapter);
+  }
 }
 
 export function localRuntimeAdapterKey(input: {

@@ -1,14 +1,13 @@
-import { Archive, BadgeCheck, Brain, CircleHelp, Download, FolderKanban, Grid2X2, HeartHandshake, Link2, MessageSquarePlus, Pencil, RefreshCw, Repeat2, RotateCcw, Search, SlidersHorizontal, Sparkles, Trash2, UserRound, type LucideIcon } from 'lucide-react';
+import { Archive, BadgeCheck, Brain, CircleHelp, Download, FolderKanban, Grid2X2, HeartHandshake, MessageSquarePlus, Pencil, RefreshCw, Repeat2, RotateCcw, Search, SlidersHorizontal, Sparkles, Trash2, UserRound, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import type { MemoryArchiveBriefing, MemoryArchiveQuery, MemoryArchiveQueryResult, MemoryRecord, MemorySourceReadResult, MemoryStatus, MemoryType, MemoryWeight } from '../../../shared/memoryArchive';
+import type { MemoryArchiveBriefing, MemoryArchiveQuery, MemoryArchiveQueryResult, MemoryRecord, MemoryStatus, MemoryType, MemoryWeight } from '../../../shared/memoryArchive';
 import type { Conversation, GroupChat, Partner, Project } from '../../types/domain';
-import type { MemorySourceNavigationState } from '../../app/memorySourceNavigation';
 import { Avatar } from '../ui/Avatar';
 import { Modal } from '../ui/Modal';
 import { memoryStatusLabels, memoryTypeLabels } from './memoryLabels';
 import { MemoryImportPanel } from './MemoryImportPanel';
 import { MemoryFallbackSettings } from './MemoryFallbackSettings';
+import { MemorySources } from './MemorySources';
 
 interface MemorySettingsViewProps {
   initialPartnerId?: string;
@@ -30,7 +29,6 @@ const memoryTypeIcons: Record<MemoryType, LucideIcon> = {
 };
 
 export function MemorySettingsView({ partners, conversations, groupChats, projects, onTrashRemovedPartner, initialPartnerId = '' }: MemorySettingsViewProps) {
-  const navigate = useNavigate();
   const managedPartners = useMemo(() => partners.filter((partner) => partner.profileManagement?.memoryMode === 'asterium' && !partner.managedDataDeletedAt), [partners]);
   const [selectedPartnerId, setSelectedPartnerId] = useState(initialPartnerId);
   const [archiveResult, setArchiveResult] = useState<{ query: MemoryArchiveQuery; archive: MemoryArchiveQueryResult }>();
@@ -43,9 +41,6 @@ export function MemorySettingsView({ partners, conversations, groupChats, projec
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<MemoryRecord>();
-  const [sourceResult, setSourceResult] = useState<MemorySourceReadResult>();
-  const [sourceBusy, setSourceBusy] = useState(false);
-  const [sourceError, setSourceError] = useState('');
   const [editing, setEditing] = useState<MemoryRecord | 'new'>();
   const [comment, setComment] = useState('');
   const [mutationBusy, setMutationBusy] = useState(false);
@@ -105,21 +100,6 @@ export function MemorySettingsView({ partners, conversations, groupChats, projec
   useEffect(() => window.asteriumMemory?.onChanged((change) => {
     if (change.partnerId === partnerId) void load();
   }), [load, partnerId]);
-
-  const readSource = async (record: MemoryRecord, sourceIndex: number) => {
-    if (!window.asteriumMemory) return;
-    setSourceBusy(true);
-    setSourceError('');
-    try {
-      const results = await window.asteriumMemory.readSource({ partnerId, memoryId: record.memoryId, sourceIndex });
-      setSourceResult(results.find((entry) => entry.index === sourceIndex)?.result);
-    } catch {
-      setSourceResult(undefined);
-      setSourceError('来源上下文暂时无法读取。');
-    } finally {
-      setSourceBusy(false);
-    }
-  };
 
   const appendComment = async (record: MemoryRecord) => {
     if (!window.asteriumMemory || !comment.trim()) return;
@@ -214,18 +194,6 @@ export function MemorySettingsView({ partners, conversations, groupChats, projec
       setExportResult({ partnerId, failed: true, message: detail.includes('MEMORY_BACKUP_TOO_LARGE') ? '记忆档案超过可导出大小。' : '未能导出记忆，请检查保存位置后重试。' });
     } finally { setExportBusy(false); }
   };
-  const openLiveSource = sourceResult?.state === 'live' ? (() => {
-    const source = sourceResult.source;
-    if (source.kind === 'imported_text') return undefined;
-    if (source.kind === 'single_chat') {
-      const conversation = conversations.find((item) => item.id === source.conversationId && !item.isArchived);
-      if (!conversation) return undefined;
-      return () => navigate('/chat', { state: { from: '/settings/partners', memorySourceTarget: { kind: 'single_chat', conversationId: conversation.id, messageId: source.messageId } } satisfies MemorySourceNavigationState });
-    }
-    const group = groupChats.find((item) => item.id === source.roomId && !item.archivedAt);
-    if (!group || !projects.some((item) => item.id === group.projectId)) return undefined;
-    return () => navigate('/studio/discussion', { state: { from: '/settings/partners', memorySourceTarget: { kind: 'studio', roomId: group.id, projectId: group.projectId, messageId: source.messageId } } satisfies MemorySourceNavigationState });
-  })() : undefined;
   return <>
     <header className="settings-heading"><div><span><Brain size={24} /></span><div><h1>记忆管理</h1><p>查看由星丛托管的伙伴记忆档案与确定性会话简报。</p></div></div><div className="memory-heading-actions"><button className={showTrash ? 'secondary-button active' : 'secondary-button'} type="button" disabled={!partnerId} onClick={() => { setShowTrash((current) => !current); setDetail(undefined); setBulkSelectMode(false); setSelectedMemoryIds(new Set()); }}><Archive size={15} />{showTrash ? '返回档案' : '归档库'}</button><button className="secondary-button" type="button" disabled={busy || !partnerId} onClick={() => void load()}><RefreshCw size={15} />刷新</button></div></header>
     <section className="memory-settings-view">
@@ -260,27 +228,23 @@ export function MemorySettingsView({ partners, conversations, groupChats, projec
               aria-label="记忆档案列表"
             >{visibleRecords.map((record) => { const TypeIcon = memoryTypeIcons[record.type]; return <article className={bulkSelectMode ? 'is-selecting' : undefined} key={record.memoryId}>
               {bulkSelectMode && <label className="memory-record-check"><input type="checkbox" aria-label={`选择记忆：${record.body}`} checked={selectedMemoryIds.has(record.memoryId)} onChange={(event) => setSelectedMemoryIds((current) => { const next = new Set(current); if (event.target.checked) next.add(record.memoryId); else next.delete(record.memoryId); return next; })} /></label>}
-              <button type="button" aria-label={`查看记忆：${record.body}`} onClick={() => { setDetail(record); setSourceResult(undefined); setSourceError(''); setMutationError(''); }}><span className="memory-record-type" aria-label={memoryTypeLabels[record.type]} title={memoryTypeLabels[record.type]}><TypeIcon size={16} /></span><strong className="memory-record-weight" aria-label={`权重 ${record.weight}`}>W{record.weight}</strong><span className="memory-record-body">{fallbackMemoryIds.has(record.memoryId) && <small className="memory-fallback-badge">星丛兜底</small>}{record.body}</span><time title={new Date(record.occurredAt ?? record.updatedAt).toLocaleString('zh-CN')}>{formatRelativeMemoryTime(record.occurredAt ?? record.updatedAt)}</time></button>
+              <button type="button" aria-label={`查看记忆：${record.body}`} onClick={() => { setDetail(record); setMutationError(''); }}><span className="memory-record-type" aria-label={memoryTypeLabels[record.type]} title={memoryTypeLabels[record.type]}><TypeIcon size={16} /></span><strong className="memory-record-weight" aria-label={`权重 ${record.weight}`}>W{record.weight}</strong><span className="memory-record-body">{fallbackMemoryIds.has(record.memoryId) && <small className="memory-fallback-badge">星丛兜底</small>}{record.body}</span><time title={new Date(record.occurredAt ?? record.updatedAt).toLocaleString('zh-CN')}>{formatRelativeMemoryTime(record.occurredAt ?? record.updatedAt)}</time></button>
             </article>; })}</div> : <div className="friendly-empty friendly-empty--compact"><Search size={30} /><h2>{showTrash ? '归档库为空' : '没有匹配的记忆'}</h2><p>{showTrash ? '软删除的记忆会保留在这里，等待恢复或永久删除。' : '调整分类、搜索文字或状态后再试。'}</p></div>}
           </section>
         </main>
       </div>}
     </section>
     {detail && <Modal title="记忆详情" description={`${memoryTypeLabels[detail.type]} · ${memoryStatusLabels[detail.status]} · 权重 ${detail.weight}`} size="lg" onClose={() => setDetail(undefined)}>
-      {fallbackMemoryIds.has(detail.memoryId) && <small className="memory-muted">星丛兜底 · 此记忆曾由兜底整理新增或更新</small>}
       <div className="memory-detail">
         <section className="memory-detail-primary">
+          {fallbackMemoryIds.has(detail.memoryId) && <small className="memory-fallback-badge">星丛兜底 · 此记忆曾由兜底整理新增或更新</small>}
           <div className="memory-detail-heading"><h3>记忆正文</h3><div>{detail.deletedAt ? <><button className="secondary-button" type="button" onClick={() => { setDetail(undefined); setPendingLifecycle({ kind: 'restore', record: detail }); }}><RotateCcw size={14} />恢复</button><button className="danger-button" type="button" onClick={() => { setDetail(undefined); setPendingLifecycle({ kind: 'purge', record: detail }); }}><Trash2 size={14} />永久删除</button></> : <><button className="secondary-button" type="button" onClick={() => { setEditing(detail); setDetail(undefined); setMutationError(''); }}><Pencil size={14} />编辑</button><button className="text-button" type="button" onClick={() => { setDetail(undefined); setPendingLifecycle({ kind: 'delete', record: detail }); }}><Trash2 size={14} />移入归档库</button></>}</div></div>
           <p className="memory-detail-body">{detail.body}</p>
           <dl><div><dt>发生时间</dt><dd>{new Date(detail.occurredAt ?? detail.createdAt).toLocaleString('zh-CN')}</dd></div><div><dt>最后更新</dt><dd>{new Date(detail.updatedAt).toLocaleString('zh-CN')}</dd></div><div><dt>标签</dt><dd>{detail.tags.length ? detail.tags.map((tag) => `#${tag}`).join(' ') : '无'}</dd></div>{detail.deletedAt && <div><dt>移入归档库</dt><dd>{new Date(detail.deletedAt).toLocaleString('zh-CN')}</dd></div>}</dl>
         </section>
         <div className="memory-detail-secondary">
           <section><h3>补充记录</h3>{detail.comments.length ? <ul>{detail.comments.map((item) => <li key={item.commentId}><p>{item.content}</p><time>{new Date(item.createdAt).toLocaleString('zh-CN')}</time></li>)}</ul> : <p className="memory-muted">还没有补充记录。</p>}{!detail.deletedAt && <form className="memory-comment-form" onSubmit={(event) => { event.preventDefault(); void appendComment(detail); }}><label><span className="sr-only">添加补充</span><textarea aria-label="添加补充" value={comment} placeholder="补充新证据、新感受或后续变化" rows={3} onChange={(event) => setComment(event.target.value)} /></label><button className="secondary-button" disabled={mutationBusy || !comment.trim()}><MessageSquarePlus size={14} />添加补充</button></form>}{mutationError && <p className="form-error">{mutationError}</p>}</section>
-          <section><h3>来源锚点</h3>{detail.sources.length ? <div className="memory-source-list">{detail.sources.map((source, index) => <button type="button" key={`${source.kind}-${source.messageId}`} onClick={() => void readSource(detail, index)}><Link2 size={15} /><span><strong>{source.kind === 'imported_text' ? source.label : source.kind === 'single_chat' ? '单聊消息' : 'Studio 消息'}</strong><small>{source.messageId}</small></span></button>)}</div> : <p className="memory-muted">这条记忆没有来源锚点。</p>}
-            {sourceBusy && <p className="memory-muted">正在读取来源上下文…</p>}{sourceError && <p className="form-error">{sourceError}</p>}{sourceResult && (sourceResult.source.kind === 'imported_text'
-              ? <blockquote>{sourceResult.source.label} · 第 {sourceResult.source.messageId} 段<br />{sourceResult.source.excerpt}</blockquote>
-              : <MemorySourceEvidence result={sourceResult} onOpen={openLiveSource} />)}
-          </section>
+          <MemorySources key={`${detail.memoryId}-${detail.updatedAt}`} record={detail} conversations={conversations} groupChats={groupChats} projects={projects} />
         </div>
       </div>
     </Modal>}
@@ -378,15 +342,4 @@ function memoryLifecycleError(error: unknown) {
   if (message.includes('MEMORY_RECORD_NOT_FOUND') || message.includes('MEMORY_PURGE_REQUIRES_SOFT_DELETE')) return '归档记录已变化，请关闭窗口、刷新后再试。';
   if (message.includes('MEMORY_SUPERSESSION')) return '仍有历史记忆引用这条记录，暂时不能永久删除。';
   return '记忆操作失败，请稍后重试。';
-}
-
-const sourceStateLabels: Record<MemorySourceReadResult['state'], string> = {
-  live: '原消息仍在，内容一致',
-  changed: '原消息内容已变化，以下显示冻结摘录',
-  frozen: '原消息已删除，以下显示冻结摘录',
-  unavailable: '来源不可读取',
-};
-
-function MemorySourceEvidence({ result, onOpen }: { result: MemorySourceReadResult; onOpen?: () => void }) {
-  return <div className="memory-source-evidence"><header><strong data-state={result.state}>{sourceStateLabels[result.state]}</strong>{onOpen && <button className="secondary-button" type="button" onClick={onOpen}>打开原消息</button>}</header>{result.messages.length ? <ol>{result.messages.map((message) => <li className={message.offset === 0 ? 'is-target' : ''} key={`${message.offset}-${message.messageId}`}><header><span>{message.authorType === 'user' ? '用户' : message.authorType === 'partner' ? '伙伴' : '系统'}</span><time>{new Date(message.createdAt).toLocaleString('zh-CN')}</time></header><p>{message.content}</p>{message.offset === 0 && <small>来源消息</small>}</li>)}</ol> : <p className="memory-muted">没有可显示的上下文。</p>}</div>;
 }

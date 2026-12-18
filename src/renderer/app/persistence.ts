@@ -378,7 +378,13 @@ function normalizeState(value: unknown): PrototypeState | null {
       };
       const partner = partners.find((item) => item.id === conversation.partnerId);
       if (partner?.sourceMode === 'existing_thread') return { ...conversation, isPrimaryThread: true };
-      if (partner?.sourceMode === 'api_partner') return { ...conversation, workspaceGrantIds: conversation.workspaceGrantIds ?? partner.workspaceGrantIds ?? [] };
+      if (partner?.sourceMode === 'api_partner') {
+        const selected = conversation.workspaceBinding;
+        const primary = selected ? selected.cwdGrantId : conversation.partnerRootGrantId ?? partner.primaryWorkspaceGrantId;
+        return { ...conversation, workspaceGrantIds: conversation.workspaceGrantIds ?? partner.workspaceGrantIds ?? [],
+          partnerRootGrantId: primary, partnerRoot: selected ? selected.directory : conversation.partnerRoot
+            ?? partner.workingDirectories?.[Math.max(0, partner.workspaceGrantIds?.indexOf(primary ?? '') ?? 0)] };
+      }
       if (partner?.sourceMode !== 'local_cli' || conversation.importedCodexThread) return conversation;
       if (!partner.partnerRootKind && !partner.partnerRoot && !partner.partnerRootGrantId) return conversation;
       return {
