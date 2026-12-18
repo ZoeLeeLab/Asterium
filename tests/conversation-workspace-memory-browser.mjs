@@ -41,8 +41,7 @@ await runAutoTest(async () => {
       }, { state, theme });
       const page = await context.newPage();
       await page.goto(server.resolvedUrls.local[0] + '#/chat');
-      await page.locator('.partner-quick-card').getByRole('button', { name: '更换', exact: true }).click();
-      await page.getByRole('button', { name: '选择其他文件夹…' }).click();
+      await page.locator('.partner-quick-card').getByRole('button', { name: '更换目录', exact: true }).click();
       await page.waitForFunction(() => globalThis.__changed?.conversationId === 'conversation-a-1');
       await page.locator('.partner-quick-card').getByTitle('K:\\fixture-B', { exact: true }).waitFor();
       const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('asterium.prototype.v7')));

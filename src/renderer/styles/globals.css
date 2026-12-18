@@ -404,10 +404,12 @@ button.message-attachment-card:hover:not(:disabled) { border-color: color-mix(in
 .quick-action { position: absolute; top: 7px; right: 7px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 5px; border: 0; border-radius: var(--radius-sm); color: var(--accent-strong); background: transparent; font-size: calc(8px * var(--ui-font-scale,1)); }
 .quick-action:hover { background: var(--surface-hover); }
 .quick-directory-add { position: static; justify-self: start; margin: -7px 8px 0; }
-.conversation-workspace-picker { min-width: 0; }
-.conversation-workspace-picker > .text-button { min-height: 32px; padding: 0 8px; }
-.conversation-workspace-choices { display: grid; gap: 4px; min-width: 0; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-strong); }
-.conversation-workspace-choices > button { min-width: 0; justify-content: flex-start; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.quick-detail--workspace { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+.quick-detail--workspace > span, .quick-detail--workspace > strong, .quick-detail--workspace > small { grid-column: 1; }
+.quick-detail--workspace > .conversation-workspace-change { grid-column: 2; grid-row: 1 / span 3; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm); color: var(--muted); background: transparent; }
+.conversation-workspace-change:hover:not(:disabled) { color: var(--text); background: var(--surface-hover); }
+.conversation-workspace-change:disabled { opacity: .45; cursor: not-allowed; }
+.quick-detail--workspace > .conversation-workspace-error { grid-column: 1 / -1; }
 .quick-directory-section__heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .quick-directory-section__heading > span { color: var(--muted); font-size: calc(9px * var(--ui-font-scale,1)); }
 .quick-directory-section__heading > button { display: inline-flex; align-items: center; gap: 2px; padding: 1px 2px; border: 0; color: var(--muted); background: transparent; }

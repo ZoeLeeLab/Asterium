@@ -169,7 +169,7 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
             <strong><i className={`status-dot status-dot--${partner.status}`} />{statusLabel(partner.status)}</strong>
           </div>
           {partner.sourceMode === 'local_cli' ? <>
-            <div className="quick-detail">
+            <div className="quick-detail quick-detail--workspace">
               <span>伙伴配置来源</span>
               <strong title={directory}>{directory || '旧版星丛私有目录（请重新选择）'}</strong>
               <small>仅可在伙伴设置中修改</small>
@@ -181,7 +181,7 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
               importedConversationId={importedConversationId}
               visible={visible}
             />}
-          </> : <div className="quick-detail">
+          </> : <div className="quick-detail quick-detail--workspace">
             <span>{partner.sourceMode === 'api_partner' ? '伙伴配置来源' : '伙伴工作区'}</span>
             <strong title={partner.sourceMode === 'api_partner' ? directory : partner.workspaceRoot}>{partner.sourceMode === 'api_partner' ? directory || '空' : partner.workspaceRoot || '空'}</strong>
             {partner.sourceMode === 'api_partner' && <small>Agent 主工作目录，仅可在伙伴设置中修改</small>}

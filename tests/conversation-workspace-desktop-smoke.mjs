@@ -16,10 +16,12 @@ await runAutoTest(async () => {
   const plugin = loaded.config.plugins.find(p => p.name === 'vite');
   const generator = new Config(plugin.config, root, true), output = autoTestOutput(), fixtures = autoTestOutput();
   await fs.mkdir(output, { recursive: true }); await fs.mkdir(fixtures, { recursive: true });
-  await fs.writeFile(path.join(output, 'package.json'), JSON.stringify({ name: 'asterium-workspace-smoke', version: '0.0.0', main: '.vite/build/main.js' }));
+  await fs.writeFile(path.join(output, 'package.json'), JSON.stringify({ name: 'asterium-workspace-smoke', version: '0.0.0', main: '.vite/build/fixture-entry.cjs' }));
   for (const config of await generator.getBuildConfigs()) await build({ ...config, logLevel: 'error', build: { ...config.build, outDir: path.join(output, '.vite/build'), emptyOutDir: false } });
   for (const config of await generator.getRendererConfig()) await build({ ...config, logLevel: 'error', build: { ...config.build, outDir: path.join(output, '.vite/renderer/main_window'), emptyOutDir: false } });
   const userData = path.join(fixtures, 'profile'), a = path.join(fixtures, 'project-A'), b = path.join(fixtures, 'project-B');
+  // Only the OS folder dialog is synthetic; directory granting and changing still use real Main/Preload IPC.
+  await fs.writeFile(path.join(output, '.vite/build/fixture-entry.cjs'), `require('electron').dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [${JSON.stringify(b)}] }); require('./main.js');`);
   await Promise.all([userData, a, b].map(folder => fs.mkdir(folder, { recursive: true })));
   await fs.writeFile(path.join(userData, '.asterium-profile.v1.json'), JSON.stringify({ version: 1, profile: 'autotest' }));
   await fs.writeFile(path.join(userData, 'workspace-grants.v1.json'), JSON.stringify({ version: 1, grants: { 'fixture-A': a, 'fixture-B': b } }));
@@ -69,12 +71,13 @@ await runAutoTest(async () => {
   try {
     const first = await launch(), page = first.page;
     const outbound = []; page.on('request', request => { if (/^https?:/.test(request.url())) outbound.push(request.url()); });
-    await page.locator('.partner-quick-card').getByRole('button', { name: '更换', exact: true }).click();
-    await page.locator('.conversation-workspace-choices').getByRole('button', { name: b, exact: true }).click();
+    await page.locator('.partner-quick-card').getByRole('button', { name: '更换目录', exact: true }).click();
     await page.locator('.partner-quick-card .quick-detail > strong').filter({ hasText: b }).waitFor();
     const changed = await snapshot(page);
     assert.equal(changed.environment.profile, 'autotest'); assert.equal(changed.defaults.cwd.grantId, 'fixture-A');
-    assert.equal(changed.history.conversations.find(c => c.id === 'fixture-chat-one').workspaceBinding.cwdGrantId, 'fixture-B');
+    const selectedBinding = changed.history.conversations.find(c => c.id === 'fixture-chat-one').workspaceBinding;
+    assert.equal(selectedBinding.directory, b);
+    assert.ok(selectedBinding.cwdGrantId);
     assert.equal(changed.history.conversations.find(c => c.id === 'fixture-chat-one').sessionId, 'fixture-native-one');
     assert.equal(changed.history.conversations.find(c => c.id === 'fixture-chat-two').partnerRootGrantId, 'fixture-A');
     assert.deepEqual(outbound, []);
@@ -82,7 +85,7 @@ await runAutoTest(async () => {
     await page.screenshot({ path: path.join(evidence, 'changed.png') });
     first.child.kill(); await once(first.child, 'exit'); await first.browser.close();
     const restarted = await launch(), restored = await snapshot(restarted.page);
-    assert.equal(restored.history.conversations.find(c => c.id === 'fixture-chat-one').workspaceBinding.cwdGrantId, 'fixture-B');
+    assert.deepEqual(restored.history.conversations.find(c => c.id === 'fixture-chat-one').workspaceBinding, selectedBinding);
     assert.equal(restored.history.conversations.find(c => c.id === 'fixture-chat-one').sessionId, 'fixture-native-one');
     assert.equal(restored.history.conversations.find(c => c.id === 'fixture-chat-two').partnerRootGrantId, 'fixture-A');
     assert.equal(restored.defaults.cwd.grantId, 'fixture-A');
