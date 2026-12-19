@@ -116,7 +116,10 @@ await runAutoTest(async () => {
     await page.getByLabel('邮箱地址').fill('synthetic@example.invalid');
     await page.getByLabel('客户端授权码').fill('synthetic-draft');
     await page.getByRole('button', { name: '检测连接', exact: true }).click();
-    await page.getByRole('alert').waitFor();
+    const validation = page.locator('.mail-account-editor [data-feedback="warning"]');
+    await validation.waitFor();
+    assert.equal(await validation.getAttribute('role'), 'status');
+    assert.equal(await validation.textContent(), '邮箱地址与所选服务商不匹配');
     assert.equal(await page.getByLabel('客户端授权码').inputValue(), 'synthetic-draft');
     const next = await page.evaluate(() => window.asteriumMail.get());
     assert.equal(next.accounts.length, 0);

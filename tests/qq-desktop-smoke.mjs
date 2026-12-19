@@ -146,7 +146,10 @@ await runAutoTest(async () => {
     await page.getByRole('button', { name: 'QQ', exact: true }).click();
     await page.getByLabel('连接名称', { exact: true }).fill('合成连接');
     await page.getByRole('button', { name: '保存并连接', exact: true }).click();
-    await page.getByRole('alert').waitFor();
+    const validation = page.locator('.qq-editor [data-feedback="warning"]');
+    await validation.waitFor();
+    assert.equal(await validation.getAttribute('role'), 'status');
+    assert.equal(await validation.textContent(), '请填写机器人 AppID。');
     assert.equal(
       await page.getByLabel('连接名称', { exact: true }).inputValue(),
       '合成连接',
