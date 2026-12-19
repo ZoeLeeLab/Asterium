@@ -17,9 +17,12 @@ import { AGENT_PROTOCOL_VERSION, type SendMessageCommand } from '../../src/share
 import { ASTERIUM_USER_ID } from '../../src/shared/identity';
 
 const fixture = vi.hoisted(() => ({ profile: '', home: '', choices: [] as string[], sessions: [] as Array<{ sessionId: string; title: string; cwd: string }>, calls: [] as Array<{ method: string; params: unknown }>,
-  claudeQueries: [] as Array<{ prompt: unknown; options: Record<string, unknown> }>, claudeFailure: false, events: [] as Array<{ type?: string }> }));
+  claudeQueries: [] as Array<{ prompt: unknown; options: Record<string, unknown> }>, claudeDetections: 0, claudeFailure: false, events: [] as Array<{ type?: string }> }));
 vi.mock('../../src/main/adapters/ClaudeCodeAdapter', async original => ({ ...await original<typeof import('../../src/main/adapters/ClaudeCodeAdapter')>(),
-  detectClaudeCli: async () => ({ installed: true, loggedIn: true, executablePath: process.execPath, executableLabel: 'fixture-claude.exe', version: '2.1.292' }) }));
+  detectClaudeCode: vi.fn<typeof import('../../src/main/adapters/ClaudeCodeAdapter').detectClaudeCode>(async () => {
+    fixture.claudeDetections++;
+    return { installed: true, loggedIn: true, executablePath: process.execPath, executableLabel: 'fixture-claude.exe', version: '2.1.292' };
+  }) }));
 vi.mock('../../src/main/adapters/ClaudeCliTransport', async original => ({ ...await original<typeof import('../../src/main/adapters/ClaudeCliTransport')>(),
   query: (input: { prompt: unknown; options: Record<string, unknown> }) => {
     fixture.claudeQueries.push(input);
@@ -69,13 +72,16 @@ async function setup(run: (f: {
 }) => Promise<void>) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'asterium-native-import-'));
   fixture.profile = path.join(root, 'profile'); fixture.home = root; fixture.choices.length = 0; fixture.calls.length = 0;
-  fixture.claudeQueries.length = 0; fixture.claudeFailure = false; fixture.events.length = 0;
+  fixture.claudeQueries.length = 0; fixture.claudeDetections = 0; fixture.claudeFailure = false; fixture.events.length = 0;
   const a = path.join(root, 'native-A'), b = path.join(root, 'default-B'), c = path.join(root, 'changed-C');
   const sessionId = '00000001-0000-4000-8000-000000000001', file = path.join(root, '.claude', 'projects', 'fixture-project', sessionId + '.jsonl');
   await Promise.all([fixture.profile, a, b, c, path.dirname(file)].map(dir => mkdir(dir, { recursive: true })));
   await writeFile(file, JSON.stringify({ sessionId, cwd: a }) + '\n');
   fixture.sessions = [{ sessionId, cwd: a, title: '合成原生会话' }];
   const home = vi.spyOn(os, 'homedir').mockReturnValue(root);
+  // This fixture must work without a locally installed or signed-in native CLI.
+  vi.stubEnv('USERPROFILE', root);
+  vi.stubEnv('PATH', path.join(root, 'no-native-cli-on-path'));
   let sender = Object.assign(new EventEmitter(), { send: vi.fn((_channel: string, event: { type?: string }) => fixture.events.push(event)), isDestroyed: () => false });
   const handlers = new Map<string, (event: unknown, value: unknown) => unknown>();
   const main = { handle: (name: string, handler: (event: unknown, value: unknown) => unknown) => { expect(handlers.has(name)).toBe(false); handlers.set(name, handler); },
@@ -103,7 +109,10 @@ async function setup(run: (f: {
     };
     await run({ a, b, c, file, sessionId, invoke, save, select, switchSender: () => { sender = Object.assign(new EventEmitter(), { send: vi.fn(), isDestroyed: () => false }); } });
     expect(fixture.calls.every(call => ['initialize', 'session/list'].includes(call.method))).toBe(true);
-  } finally { await dispose(); home.mockRestore(); await testRm(root, { recursive: true, force: true }); }
+  } finally {
+    try { await dispose(); }
+    finally { home.mockRestore(); vi.unstubAllEnvs(); await testRm(root, { recursive: true, force: true }); }
+  }
   expect(handlers.size).toBe(0);
 }
 
@@ -131,6 +140,7 @@ it('runs imported Claude regeneration through real Main/runtime/adapter wiring a
     await writeFile(file, [{ ...rows[1], parentUuid: null }, rows[2]].map(row => JSON.stringify(row)).join('\n') + '\n');
     const firstAttempt = structuredClone(request); firstAttempt.command.commandId = 'fixture-first'; firstAttempt.command.clientMessageId = 'fixture-first';
     await expect(invoke(IPC.sendMessage, firstAttempt)).rejects.toThrow('FIRST_TURN_UNSUPPORTED');
+    expect(fixture.claudeDetections).toBeGreaterThan(0);
     expect(fixture.claudeQueries).toHaveLength(0);
     await writeFile(file, rows.map(row => JSON.stringify(row)).join('\n') + '\n');
     const original = await readFile(file);
