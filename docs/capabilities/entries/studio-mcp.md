@@ -28,7 +28,16 @@
     "src/renderer/components/settings/StudioMcpCredentials.tsx",
     "src/renderer/components/settings/ConnectionActionConfirmation.tsx",
     "src/renderer/components/settings/CapabilityConfigurationDetail.tsx",
-    "src/renderer/components/settings/PartnerCapabilitiesView.tsx"
+    "src/renderer/components/settings/PartnerCapabilitiesView.tsx",
+    "src/main/runtime/ExternalPartnerTools.ts",
+    "src/main/runtime/ExternalPartnerPairingService.ts",
+    "src/main/ipc/partnerToolsIpc.ts",
+    "src/main/adapters/CyberBossBridgeClient.ts",
+    "src/renderer/components/settings/PartnerToolsPairing.tsx",
+    "src/renderer/components/studio/useGroupBridgeConnectionLabel.ts",
+    "tools/external-partner/asterium-group-query.cjs",
+    "tools/external-partner/partner-tools-host.cjs",
+    "tools/external-partner/group-bridge-host-control.cjs"
   ],
   "tests": [
     "tests/unit/studioMcp.test.ts",
@@ -38,7 +47,11 @@
     "tests/unit/groupBridge.test.ts",
     "tests/renderer/GroupBridgeSettings.test.tsx",
     "tests/group-bridge-electron-worker.mjs",
-    "tests/group-bridge-browser.mjs"
+    "tests/group-bridge-browser.mjs",
+    "tests/unit/externalPartnerTools.test.ts",
+    "tests/unit/externalPartnerPairing.test.ts",
+    "tests/renderer/PartnerToolsPairing.test.tsx",
+    "tests/external-partner-tools-browser.mjs"
   ],
   "docs": [
     "docs/capabilities/schema.md",
@@ -52,9 +65,12 @@
     "docs/group-bridge-host-adapter.md",
     "docs/group-bridge-validation.md",
     "docs/group-bridge-validation-round2.md",
-    "docs/group-connection-ui.md"
+    "docs/group-connection-ui.md",
+    "docs/external-partner-continuity.md",
+    "docs/external-partner-tools.md",
+    "docs/releases/1.3.0-beta.1.md"
   ],
-  "lastVerifiedCommit": "b750d939e44f58835af78413c4bd6a21f3498ebf"
+  "lastVerifiedCommit": "2e3df07c336981777986f12bf6ec51e02076024f"
 }
 ---
 
@@ -70,7 +86,7 @@
 
 ## 接回伙伴单聊工具（当前工作区）
 
-在已有 MCP 设置中可以为一个接回伙伴生成单聊工具凭据，固定绑定当前星丛单聊与原线程。此凭据沿用现有的私网监听和撤销机制，作用域限于单聊工具。文件交付登记原始字节，沿用文件卡及预览。文字委派使用发起单聊中的用户消息和现有任务卡，接收者为可用本机或 API 伙伴，访问模式为只读。伙伴持任务号主动查结果。设置与调用见[单聊工具](../../external-partner-tools.md)。
+在已有 MCP 设置中可以为一个接回伙伴生成单聊工具凭据，固定绑定伙伴与星丛主对话；调用时核对该对话已同步的原生线程，正常换线程无需重发凭据。此凭据沿用现有的私网监听和撤销机制，作用域限于单聊工具。文件交付登记原始字节，沿用文件卡及预览。文字委派使用发起单聊中的用户消息和现有任务卡，接收者为可用本机或 API 伙伴，访问模式为只读。伙伴持任务号主动查结果。设置与调用见[单聊工具](../../external-partner-tools.md)。
 
 ## 历史阶段记录
 
@@ -113,7 +129,7 @@ lastVerifiedCommit 保留原已提交基线，不代表本轮未提交实现已�
 
 接回伙伴单聊工具沿用固定伙伴/主对话授权，正常换原生线程后读取两端已确认的一致绑定，不重新生成 Key；文件上传期间切换则停止当次写入。新增保存伙伴后可选自动配对、管理页补配、同新桥 Key 的日常只读查询及显式宿主恢复接口。群聊桥在伙伴目录未初始化时向有效凭据返回可重试状态，错误/撤销凭据仍拒绝。轻量等待状态不读取群聊全文。
 
-实现、宿主接口与退旧条件见[连续使用契约](../../external-partner-continuity.md)。此段描述当前未提交分支，不将新模块归到旧 lastVerifiedCommit；新代码提交存在并验证后才另行绑定。仅使用合成宿主和隔离界面测试，未修改或重启日常宿主，未打包或真实安装验收。旧群聊兼容及自动化管理不在迁移验证前删除，共用单聊服务保持。
+实现、宿主接口与退旧条件见[连续使用契约](../../external-partner-continuity.md)。本条核验绑定已存在的代码提交 `2e3df07c336981777986f12bf6ec51e02076024f`，不使用自身或未来提交号。完整离线回归为 352 个文件、2506 项通过及 2 项既有 TODO；版本调整后的相关检查与 68 项定向测试通过。使用合成宿主和隔离界面，不将源码结果算作真实安装或宿主往返验收。当前准备 v1.3.0-beta.1 本地候选，安装包与用户测试分别记录；旧群聊兼容及自动化管理不在迁移验证前删除，共用单聊服务保持。
 
 ## Beta.14 界面核验
 
