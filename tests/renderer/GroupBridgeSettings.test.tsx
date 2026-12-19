@@ -21,12 +21,12 @@ function setup() {
   return { api, dirty, view, issued };
 }
 describe('group connection configuration from capability detail', () => {
-  it('loads without opening a listener or generating a key and keeps legacy controls separate', async () => {
+  it('loads without opening a listener or generating a key and omits legacy controls', async () => {
     const { api } = setup();
     await screen.findByRole('button', { name: '保存服务设置' });
     await waitFor(() => expect(api.status).toHaveBeenCalledOnce());
     expect(api.configure).not.toHaveBeenCalled(); expect(api.create).not.toHaveBeenCalled();
-    expect(screen.getByText('旧群聊兼容')).toBeInTheDocument();
+    expect(screen.queryByText(/旧群聊|群聊自动唤醒|切回旧接法/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '生成连接 ID 和 Key' })).toBeDisabled();
   });
   it('explicitly selects a public group, copies connection configuration and hides the one-time key', async () => {

@@ -32,6 +32,6 @@ QQ 消息进入所选的原单聊，与桌面共用上下文、原生线程和�
 
 完整回复先保存到原对话，再向 QQ 发送。首版输入最多 16,000 字符，QQ 回复超过 16,000 字符时留在星丛查看；平台还可能有更严格的长度、条数和回复时限。最近任务仅展示轻量状态，不展示密钥或 QQ OpenID。
 
-协议实现使用腾讯的 [QQ Bot Node.js SDK](https://github.com/tencent-connect/qqbot-nodejs/blob/main/USAGE.md)，仅负责 QQ 登录、协议和消息收发；星丛继续负责伙伴执行、审批、队列及聊天保存。它与外部伙伴群聊桥、旧 Wake 和 QQ 邮箱连接互相独立。
+协议实现使用腾讯的 [QQ Bot Node.js SDK](https://github.com/tencent-connect/qqbot-nodejs/blob/main/USAGE.md)，仅负责 QQ 登录、协议和消息收发；星丛继续负责伙伴执行、审批、队列及聊天保存。它与外部伙伴群聊桥和 QQ 邮箱连接互相独立。
 
 同一机器人先只在一个星丛实例启用，避免测试版与日常版竞争连接或重复处理。切到日常版前先暂停测试连接；不同资料目录不会自动复制 AppSecret 或 QQ 绑定。

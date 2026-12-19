@@ -80,6 +80,7 @@
     "tests/long-chat-browser.mjs",
     "tests/unit/claudeCodeAdapter.test.ts",
     "tests/unit/existingThreadAdapter.test.ts",
+    "tests/unit/existingThreadRecovery.test.ts",
     "tests/renderer/AgentChatFlows.test.tsx",
     "tests/unit/apiProviderRegistry.test.ts",
     "tests/unit/claudeCliBootstrap.test.ts",
@@ -171,6 +172,8 @@ CLI 子进程单独关闭后台自更新，不更改用户全局设置，仍由�
 用户可将近期勾选的文本原话带到同一伙伴的单聊或群聊。主进程按来源消息 ID 核对并读取原文，只随目标伙伴下一轮发送。交接卡只保存在内存，群聊按实际发言队列将其交给选定的 API 或本地 CLI 伙伴。接收运行确认接手后清除草稿。交接正文不进入群聊公共消息或星丛长期记忆，原生线程可能保留已接收的输入。外部线程暂未接入。当前工作区入口为 `src/main/runtime/ContextHandoffService.ts`，模拟验收覆盖来源筛选、群聊私有分发、API 历史排除与原话选择。
 
 ## CyberBoss 单聊后续回复（当前工作区）
+
+接回伙伴的单聊线程监听支持宿主延迟上线和断线恢复。连接成功及收到线程变化通知时，以宿主当前会话核对绑定，避免旧通知覆盖当前线程。普通消息和窗口焦点变化不会触发额外的线程查询。
 
 脱敏回放中，用户事件带有 `clientMessageId`，工具前后的两条回复均缺少轮次 ID，之后也没有终态。
 

@@ -62,9 +62,7 @@ export class GroupQueryService {
         return { messageId: message.messageId, seq: message.seq, content: message.content.slice(offset, end), nextOffset: end, complete: end === message.content.length, totalCharacters: message.content.length };
       }
       if (input.offset !== undefined) throw new Error('STUDIO_HISTORY_PAGE_INVALID');
-      // Legacy selection also creates a read receipt. Use a detached receipt list, never persist or acknowledge it here.
-      const detached = { ...room, externalState: room.externalState ? { ...room.externalState, reads: [...room.externalState.reads] } : undefined };
-      const page = prepareExternalHistory(detached, context, { afterSeq: input.afterSeq, beforeSeq: input.beforeSeq, limit: input.limit });
+      const page = prepareExternalHistory(room, context, { afterSeq: input.afterSeq, beforeSeq: input.beforeSeq, limit: input.limit });
       return { messages: page.messages.map(publicGroupMessage), throughSeq: page.throughSeq, latestSeq: page.latestSeq, hasOlder: page.hasOlder, hasNewer: page.hasNewer };
     });
   }

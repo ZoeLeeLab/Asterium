@@ -66,12 +66,10 @@
 .api-site-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .api-site-editor-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .mcp-settings-view { flex: 1; min-height: 0; overflow: auto; padding: 14px 8px; scrollbar-gutter: stable; }
-.studio-mcp-settings summary, .studio-wake-settings summary { cursor: pointer; color: var(--text-strong); font-weight: 650; }
-.studio-mcp-settings > p, .studio-mcp-issued > p, .studio-wake-settings p { margin: 10px 0; color: var(--muted); line-height: 1.6; }
+.studio-mcp-settings summary { cursor: pointer; color: var(--text-strong); font-weight: 650; }
+.studio-mcp-settings > p, .studio-mcp-issued > p { margin: 10px 0; color: var(--muted); line-height: 1.6; }
 .studio-mcp-settings .studio-mcp-automation { flex-direction: row; align-items: flex-start; gap: 8px; cursor: pointer; }
 .studio-mcp-settings > .studio-mcp-automation-help { margin-top: 4px; padding-inline-start: 44px; }
-.studio-wake-settings .studio-wake-launch { flex-direction: row; align-items: center; margin-bottom: 12px; }
-.studio-wake-settings li { margin-block: 8px; overflow-wrap: anywhere; }
 .studio-mcp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
 .studio-mcp-issued .studio-mcp-actions { margin: 8px 0 12px; }
 .studio-mcp-issued .secondary-button { min-height: 30px; padding-inline: 10px; font-size: calc(12px * var(--ui-font-scale,1)); }

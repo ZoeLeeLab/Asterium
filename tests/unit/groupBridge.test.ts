@@ -17,7 +17,6 @@ import { StudioRoomStore } from '../../src/main/studio/StudioRoomStore';
 import { ProjectMutationCoordinator } from '../../src/main/project/ProjectMutationCoordinator';
 import type { GroupBridgePublicJob } from '../../src/shared/groupBridge';
 import { StudioMcpAccessStore } from '../../src/main/studio/StudioMcpAccessStore';
-import { StudioMcpService } from '../../src/main/studio/StudioMcpService';
 import { StudioRuntimeCatalog } from '../../src/main/studio/StudioRuntimeCatalog';
 import { StudioOrchestrator } from '../../src/main/studio/StudioOrchestrator';
 import { vi } from 'vitest';
@@ -34,7 +33,7 @@ async function fixture(skipHello = false) {
   await rooms.syncRoom(metadata('fixture-room-two'));
   await rooms.syncRoom({ ...metadata('fixture-private'), memberIds: ['fixture-local'] });
   const projects = new ProjectMutationCoordinator();
-  const identity = (id: string) => ['fixture-remote', 'fixture-local'].includes(id) ? { sourceMode: id === 'fixture-remote' ? 'existing_thread' : 'local_cli', displayName: id } : undefined;
+  const identity = (id: string) => ['fixture-remote', 'fixture-local', 'fixture-unconnected'].includes(id) ? { sourceMode: id === 'fixture-local' ? 'local_cli' : 'existing_thread', displayName: id } : undefined;
   const query = new GroupQueryService(rooms, projects, identity);
   const access = new GroupBridgeAccessStore(path.join(directory, 'access.json'), 0, true);
   const jobs = new GroupBridgeJobStore(path.join(directory, 'jobs.sqlite'));
@@ -224,17 +223,13 @@ describe('group bridge real HTTP and durable state', () => {
 
   it('revokes the bridge key without falling back to legacy wake or revoking single-chat tools', async () => {
     const f = await fixture();
-    const legacyAccess = new StudioMcpAccessStore(path.join(f.directory, 'legacy-access.json'));
-    await legacyAccess.configure({ enabled: true, port: 17361, publicOrigin: '' });
-    const single = await legacyAccess.issue('fixture-remote', { conversationId: 'fixture-single', threadId: 'fixture-single-native' });
-    const mcp = new StudioMcpService(legacyAccess, f.rooms, f.projects, () => true);
-    mcp.bridgeOwns = f.service.owns;
-    const group = await legacyAccess.issue('fixture-remote');
-    await expect(mcp.send(group.token, 'fixture-room', 1, { requestId: 'fixture-copy', content: 'duplicate' })).rejects.toThrow('STUDIO_BRIDGE_RESULT_REQUIRED');
+    const singleAccess = new StudioMcpAccessStore(path.join(f.directory, 'legacy-access.json'));
+    await singleAccess.configure({ enabled: true, port: 17361, publicOrigin: '' });
+    const single = await singleAccess.issue('fixture-remote', { conversationId: 'fixture-single', threadId: 'fixture-single-native' });
     await f.service.revoke(f.issued.connectionId);
     expect(f.service.owns('fixture-room', 'fixture-remote')).toBe(true);
     expect((await f.request('/rooms')).status).toBe(401);
-    expect((await mcp.authenticate(single.token, 'single')).singleChat?.threadId).toBe('fixture-single-native');
+    expect((await singleAccess.authenticate(single.token)).singleChat?.threadId).toBe('fixture-single-native');
     await f.service.update(f.issued.connectionId, [], false);
     expect(f.service.owns('fixture-room', 'fixture-remote')).toBe(false);
   });
@@ -307,6 +302,18 @@ describe('group bridge real HTTP and durable state', () => {
     expect((await f.rooms.getRoom(job.roomId))!.messages.some(message => message.content === '不应发布')).toBe(false);
   });
 
+  it('rejects an invitation to an external member with no connection for this room', async () => {
+    const f = await fixture();
+    const room = metadata();
+    await f.rooms.syncRoom({ ...room, memberIds: [...room.memberIds, 'fixture-unconnected'] });
+    const job = await f.accept(await f.enqueue());
+    const reply = await f.request(`/jobs/${job.jobId}/result`, {
+      claimToken: job.claimToken, result: { outcome: 'reply', text: 'unroutable', mentionPartnerIds: ['fixture-unconnected'] },
+    });
+    expect(reply.body.state).toBe('failed');
+    expect((await f.rooms.getRoom(job.roomId))!.messages.some(message => message.content === 'unroutable')).toBe(false);
+  });
+
   it('fails an unavailable bridge turn visibly rather than leaving a queued round stuck', async () => {
     const f = await fixture(), catalog = new StudioRuntimeCatalog();
     catalog.sync({ displayName: '合成用户', introduction: '', updatedAt: '' }, [{ partnerId: 'fixture-remote', sourceMode: 'existing_thread', publicIdentity: { displayName: '合成伙伴', introduction: '', expertise: '', mentionName: '合成伙伴' }, management: { userProfile: false, personality: false, memoryMode: 'self_managed' }, connectionSettings: {} }]);
@@ -334,7 +341,7 @@ describe('group bridge real HTTP and durable state', () => {
     await f.jobs.result(job.jobId, { outcome: 'reply', text: '重启前已收到的结果', ...(invalid ? { mentionPartnerIds: ['not-a-member'] } : {}) });
     await f.host.dispose();
     const rooms = new StudioRoomStore(f.file), projects = new ProjectMutationCoordinator();
-    const identity = (id: string) => ['fixture-remote', 'fixture-local'].includes(id) ? { sourceMode: id === 'fixture-remote' ? 'existing_thread' : 'local_cli', displayName: id } : undefined;
+    const identity = (id: string) => ['fixture-remote', 'fixture-local', 'fixture-unconnected'].includes(id) ? { sourceMode: id === 'fixture-local' ? 'local_cli' : 'existing_thread', displayName: id } : undefined;
     const jobs = new GroupBridgeJobStore(path.join(f.directory, 'jobs.sqlite'));
     const service = new GroupBridgeService(new GroupBridgeAccessStore(path.join(f.directory, 'access.json'), 0, true), jobs, new GroupQueryService(rooms, projects, identity), rooms, projects, identity);
     cleanup.push(() => service.dispose());

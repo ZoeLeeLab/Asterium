@@ -34,13 +34,13 @@ describe('desktop IPC contract', () => {
     expect(DESKTOP_IPC.event).toBe('asterium:agent:event');
   });
 
-  it('preserves all 97 planned ownership rows and verifies each current registration location', async () => {
+  it('preserves all 94 planned ownership rows and verifies each current registration location', async () => {
     const [sources, plan] = await Promise.all([
       handlerSources(), readFile(path.join(process.cwd(), 'docs/ipc-domain-consolidation.md'), 'utf8'),
     ]);
     const rows = [...plan.matchAll(/^\| `(\w+)` \| `([^`]+)` \| `(\w+Ipc\.ts)` \| `(\w+Ipc\.ts)` \|$/gm)];
-    expect(rows).toHaveLength(97);
-    expect(new Set(rows.map(row => row[1])).size).toBe(97);
+    expect(rows).toHaveLength(94);
+    expect(new Set(rows.map(row => row[1])).size).toBe(94);
     for (const [, key, channel, finalModule, currentModule] of rows) {
       expect(channel).toBe(DESKTOP_IPC[key as keyof typeof DESKTOP_IPC]);
       expect(['agentIpc.ts', finalModule]).toContain(currentModule);
@@ -58,12 +58,10 @@ describe('desktop IPC contract', () => {
     expect(sources[0].source).toContain('for (const channel of DESKTOP_INVOKE_CHANNELS) ipcMain.removeHandler(channel);');
   });
 
-  it('keeps Wake in one domain module at its original registration and shutdown positions', async () => {
+  it('registers no retired wake channels and still disposes single tools', async () => {
     const sources = await handlerSources();
-    const main = sources[0].source;
-    expect(handledKeys(sources.find(item => item.file === 'studioWakeIpc.ts')!.source))
-      .toEqual(['studioWakeStatus', 'studioWakeConfigure', 'studioWakeControl']);
-    expect(main).toMatch(/registerStudioRoundCancellationIpc\([^;]+;\s+registerStudioWakeIpc\(ipcMain, studioWakeControl, requireSender\);\s+registerStudioMcpHostIpc\(/);
-    expect(main).toMatch(/await studioWakeControl\.dispose\(\);\s+await studioMcpStartup;\s+await studioMcpHost\.dispose\(\);\s+externalPartnerTools\.dispose\(\);\s+await studioWakeEvents\.dispose\(\);/);
+    expect(sources.some(item => item.source.includes('studioWake'))).toBe(false);
+    expect(sources[0].source).toContain('await studioMcpHost.dispose();');
+    expect(sources[0].source).toContain('externalPartnerTools.dispose();');
   });
 });

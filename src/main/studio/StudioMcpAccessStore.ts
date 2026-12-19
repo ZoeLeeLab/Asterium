@@ -10,7 +10,6 @@ interface AccessFile {
 
 export class StudioMcpAccessStore {
   private readonly storage: AtomicJsonStore<AccessFile>;
-  private readonly listeners = new Set<() => void>();
 
   constructor(filePath: AtomicJsonStorePath, defaultPort = STUDIO_MCP_DEFAULT_PORT, private readonly allowEphemeralPort = false) {
     this.storage = new AtomicJsonStore<AccessFile>({
@@ -30,10 +29,8 @@ export class StudioMcpAccessStore {
 
   async snapshot() {
     const state = await this.storage.read();
-    return { configuration: { ...state.configuration }, credentials: state.credentials.map(publicCredential) };
+    return { configuration: { ...state.configuration }, credentials: state.credentials.filter(item => item.singleChat).map(publicCredential) };
   }
-
-  subscribe(listener: () => void) { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
 
   configure(configuration: StudioMcpConfiguration) {
     this.validate(configuration);
@@ -41,17 +38,17 @@ export class StudioMcpAccessStore {
       const state = await this.storage.readNow();
       state.configuration = { enabled: configuration.enabled, port: configuration.port, publicOrigin: configuration.publicOrigin, ...(configuration.automationManagementEnabled === undefined ? {} : { automationManagementEnabled: configuration.automationManagementEnabled }) };
       await this.storage.writeNow(state);
-    }).then(() => { for (const listener of this.listeners) listener(); });
+    });
   }
 
   validate(configuration: StudioMcpConfiguration) { validateConfiguration(configuration, this.allowEphemeralPort); }
 
-  issue(partnerId: string, singleChat?: StudioMcpCredential['singleChat']) {
-    if (!partnerId.trim()) throw new Error('STUDIO_MCP_PARTNER_REQUIRED');
+  issue(partnerId: string, singleChat: NonNullable<StudioMcpCredential['singleChat']>) {
+    if (!partnerId.trim() || !validBindingId(singleChat?.conversationId) || !validBindingId(singleChat?.threadId)) throw new Error('STUDIO_MCP_PARTNER_REQUIRED');
     return this.storage.runExclusive(async () => {
       const state = await this.storage.readNow();
       const token = `asterium_${randomBytes(32).toString('base64url')}`;
-      const credential = { credentialId: randomUUID(), partnerId, createdAt: new Date().toISOString(), tokenHash: hash(token), ...(singleChat ? { singleChat } : {}) };
+      const credential = { credentialId: randomUUID(), partnerId, createdAt: new Date().toISOString(), tokenHash: hash(token), singleChat };
       state.credentials.push(credential);
       await this.storage.writeNow(state);
       return { credential: publicCredential(credential), token };
@@ -62,10 +59,10 @@ export class StudioMcpAccessStore {
     return this.storage.runExclusive(async () => {
       const state = await this.storage.readNow();
       const credential = state.credentials.find((item) => item.credentialId === credentialId);
-      if (!credential) throw new Error('STUDIO_MCP_CREDENTIAL_NOT_FOUND');
+      if (!credential?.singleChat) throw new Error('STUDIO_MCP_CREDENTIAL_NOT_FOUND');
       credential.revokedAt ??= new Date().toISOString();
       await this.storage.writeNow(state);
-    }).then(() => { for (const listener of this.listeners) listener(); });
+    });
   }
 
   async authenticate(token: string) {
@@ -74,7 +71,7 @@ export class StudioMcpAccessStore {
     if (!state.configuration.enabled) throw new Error('STUDIO_MCP_DISABLED');
     const candidate = Buffer.from(hash(token), 'hex');
     const credential = state.credentials.find((item) => timingSafeEqual(candidate, Buffer.from(item.tokenHash, 'hex')));
-    if (!credential || credential.revokedAt) throw new Error('STUDIO_MCP_UNAUTHORIZED');
+    if (!credential?.singleChat || credential.revokedAt) throw new Error('STUDIO_MCP_UNAUTHORIZED');
     return publicCredential(credential);
   }
 }

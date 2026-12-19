@@ -7,7 +7,6 @@ import { expect, it, vi } from 'vitest';
 import { registerAgentIpc } from '../../src/main/agentIpc';
 import { PartnerProfileStore } from '../../src/main/partner/PartnerProfileStore';
 import { StudioRuntimeCatalog } from '../../src/main/studio/StudioRuntimeCatalog';
-import { StudioWakeControlService } from '../../src/main/studio/StudioWakeControlService';
 import { ApiConnectionStore } from '../../src/main/api/ApiConnectionStore';
 import { McpConnectionManager } from '../../src/main/api/extensions/McpConnectionManager';
 import { SqliteMemoryCutover } from '../../src/main/memory/SqliteMemoryCutover';
@@ -47,7 +46,6 @@ async function withProfiles(background: boolean, run: (fixture: {
   const observed = observeBackground(trace);
   const originalPrepare = SqliteMemoryCutover.prototype.run;
   const prepare = vi.spyOn(SqliteMemoryCutover.prototype, 'run').mockImplementation(function (this: SqliteMemoryCutover) { trace.push('prepare'); return originalPrepare.call(this); });
-  const wake = vi.spyOn(StudioWakeControlService.prototype, 'changed').mockImplementation(async () => { trace.push('wake'); });
   vi.spyOn(AutomationScheduler.prototype, 'start').mockResolvedValue(undefined);
   const sender = { send: vi.fn() }, handlers = new Map<string, (event: { sender: object }, value: unknown) => unknown>(), removed: string[] = [];
   const window = { webContents: sender, isDestroyed: () => false } as unknown as BrowserWindow;
@@ -58,7 +56,7 @@ async function withProfiles(background: boolean, run: (fixture: {
     dispose = registerAgentIpc(ipc, () => window, { environment: { profile: 'autotest', label: 'Fixture', userDataDirectory: root,
       projectsDirectory: path.join(root, 'projects'), temporaryDirectory: root, appUserModelId: 'Asterium.Test', allowStartup: false, allowUpdates: false, restoreBackgroundServices: background, mcpPort: 0 } });
     await invoke(DESKTOP_IPC.studioMcpStatus, undefined);
-    trace.length = 0; prepare.mockClear(); wake.mockClear();
+    trace.length = 0; prepare.mockClear();
     await run({ root, trace, invoke, observed });
   } finally {
     try { await dispose?.(); expect(handlers.size).toBe(0); for (const channel of [DESKTOP_IPC.syncPartnerProfiles, DESKTOP_IPC.savePartnerProfile, DESKTOP_IPC.trashPartnerProfile]) expect(removed.filter(name => name === channel)).toHaveLength(1); }
@@ -104,7 +102,7 @@ it('syncs runtime-only seeds but persists filtered seeds, strips runtime setting
     const diary = vi.spyOn(PartnerDiaryCatalog.prototype, 'sync').mockImplementation(() => { trace.push('diary.sync'); });
     const partners = [seed('fixture-live'), seed('fixture-transient', false), seed('fixture-offline', true, false), { ...seed('fixture-unconfigured'), connectionSettings: {} }];
     const result = await invoke<PartnerProfilesSyncResult>(DESKTOP_IPC.syncPartnerProfiles, { user, partners });
-    expect(trace).toEqual(['prepare', 'catalog.sync', 'migrate:fixture-live', 'mcp', 'diary.sync', 'wake', 'profiles.sync']);
+    expect(trace).toEqual(['prepare', 'catalog.sync', 'migrate:fixture-live', 'mcp', 'diary.sync', 'profiles.sync']);
     expect(catalog).toHaveBeenCalledExactlyOnceWith(user, partners); expect(migrate).toHaveBeenCalledExactlyOnceWith('fixture-live', connection); expect(mcp).toHaveBeenCalledExactlyOnceWith(); expect(diary).toHaveBeenCalledExactlyOnceWith(partners);
     expect(result).toBe(await profiles.mock.results[0].value); expect(result.partners.map(item => item.partnerId)).toEqual(['fixture-live', 'fixture-offline', 'fixture-unconfigured']);
     for (const persisted of profiles.mock.calls[0][1]) { expect(persisted.connectionSettings).not.toHaveProperty('__studioRuntime'); expect(persisted.connectionSettings).not.toHaveProperty('__diaryRuntime'); }
@@ -120,11 +118,11 @@ it('starts background services only after persistence and preserves their order 
     vi.spyOn(PartnerProfileStore.prototype, 'sync').mockImplementation(function (this: PartnerProfileStore, ...args) { trace.push('profiles.sync'); return original.apply(this, args); });
     const value = { user, partners: [] };
     await invoke(DESKTOP_IPC.syncPartnerProfiles, value);
-    expect(trace).toEqual(['prepare', 'wake', 'profiles.sync', 'inventory.activate', 'fallback.start', 'diary.recover', 'diary.start', 'diary.changed', 'tasks.activate']);
+    expect(trace).toEqual(['prepare', 'profiles.sync', 'inventory.activate', 'fallback.start', 'diary.recover', 'diary.start', 'diary.changed', 'tasks.activate']);
     const runtime = observed.tasks.mock.calls[0][0]; expect(runtime).toBeInstanceOf(PartnerRuntimePort);
     trace.length = 0; observed.recovery.mockRejectedValueOnce(new Error('SYNTHETIC_DIARY_RECOVERY_FAILURE'));
     await expect(invoke(DESKTOP_IPC.syncPartnerProfiles, value)).rejects.toThrow('SYNTHETIC_DIARY_RECOVERY_FAILURE');
-    expect(trace).toEqual(['prepare', 'wake', 'profiles.sync', 'inventory.activate', 'fallback.start']);
+    expect(trace).toEqual(['prepare', 'profiles.sync', 'inventory.activate', 'fallback.start']);
     expect(observed.tasks).toHaveBeenCalledTimes(1);
     await invoke(DESKTOP_IPC.syncPartnerProfiles, value); expect(observed.tasks.mock.calls[1][0]).toBe(runtime);
   });
@@ -141,7 +139,7 @@ it('saves before runtime changes and keeps the explicit legacy-binding replaceme
     const input = seed();
     const saved = await invoke<PartnerProfileSnapshot>(DESKTOP_IPC.savePartnerProfile, input);
     expect(saved).toBe(await save.mock.results[0].value);
-    expect(trace).toEqual(['prepare', 'profiles.save', 'catalog.upsert', 'migrate', 'mcp', 'diary.upsert', 'wake', 'inventory.refresh', 'diary.changed']);
+    expect(trace).toEqual(['prepare', 'profiles.save', 'catalog.upsert', 'migrate', 'mcp', 'diary.upsert', 'inventory.refresh', 'diary.changed']);
     expect(save.mock.calls[0][0].connectionSettings).not.toHaveProperty('__studioRuntime'); expect(upsert).toHaveBeenCalledExactlyOnceWith(input);
     expect(migrate).toHaveBeenCalledExactlyOnceWith(input.partnerId, connection, true); expect(mcp).toHaveBeenCalledExactlyOnceWith(input.partnerId); expect(diary).toHaveBeenCalledExactlyOnceWith(input);
     expect(observed.inventory).not.toHaveBeenCalled(); expect(observed.tasks).not.toHaveBeenCalled();

@@ -88,10 +88,10 @@ export function createRuntimeToolBindings(dependencies: Dependencies) {
       route: command.route,
       ...(command.route?.scope === 'group' ? {
         mentionPartner: async ({ route, partnerId, targetPartnerId, label }: { route: Extract<NonNullable<SendMessageCommand['route']>, { scope: 'group' }>; partnerId: string; targetPartnerId: string; label: string }) => {
-          await studioRooms.mentionPartner({
-            ...route, partnerId, targetPartnerId, label,
-            externalTarget: studioRuntimeCatalog.partner(targetPartnerId)?.sourceMode === 'existing_thread' && !dependencies.bridgeOwns?.(route.roomId, targetPartnerId)
-          });
+          if (studioRuntimeCatalog.partner(targetPartnerId)?.sourceMode === 'existing_thread' && !dependencies.bridgeOwns?.(route.roomId, targetPartnerId)) {
+            throw new Error('STUDIO_MENTION_TARGET_UNAVAILABLE');
+          }
+          await studioRooms.mentionPartner({ ...route, partnerId, targetPartnerId, label });
         }
       } : {}),
       workspaces: partnerWorkspaces,

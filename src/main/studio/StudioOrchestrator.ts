@@ -63,7 +63,8 @@ export class StudioOrchestrator {
     const settings = current?.settings ?? { speakingMode: DEFAULT_STUDIO_SPEAKING_MODE, selectedPartnerIds: [], discussionProtectionEnabled: false };
     const mutedPartnerIds = current?.mutedPartnerIds ?? [];
     const rotationOffset = current?.rotationOffset ?? 0;
-    const members = this.catalog.members(room.memberIds).filter((partner) => partner.available || partner.sourceMode === 'existing_thread');
+    const members = this.catalog.members(room.memberIds).filter((partner) => partner.sourceMode === 'existing_thread'
+      ? this.bridge?.owns(room.roomId, partner.partnerId) : partner.available);
     const availableIds = members.filter((partner) => !mutedPartnerIds.includes(partner.partnerId)).map((partner) => partner.partnerId);
     const mentionedIds = unique(request.mentions?.map((mention) => mention.partnerId) ?? []);
     if (mentionedIds.some((partnerId) => !availableIds.includes(partnerId))) throw new Error('STUDIO_MENTION_TARGET_UNAVAILABLE');
@@ -75,9 +76,7 @@ export class StudioOrchestrator {
         ? mentionedIds
         : rotated;
     if (!speakerQueue.length) throw new Error('STUDIO_ROUND_HAS_NO_SPEAKERS');
-    const externalParticipantIds = speakerQueue.filter((id) => members.some((partner) => partner.partnerId === id && partner.sourceMode === 'existing_thread') && !this.bridge?.owns(room.roomId, id));
-    const managedQueue = speakerQueue.filter((id) => !externalParticipantIds.includes(id));
-    if (contextHandoff && (!managedQueue.includes(contextHandoff.partnerId) || this.bridge?.owns(room.roomId, contextHandoff.partnerId)
+    if (contextHandoff && (!speakerQueue.includes(contextHandoff.partnerId) || this.bridge?.owns(room.roomId, contextHandoff.partnerId)
       || current?.messages.some(item => item.messageId === request.messageId))) throw new Error('HANDOFF_PARTNER_NOT_QUEUED');
     const policy = this.executionPolicies ? await this.executionPolicies.getOrCreate(room.projectId) : { permissionMode: 'manual' as const };
     const publicRequest = { ...request };
@@ -87,9 +86,7 @@ export class StudioOrchestrator {
     if (pending) this.handoffs.set(room.roomId, pending);
     let published: StudioRoomSnapshot;
     try {
-      published = externalParticipantIds.length
-        ? await this.rooms.publishUserMessage({ ...message, room, speakerQueue: managedQueue }, policy.permissionMode, externalParticipantIds)
-        : await this.rooms.publishUserMessage({ ...message, room, speakerQueue: managedQueue }, policy.permissionMode);
+      published = await this.rooms.publishUserMessage({ ...message, room, speakerQueue }, policy.permissionMode);
     } catch (error) {
       if (pending && this.handoffs.get(room.roomId) === pending) this.handoffs.delete(room.roomId);
       throw error;

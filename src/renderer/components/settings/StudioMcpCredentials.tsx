@@ -1,15 +1,14 @@
 import type { StudioMcpCredential } from '../../../shared/studioMcp';
 import type { Partner } from '../../types/domain';
 
-export function StudioMcpCredentials({ credentials, partners, single, busy, onRevoke }: {
+export function StudioMcpCredentials({ credentials, partners, busy, onRevoke }: {
   credentials: StudioMcpCredential[];
   partners: Partner[];
-  single: boolean;
   busy: boolean;
   onRevoke: (credential: StudioMcpCredential, name: string) => void;
 }) {
-  const scope = single ? '单聊工具' : '旧群聊';
-  const matching = credentials.filter(item => Boolean(item.singleChat) === single);
+  const scope = '单聊工具';
+  const matching = credentials.filter(item => item.singleChat);
   const active = matching.filter(item => !item.revokedAt), revoked = matching.filter(item => item.revokedAt);
   const list = (items: StudioMcpCredential[]) => <ul className="studio-mcp-credentials">{items.map(credential => {
     const name = partners.find(partner => partner.id === credential.partnerId)?.publicIdentity.displayName ?? '已移除伙伴';

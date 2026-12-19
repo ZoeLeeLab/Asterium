@@ -36,7 +36,6 @@ OTHER DEALINGS IN THE SOFTWARE.
 SHA-256: 0382b0057770ca05e9c350a50aa3b1c1fea84da0bc81d723bf00b9aa841be58a
 @modelcontextprotocol/client@2.3.1 — node_modules/@modelcontextprotocol/client/LICENSE
 @modelcontextprotocol/core@2.3.1 — node_modules/@modelcontextprotocol/core/LICENSE
-@modelcontextprotocol/server@2.3.1 — node_modules/@modelcontextprotocol/server/LICENSE
 ------------------------------------------------------------------------------
 The MCP project is undergoing a licensing transition from the MIT License to the Apache License, Version 2.0 ("Apache-2.0"). All new code and specification contributions to the project are licensed under Apache-2.0. Documentation contributions (excluding specifications) are licensed under CC-BY-4.0.
 

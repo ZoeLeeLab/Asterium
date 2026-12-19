@@ -23,8 +23,7 @@ Beta.5 工作区的单聊存储切换、原线程和隔离验收边界见[第二
 - [伙伴记忆](entries/memory.md)（含旧对话文本导入）
 - [伙伴接入](entries/partners.md)（含本机 Codex 原线程导入、历史和搜索、单聊模型切换和 CyberBoss 单聊附件）
 - [运行状态、项目与协作工具](entries/runtime-tools.md)（含接回伙伴 Markdown 复核及宿主接线契约）
-- [外部伙伴群聊 MCP](entries/studio-mcp.md)（含接入凭据复制）
-- [星丛 Wake 通知与参考 SDK](entries/studio-wake.md)
+- [群聊连接与接回伙伴单聊工具](entries/studio-mcp.md)
 - [工作室与群聊](entries/studio.md)（含项目群上传归档与项目文件交付）
 - [文件、命令与交付](entries/workspace-tools.md)（含聊天附件拖放、粘贴、单聊本地文件引用及交付文件右键操作）
 

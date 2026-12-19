@@ -1,6 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
 import { selectStudioPublicContext } from '../../shared/studioHistory';
-import { STUDIO_MCP_CONTENT_CHUNK_CHARACTERS } from '../../shared/studioMcp';
 import {
   STUDIO_PUBLIC_HISTORY_BUDGET,
   type StudioExternalHistoryPage,
@@ -9,9 +7,6 @@ import {
   type StudioExternalRoomState,
   type StudioRoomSnapshot,
 } from '../../shared/studioRuntime';
-
-const MAX_READ_RECEIPTS_PER_MEMBER = 32;
-const MAX_REQUEST_ID_CHARACTERS = 200;
 
 /** Invalid persisted authority must not silently become generation 1 again. */
 export function validateExternalState(room: StudioRoomSnapshot) {
@@ -112,72 +107,12 @@ export function prepareExternalHistory(
     }
   }
   const firstSeq = messages[0]?.seq;
-  const readId = randomUUID();
-  addReadReceipt(state, { ...context, readId, throughSeq });
   return {
-    messages, readId, throughSeq,
+    messages, throughSeq,
     latestSeq,
     processedThroughSeq: state.processed.find((cursor) => cursor.partnerId === context.partnerId
       && cursor.membershipGeneration === context.membershipGeneration)?.processedThroughSeq ?? 0,
     hasOlder: firstSeq !== undefined && room.messages.some((message) => message.seq < firstSeq),
     hasNewer: room.messages.some((message) => message.seq > throughSeq),
   };
-}
-
-export function prepareExternalContent(room: StudioRoomSnapshot, context: StudioExternalMemberContext,
-  request: { messageId: string; offset: number; limit: number; readId?: string }) {
-  const state = requireExternalMember(room, context);
-  const { offset, limit } = request;
-  if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 256
-    || limit > STUDIO_MCP_CONTENT_CHUNK_CHARACTERS) throw new Error('STUDIO_CONTENT_PAGE_INVALID');
-  const message = room.messages.find((item) => item.messageId === request.messageId);
-  if (!message || offset > message.content.length) throw new Error('STUDIO_MESSAGE_NOT_FOUND');
-  let read = request.readId ? state.reads.find((item) => item.readId === request.readId && item.partnerId === context.partnerId
-    && item.membershipGeneration === context.membershipGeneration && item.content?.messageId === request.messageId) : undefined;
-  if (!read) {
-    if (request.readId || offset !== 0) throw new Error('STUDIO_READ_RECEIPT_INVALID');
-    read = { ...context, readId: randomUUID(), throughSeq: message.seq - 1, content: { messageId: request.messageId, nextOffset: 0, lastOffset: 0, lastLimit: limit } };
-    addReadReceipt(state, read);
-  }
-  const progress = read.content!;
-  if (offset !== progress.nextOffset && (offset !== progress.lastOffset || limit !== progress.lastLimit)) throw new Error('STUDIO_CONTENT_PAGE_OUT_OF_ORDER');
-  let end = Math.min(message.content.length, offset + limit);
-  // Never split a UTF-16 surrogate pair across protocol chunks.
-  if (end < message.content.length && /[\uD800-\uDBFF]/.test(message.content[end - 1])) end -= 1;
-  progress.nextOffset = Math.max(progress.nextOffset, end);
-  progress.lastOffset = offset;
-  progress.lastLimit = limit;
-  if (end === message.content.length) read.throughSeq = message.seq;
-  return { messageId: message.messageId, seq: message.seq, content: message.content.slice(offset, end), offset,
-    nextOffset: end, totalCharacters: message.content.length, complete: end === message.content.length,
-    readId: read.readId, throughSeq: read.throughSeq };
-}
-
-function addReadReceipt(state: StudioExternalRoomState, receipt: StudioExternalRoomState['reads'][number]) {
-  // Bounded leases, scoped to this membership. Eviction never advances processing.
-  const previous = state.reads.filter((read) => read.partnerId === receipt.partnerId);
-  const retained = new Set(previous.slice(-(MAX_READ_RECEIPTS_PER_MEMBER - 1)).map((read) => read.readId));
-  state.reads = state.reads.filter((read) => read.partnerId !== receipt.partnerId || retained.has(read.readId));
-  state.reads.push(receipt);
-}
-
-export function acknowledgeExternalHistory(room: StudioRoomSnapshot, context: StudioExternalMemberContext, readId: string) {
-  const state = requireExternalMember(room, context, true);
-  const read = state.reads.find((item) => item.readId === readId && item.partnerId === context.partnerId
-    && item.membershipGeneration === context.membershipGeneration);
-  if (!read) throw new Error('STUDIO_READ_RECEIPT_INVALID');
-  let cursor = state.processed.find((item) => item.partnerId === context.partnerId
-    && item.membershipGeneration === context.membershipGeneration);
-  if (!cursor) {
-    cursor = { ...context, processedThroughSeq: 0 };
-    state.processed.push(cursor);
-  }
-  cursor.processedThroughSeq = Math.max(cursor.processedThroughSeq, read.throughSeq);
-  return cursor.processedThroughSeq;
-}
-
-export function externalSendHash(requestId: string, content: string, mentions: string[] = []) {
-  if (!requestId.trim() || requestId.length > MAX_REQUEST_ID_CHARACTERS) throw new Error('STUDIO_REQUEST_ID_INVALID');
-  if (!content || content.length > STUDIO_PUBLIC_HISTORY_BUDGET.maxCharacters) throw new Error('STUDIO_MESSAGE_CONTENT_INVALID');
-  return createHash('sha256').update(mentions.length ? JSON.stringify([content, mentions]) : content).digest('hex');
 }

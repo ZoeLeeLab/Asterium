@@ -111,7 +111,6 @@ import { registerStudioMcpCredentialIpc, registerStudioMcpHostIpc } from './ipc/
 import { registerStudioNoteIpc } from './ipc/studioNoteIpc';
 import { registerStudioRoomIpc, registerStudioRoomMaintenanceIpc, registerStudioRoomSyncIpc } from './ipc/studioRoomIpc';
 import { registerStudioRoundCancellationIpc, registerStudioRoundIpc } from './ipc/studioRoundIpc';
-import { registerStudioWakeIpc } from './ipc/studioWakeIpc';
 import { registerWebSearchCredentialIpc } from './ipc/webSearchCredentialIpc';
 import { registerWorkspaceGrantRevocationIpc, registerWorkspaceGrantSelectionIpc } from './ipc/workspaceGrantIpc';
 import { MemoryImportService } from './memory/MemoryImportService';
@@ -197,15 +196,11 @@ import { NativeThreadBindingStore } from './studio/NativeThreadBindingStore';
 import { StudioAttachments } from './studio/StudioAttachments';
 import { StudioMcpAccessStore } from './studio/StudioMcpAccessStore';
 import { StudioMcpHost } from './studio/StudioMcpHost';
-import { StudioMcpService } from './studio/StudioMcpService';
 import { StudioNoteStore } from './studio/StudioNoteStore';
 import { StudioOrchestrator } from './studio/StudioOrchestrator';
 import { StudioRoomStore } from './studio/StudioRoomStore';
 import { StudioRuntimeCatalog } from './studio/StudioRuntimeCatalog';
 import { createStudioTurnRuntime, isStudioRoomMetadata } from './studio/StudioTurnRuntime';
-import { StudioWakeControlService } from './studio/StudioWakeControlService';
-import { StudioWakeEventStore } from './studio/StudioWakeEventStore';
-import { StudioWakeEvents } from './studio/StudioWakeEvents';
 
 export { AGENT_IPC };
 
@@ -276,8 +271,6 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   );
   const projectCoordinator = new ProjectMutationCoordinator();
   const studioMcpAccess = new StudioMcpAccessStore(() => path.join(app.getPath('userData'), 'studio-mcp-access.v1.json'), options.environment?.mcpPort, options.environment?.profile === 'autotest');
-  const studioMcpService = new StudioMcpService(studioMcpAccess, studioRooms, projectCoordinator,
-    (partnerId) => studioRuntimeCatalog.partner(partnerId)?.sourceMode === 'existing_thread');
   const groupQueries = new GroupQueryService(studioRooms, projectCoordinator, id => {
     const partner = studioRuntimeCatalog.partner(id);
     return partner ? { displayName: partner.publicIdentity.displayName, sourceMode: partner.sourceMode } : undefined;
@@ -289,11 +282,8 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     () => studioRuntimeCatalog.isInitialized(),
   );
   const groupBridgeHost = new GroupBridgeHost(groupBridge);
-  studioMcpService.queries = groupQueries;
-  studioMcpService.bridgeOwns = groupBridge.owns;
-  const studioWakeJournal = new StudioWakeEventStore(() => path.join(app.getPath('userData'), 'studio-wake-events.v1.json'));
-  const studioWakeEvents = new StudioWakeEvents(studioWakeJournal, studioRooms, studioRuntimeCatalog, projectCoordinator, studioMcpService);
-  const studioMcpHost = new StudioMcpHost(studioMcpAccess, studioMcpService, studioWakeEvents);
+  const studioMcpHost = new StudioMcpHost(studioMcpAccess,
+    id => studioRuntimeCatalog.partner(id)?.sourceMode === 'existing_thread');
   const publishProjectFiles = (snapshot: import('../shared/projectWorkspace').ProjectFilesSnapshot) => {
     const window = getWindow();
     if (window && !window.isDestroyed()) window.webContents.send(AGENT_IPC.projectFilesChanged, snapshot);
@@ -524,27 +514,12 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     studioRuntimeCatalog,
     temporaryDirectory: () => app.getPath('temp'),
   });
-  const studioWakeControl = new StudioWakeControlService(() => path.join(app.getPath('userData'), 'studio-wake-settings.v1.json'), {
-    autoConnect: restoreBackgroundServices,
-    connection: (partnerId) => {
-      const current = diaryCatalog.current(partnerId);
-      return studioRuntimeCatalog.partner(partnerId)?.sourceMode === 'existing_thread' && current?.identity.available ? current.existing : undefined;
-    },
-    ready: async (partnerId) => {
-      const status = await studioMcpHost.status();
-      return status.running && Boolean(status.configuration.publicOrigin) && status.credentials.some((item) => item.partnerId === partnerId && !item.revokedAt);
-    },
-    secret: (ref) => credentials.get(ref),
-  });
-  const wakeReadinessChanged = () => { void studioWakeControl.changed().catch(() => undefined); };
   const groupBridgeStartup = app.whenReady().then(async () => {
     await groupBridge.ready;
     if (restoreBackgroundServices) try { await groupBridgeHost.restore(); } catch { /* Status retains failure for explicit retry. */ }
   });
   const studioMcpStartup = app.whenReady().then(async () => {
-    await groupBridge.ready;
     if (restoreBackgroundServices) try { await studioMcpHost.restore(); } catch { /* Host status retains the error; manual start remains available. */ }
-    wakeReadinessChanged();
   });
   const diaries = new PartnerDiaryService(partnerProfiles);
   const diarySettings = new PartnerDiarySettingsStore(() => path.join(app.getPath('userData'), 'partner-diary-settings.v1.json'),
@@ -738,10 +713,8 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
 
   registerStudioRoundCancellationIpc(ipcMain, { studioOrchestration, studioRooms }, requireSender);
 
-  registerStudioWakeIpc(ipcMain, studioWakeControl, requireSender);
-
-  registerStudioMcpHostIpc(ipcMain, { studioMcpHost, studioMcpStartup, wakeReadinessChanged }, requireSender);
-  registerStudioMcpCredentialIpc(ipcMain, { projectCoordinator, studioRuntimeCatalog, studioMcpAccess, studioMcpHost, wakeReadinessChanged,
+  registerStudioMcpHostIpc(ipcMain, { studioMcpHost, studioMcpStartup }, requireSender);
+  registerStudioMcpCredentialIpc(ipcMain, { projectCoordinator, studioRuntimeCatalog, studioMcpAccess, studioMcpHost,
     bindSingleChat: partnerId => externalPartnerTools.bind(partnerId) }, requireSender);
   registerGroupBridgeIpc(ipcMain, groupBridgeHost, groupBridgeStartup, requireSender);
   registerMailIpc(ipcMain, mail, requireSender);
@@ -774,6 +747,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     studioRuntimeCatalog,
   });
   const externalPartnerTools = new ExternalPartnerTools({
+    automationEnabled: async () => Boolean((await studioMcpAccess.snapshot()).configuration.automationManagementEnabled),
     withAuthority: operation => projectCoordinator.run(operation),
     history: singleChatHistory,
     messages: singleChatMessages,
@@ -1045,7 +1019,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   registerExtensionsIpc(ipcMain, apiExtensions, mcpConnections, requireSender);
 
   const partnerProfileService = new PartnerProfileService({
-    prepareMemoryStorage, studioRuntimeCatalog, apiConnections, mcpConnections, diaryCatalog, wakeReadinessChanged,
+    prepareMemoryStorage, studioRuntimeCatalog, apiConnections, mcpConnections, diaryCatalog,
     partnerProfiles, restoreBackgroundServices, memoryFallbackInventory, memoryFallbackScheduler,
     diaries, diaryScheduler, projectTaskOrchestrator, partnerRuntimePort, trashItem: directory => shell.trashItem(directory),
   });
@@ -1106,7 +1080,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     startRun: (adapter, command) => runCoordinator.start(adapter, command, { disposeAfter: true }),
   }), requireSender);
 
-  const { automationAgentTools, externalAutomation } = createAutomationExecutionBridge({
+  const { automationAgentTools } = createAutomationExecutionBridge({
     mail,
     automationConfirmations,
     automationHandles,
@@ -1119,13 +1093,11 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     singleChatMessages,
     startApiRuntime,
     startLocalRuntime,
-    studioMcpAccess,
-    studioMcpService,
     studioRooms,
     studioRuntimeCatalog,
     writerLeases,
   });
-  studioMcpService.automation = externalAutomation;
+  externalPartnerTools.automation = automationAgentTools;
 
   const delegationRuntime = createDelegationRuntimeBridge({
     nativeBindings,
@@ -1173,11 +1145,9 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     nativeSessionImports.dispose();
     await groupBridgeStartup.catch(() => undefined);
     await groupBridgeHost.dispose();
-    await studioWakeControl.dispose();
     await studioMcpStartup;
     await studioMcpHost.dispose();
     externalPartnerTools.dispose();
-    await studioWakeEvents.dispose();
     profileReloads.dispose();
     sessionCompactions.dispose();
     await mcpConnections.dispose();

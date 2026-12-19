@@ -1,6 +1,5 @@
 import { cyberBossChatFileCapabilitiesSchema, cyberBossChatFileSchema } from '../../shared/cyberBossChatAttachments';
-import { CyberBossSseParser, type CyberBossSseEvent } from './cyberBossSseParser';
-import { studioWakeControlReplySchema, studioWakeControlRequestSchema, type StudioWakeControlRequest } from '../../shared/studioWakeAdapter';
+import { CyberBossSseParser, type CyberBossSseEvent, type CyberBossThreadChangedEvent } from './cyberBossSseParser';
 import { EXISTING_PARTNER_REVIEW_PATH, reviewCapabilitySchema, reviewReceiptSchema, reviewRequestSchema, type ExistingPartnerReviewRequest } from '../../shared/existingPartnerReview';
 import { PARTNER_TOOLS_PAIRING_PATH, partnerToolsHostStatusSchema, groupBridgeHostStateSchema } from '../../shared/partnerTools';
 
@@ -60,18 +59,23 @@ export class CyberBossBridgeClient {
   async checkSession(forChatAttachment = false, signal?: AbortSignal) {
     const response = await this.authorizedFetch('/api/session', {
       method: 'GET',
-      ...(forChatAttachment ? { redirect: 'error' as const, signal: chatRequestSignal(10_000, signal), cache: 'no-store' as const } : {}),
+      ...(forChatAttachment || signal ? { redirect: 'error' as const, signal: chatRequestSignal(10_000, signal), cache: 'no-store' as const } : {}),
     });
-    if (!response.ok) throw new Error('CYBERBOSS_SESSION_UNAVAILABLE');
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new Error('CYBERBOSS_SESSION_UNAVAILABLE');
+    }
     this.captureCookie(response.headers);
     try {
       const value = await response.json() as unknown;
-      if (!isRecord(value)) return {};
+      if (!isRecord(value)) throw new Error('CYBERBOSS_SESSION_UNAVAILABLE');
       return {
         ...(typeof value.threadId === 'string' && value.threadId ? { threadId: value.threadId } : {}),
         ...(typeof value.workspaceRoot === 'string' && value.workspaceRoot ? { workspaceRoot: value.workspaceRoot } : {}),
       } satisfies CyberBossSession;
     } catch {
+      // A truncated snapshot during reconnect must not leave a stale watch running.
+      if (signal && !forChatAttachment) throw new Error('CYBERBOSS_SESSION_UNAVAILABLE');
       return {} satisfies CyberBossSession;
     }
   }
@@ -253,33 +257,11 @@ export class CyberBossBridgeClient {
     } finally { await response.body?.cancel().catch(() => undefined); }
   }
 
-  /** Dedicated control action; never publish a user message or run the chat events loop. */
-  async wakeControl(input: StudioWakeControlRequest, signal?: AbortSignal) {
-    if (!this.baseUrl.hostname.endsWith('.ts.net') || !studioWakeControlRequestSchema.safeParse(input).success) throw new Error('STUDIO_WAKE_CONTROL_INVALID');
-    const response = await this.authorizedFetch('/api/asterium/wake/control', { method: 'POST',
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
-    try {
-      if (response.status === 404 || response.status === 405) throw new Error('STUDIO_WAKE_CONTROL_UNSUPPORTED');
-      if (response.status === 401 || response.status === 403) throw new Error('STUDIO_WAKE_CONTROL_UNAUTHORIZED');
-      if (!response.ok || !response.body) throw new Error('STUDIO_WAKE_CONTROL_UNAVAILABLE');
-      const reader = response.body.getReader(), chunks: Uint8Array[] = []; let bytes = 0;
-      try {
-        for (;;) {
-          const part = await reader.read(); if (part.done) break;
-          bytes += part.value.byteLength;
-          if (bytes > 64 * 1024) { await reader.cancel(); throw new Error('STUDIO_WAKE_CONTROL_REPLY_INVALID'); }
-          chunks.push(part.value);
-        }
-      } finally { reader.releaseLock(); }
-      let value: unknown; try { value = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new Error('STUDIO_WAKE_CONTROL_REPLY_INVALID'); }
-      const parsed = studioWakeControlReplySchema.safeParse(value);
-      if (!parsed.success || parsed.data.requestId !== input.requestId || parsed.data.connectionBindingId !== input.connectionBindingId) throw new Error('STUDIO_WAKE_CONTROL_REPLY_INVALID');
-      return parsed.data;
-    } finally { await response.body?.cancel().catch(() => undefined); }
-  }
-
-  async *events(signal: AbortSignal, onConnected?: () => void): AsyncIterable<CyberBossSseEvent> {
+  async *events(
+    signal: AbortSignal,
+    onConnected?: () => void | Promise<void>,
+    onThreadChanged?: (change: CyberBossThreadChangedEvent) => Promise<void>,
+  ): AsyncIterable<CyberBossSseEvent> {
     let reconnectMilliseconds = INITIAL_RECONNECT_MS;
     while (!signal.aborted) {
       let connectedAt: number | undefined;
@@ -294,23 +276,29 @@ export class CyberBossBridgeClient {
           await response.body?.cancel().catch(() => undefined);
           throw new Error('CYBERBOSS_EVENTS_UNAVAILABLE');
         }
-        connectedAt = Date.now();
         const parser = new CyberBossSseParser();
         reader = response.body.getReader();
-        onConnected?.();
         signal.addEventListener('abort', cancelReader, { once: true });
-        if (signal.aborted) cancelReader();
+        if (signal.aborted) return;
+        if (onConnected) await onConnected();
+        connectedAt = Date.now();
         const decoder = new TextDecoder();
-        for (;;) {
+        while (!signal.aborted) {
           const next = await reader.read();
           if (signal.aborted) return;
-          if (next.done) break;
-          for (const event of parser.push(decoder.decode(next.value, { stream: true }))) {
+          const events = next.done ? [...parser.push(decoder.decode()), ...parser.finish()]
+            : parser.push(decoder.decode(next.value, { stream: true }));
+          // A restarted host can reuse event IDs. The watch checks the live session
+          // even for replayed IDs, while message consumers keep their normal dedup.
+          if (onThreadChanged) {
+            const change = events.find(event => event.event === 'thread_changed');
+            if (change) await onThreadChanged(change);
+          }
+          for (const event of events) {
+            if (signal.aborted) return;
             if (this.acceptEvent(event.id)) yield event;
           }
-        }
-        for (const event of [...parser.push(decoder.decode()), ...parser.finish()]) {
-          if (this.acceptEvent(event.id)) yield event;
+          if (next.done) break;
         }
       } catch (error) {
         if (signal.aborted) return;

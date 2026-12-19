@@ -11,7 +11,7 @@
     "internal",
     "MCP"
   ],
-  "permissionBoundary": "Main 持久调度 API／本地伙伴，复用原线程与当前审批，工作区或绑定变化停止执行。管理工具固定本人身份，可信发起会话完整权限下直接保存五类计划变更，其他可写模式仍确认，只读／Plan 禁止修改；自动运行禁止递归管理或持久增删工作区。外部管理默认关闭，外部凭据不证明完整权限，外部宿主执行尚未接线。",
+  "permissionBoundary": "Main 持久调度 API／本地伙伴，复用原线程与当前审批，工作区或绑定变化停止执行。管理工具固定本人身份，可信发起会话完整权限下直接保存五类计划变更，其他可写模式仍确认，只读／Plan 禁止修改；自动运行禁止递归管理或持久增删工作区。接回伙伴通过单聊工具管理自己的任务，默认关闭，每次变更均需确认，外部宿主执行尚未接线。",
   "status": "experimental",
   "codeEntries": [
     "src/shared/automations.ts",
@@ -23,6 +23,8 @@
     "src/main/automation/AutomationService.ts",
     "src/main/automation/AutomationRuntime.ts",
     "src/main/automation/AutomationAgentTools.ts",
+    "src/main/runtime/ExternalPartnerTools.ts",
+    "tools/external-partner/asterium-partner-tools.cjs",
     "src/main/automation/AutomationConfirmations.ts",
     "src/main/automation/automationAdapterSdk.ts",
     "src/renderer/components/settings/AutomationsView.tsx",
@@ -43,6 +45,7 @@
     "tests/unit/automation.test.ts",
     "tests/unit/automationRuntime.test.ts",
     "tests/unit/automationAgentTools.test.ts",
+    "tests/unit/externalPartnerTools.test.ts",
     "tests/unit/automationConfirmations.test.ts",
     "tests/unit/automationAdapter.test.ts",
     "tests/unit/automationReducer.test.ts",

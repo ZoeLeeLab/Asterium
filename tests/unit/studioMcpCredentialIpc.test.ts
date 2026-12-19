@@ -7,7 +7,7 @@ import type { BrowserWindow, IpcMain } from 'electron';
 import { expect, it, vi } from 'vitest';
 import { registerAgentIpc } from '../../src/main/agentIpc';
 import { StudioMcpAccessStore } from '../../src/main/studio/StudioMcpAccessStore';
-import { StudioWakeControlService } from '../../src/main/studio/StudioWakeControlService';
+import { ExternalPartnerTools } from '../../src/main/runtime/ExternalPartnerTools';
 import type { PartnerProfileSeed } from '../../src/shared/agentProtocol';
 import { DESKTOP_IPC } from '../../src/shared/desktopIpc';
 import type { AsteriumStudioMcpApi, StudioMcpStatus } from '../../src/shared/studioMcp';
@@ -35,7 +35,7 @@ it('only issues to existing-thread partners, validates copying, and revokes auth
   const access = new StudioMcpAccessStore(accessFile, 0, true);
   const sender = { send: vi.fn() };
   const window = { webContents: sender, isDestroyed: () => false } as unknown as BrowserWindow;
-  type Handler = (event: { sender: object }, value: unknown) => unknown;
+  type Handler = (event: { sender: object }, value: unknown, scope?: string) => unknown;
   const handlers = new Map<string, Handler>();
   const ipcMain = {
     handle: (name: string, handler: Handler) => {
@@ -44,10 +44,10 @@ it('only issues to existing-thread partners, validates copying, and revokes auth
     },
     removeHandler: (name: string) => handlers.delete(name),
   } as unknown as IpcMain;
-  const invoke = async <T,>(channel: string, value?: unknown, caller: object = sender) => {
+  const invoke = async <T,>(channel: string, value?: unknown, caller: object = sender, scope?: string) => {
     const handler = handlers.get(channel);
     if (!handler) throw new Error(`Missing IPC channel: ${channel}`);
-    return await handler({ sender: caller }, value) as T;
+    return await handler({ sender: caller }, value, scope) as T;
   };
   try {
     const dispose = registerAgentIpc(ipcMain, () => window, { environment: {
@@ -68,30 +68,31 @@ it('only issues to existing-thread partners, validates copying, and revokes auth
       });
       await invoke(DESKTOP_IPC.studioMcpStatus);
       const running = await invoke<StudioMcpStatus>(DESKTOP_IPC.studioMcpConfigure, { enabled: true, port: 0, publicOrigin: '' });
-      const notifyWake = vi.spyOn(StudioWakeControlService.prototype, 'changed');
       const before = await readFile(accessFile);
 
       for (const channel of [issue, copy, revoke]) {
         await expect(invoke(channel, null, {})).rejects.toThrow('INVALID_IPC_SENDER');
       }
       for (const ineligible of [1, 'fixture-missing-partner', local.partnerId]) {
-        await expect(invoke(issue, ineligible)).rejects.toThrow('STUDIO_MCP_PARTNER_REQUIRED');
+        await expect(invoke(issue, ineligible, sender, 'single')).rejects.toThrow('STUDIO_MCP_PARTNER_REQUIRED');
       }
       await expect(invoke(copy, 'malformed-fixture')).rejects.toThrow('STUDIO_MCP_CREDENTIAL_INVALID');
       await expect(invoke(revoke, null)).rejects.toThrow('STUDIO_MCP_CREDENTIAL_NOT_FOUND');
       await expect(invoke(revoke, 'fixture-missing-credential')).rejects.toThrow('STUDIO_MCP_CREDENTIAL_NOT_FOUND');
       expect(electron.writeText).not.toHaveBeenCalled();
-      expect(notifyWake).not.toHaveBeenCalled();
       await expect(readFile(accessFile)).resolves.toEqual(before);
 
-      const first = await invoke<IssuedCredential>(issue, partner.partnerId);
-      const second = await invoke<IssuedCredential>(issue, partner.partnerId);
+      await expect(invoke(issue, partner.partnerId)).rejects.toThrow('STUDIO_MCP_PARTNER_REQUIRED');
+      await expect(invoke(issue, partner.partnerId, sender, 'single')).rejects.toThrow('PARTNER_TOOLS_BINDING_UNAVAILABLE');
+      const singleChat = { conversationId: 'fixture-chat', threadId: 'fixture-thread' };
+      vi.spyOn(ExternalPartnerTools.prototype, 'bind').mockResolvedValue(singleChat);
+      const first = await invoke<IssuedCredential>(issue, partner.partnerId, sender, 'single');
+      const second = await invoke<IssuedCredential>(issue, partner.partnerId, sender, 'single');
       expect(first).toEqual({
-        credential: { credentialId: expect.any(String), partnerId: partner.partnerId, createdAt: expect.any(String) },
+        credential: { singleChat, credentialId: expect.any(String), partnerId: partner.partnerId, createdAt: expect.any(String) },
         token: expect.stringMatching(/^asterium_[A-Za-z0-9_-]{43}$/u),
       });
       expect(second.token).not.toBe(first.token);
-      expect(notifyWake).toHaveBeenCalledTimes(2);
       await expect(invoke(DESKTOP_IPC.studioMcpStatus)).resolves.toEqual({
         ...running, credentials: [first.credential, second.credential],
       });
@@ -112,7 +113,6 @@ it('only issues to existing-thread partners, validates copying, and revokes auth
       });
       await expect(access.authenticate(first.token)).rejects.toThrow('STUDIO_MCP_UNAUTHORIZED');
       await expect(access.authenticate(second.token)).resolves.toEqual(second.credential);
-      expect(notifyWake).toHaveBeenCalledTimes(2);
     } finally {
       await dispose();
     }

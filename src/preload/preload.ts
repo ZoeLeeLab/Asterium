@@ -49,11 +49,6 @@ contextBridge.exposeInMainWorld('asteriumGeneralSettings', {
   onChanged: listener => { const handler = (_event: Electron.IpcRendererEvent, snapshot: import('../shared/generalSettings').GeneralSettingsSnapshot) => listener(snapshot); ipcRenderer.on(AGENT_IPC.generalSettingsChanged, handler); return () => { ipcRenderer.removeListener(AGENT_IPC.generalSettingsChanged, handler); }; },
 } satisfies import('../shared/generalSettings').AsteriumGeneralSettingsApi);
 
-contextBridge.exposeInMainWorld('asteriumStudioWake', {
-  status: () => ipcRenderer.invoke(AGENT_IPC.studioWakeStatus),
-  configure: (binding) => ipcRenderer.invoke(AGENT_IPC.studioWakeConfigure, binding),
-  control: (partnerId, action, triggerId) => ipcRenderer.invoke(AGENT_IPC.studioWakeControl, { partnerId, action, triggerId }),
-} satisfies import('../shared/studioWakeControl').AsteriumStudioWakeApi);
 
 contextBridge.exposeInMainWorld('asteriumQQ', {
   get: () => ipcRenderer.invoke(AGENT_IPC.qqGet),

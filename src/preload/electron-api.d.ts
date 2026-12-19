@@ -21,7 +21,6 @@ declare global {
     asteriumGeneralSettings?: DesktopBridge['asteriumGeneralSettings'];
     asteriumAutomations?: DesktopBridge['asteriumAutomations'];
     asteriumStudioMcp?: DesktopBridge['asteriumStudioMcp'];
-    asteriumStudioWake?: DesktopBridge['asteriumStudioWake'];
     asteriumExtensions?: DesktopBridge['asteriumExtensions'];
     asteriumPartnerDiary?: DesktopBridge['asteriumPartnerDiary'];
     asteriumFeatherBox?: DesktopBridge['asteriumFeatherBox'];

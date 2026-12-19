@@ -97,7 +97,7 @@ it('retries only a failed owned upload without duplicating its message and prese
   const roomRead = vi.spyOn(StudioRoomStore.prototype, 'getRoom');
   await invoke('studioGetRoom', metadata.roomId);
   const rooms = roomRead.mock.contexts[0] as StudioRoomStore; roomRead.mockRestore();
-  await rooms.publishUserMessage({ room: metadata, messageId: 'fixture-upload-message', authorId: 'fixture-user', content: '', speakerQueue: [], attachments }, 'manual', metadata.memberIds); await writeFile(input, '合成源文件后来改了');
+  await rooms.publishUserMessage({ room: metadata, messageId: 'fixture-upload-message', authorId: 'fixture-user', content: '', speakerQueue: metadata.memberIds, attachments }, 'manual'); await writeFile(input, '合成源文件后来改了');
   await expect(invoke('studioRetryProjectUploads', metadata.roomId)).resolves.toBeUndefined();
   expect((await invoke<StudioRoomSnapshot>('studioGetRoom', metadata.roomId)).messages[0].projectUploadPending).toBe(true);
   await unlink(uploads); await invoke('studioRetryProjectUploads', metadata.roomId); await invoke('studioRetryProjectUploads', metadata.roomId);

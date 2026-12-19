@@ -50,13 +50,13 @@ export function PartnerToolsPairing({ partner, autoConnect = false, onDirtyChang
   }
   return <section className="form-section partner-tools-pairing" aria-label="伙伴单聊工具">
     <h3>单聊工具</h3>
-    <p>连接文件、图片交付与委派工具。正常更换原生线程后继续使用同一份配对，不改变伙伴的原生配置。</p>
+    <p>连接文件、图片交付与委派工具。自动化管理可在工具服务设置中开启。正常更换原生线程后继续使用同一份配对，不改变伙伴的原生配置。</p>
     <p role="status">{busy ? '正在配对…' : status?.state === 'paired' ? '工具已配对' : status?.state === 'revoked' ? '工具凭据已撤销' : status?.state === 'pending' ? '工具配对待完成' : '尚未自动配对'}</p>
     {status?.requiresToolReload && <p data-feedback="warning">宿主已保存配置，需要宿主完成工具重载后才能调用；不需要更换原生线程。</p>}
     <div className="studio-mcp-actions">
       <button type="button" className="secondary-button" disabled={busy} onClick={() => void connect()}>{status?.state === 'paired' ? '重新核对配对' : '连接单聊工具'}</button>
       {status?.credentialId && <button type="button" className="text-button" disabled={busy} onClick={() => {
-        setConfirmation({ title: '断开这份单聊工具配对？', description: '文件交付与委派将不可用，普通聊天与群聊不受影响。', confirmLabel: '断开工具配对', run: async () => { setStatus(await api.disconnect(partner.id)); } });
+        setConfirmation({ title: '断开这份单聊工具配对？', description: '通过此配对的文件交付、委派和自动化管理将不可用，普通聊天与群聊不受影响。', confirmLabel: '断开工具配对', run: async () => { setStatus(await api.disconnect(partner.id)); } });
       }}>断开工具配对</button>}
       <button type="button" className="text-button" disabled={busy} onClick={() => changeManual(manual ? undefined : 'single')}>{manual ? '收起手动配置' : '手动配置'}</button>
     </div>

@@ -45,7 +45,6 @@ await runAutoTest(async () => {
           copyCredential: async () => {},
           revokeCredential: async () => { window.fixtureMcpActions.push('revoke'); return structuredClone(mcp); },
         };
-        window.asteriumStudioWake = { status: async () => ({ entries: [] }), configure: async () => ({ entries: [] }), control: async () => { throw Error('No host calls in layout acceptance'); } };
       }, { fixture, mode });
       await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/#/chat`);
       await page.getByRole('button', { name: '伙伴能力中心', exact: true }).click();
@@ -74,9 +73,8 @@ await runAutoTest(async () => {
         layouts.push({ mode, viewportWidth: width, ...layout });
         await page.screenshot({ path: path.join(evidence, `group-bridge-${mode}-${width}.png`) });
       }
-      await page.getByText('旧群聊兼容', { exact: true }).click();
+      assert.equal(await page.getByText(/旧群聊|群聊自动唤醒|切回旧接法/).count(), 0);
       assert.equal(await page.getByRole('button', { name: '生成单聊工具凭据' }).count(), 0);
-      assert.ok(await page.getByRole('button', { name: '生成旧群聊凭据' }).isVisible());
       assert.equal(await page.getByLabel('撤销单聊工具凭据 fixture-single').count(), 0);
       await page.getByRole('button', { name: '返回能力中心' }).click();
       await page.getByRole('button', { name: '单聊工具', exact: true }).click();
@@ -91,7 +89,7 @@ await runAutoTest(async () => {
       await page.setViewportSize({ width: 2560, height: 1440 });
       await page.screenshot({ path: path.join(evidence, `shared-service-${mode}.png`) });
       await page.getByRole('button', { name: '停用 MCP 工具服务' }).click();
-      assert.ok(await page.getByRole('dialog', { name: '停用共用的 MCP 工具服务？' }).isVisible());
+      assert.ok(await page.getByRole('dialog', { name: '停用 MCP 工具服务？' }).isVisible());
       assert.deepEqual(await page.evaluate(() => window.fixtureMcpActions), []);
       await page.getByRole('button', { name: '取消', exact: true }).click();
       await page.getByLabel('MCP 私网 HTTPS 地址', { exact: true }).fill('https://isolated.tail-test.ts.net');

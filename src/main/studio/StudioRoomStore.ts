@@ -13,8 +13,6 @@ import type {
   StudioRoomSnapshot,
   StudioRound,
   StudioStartRoundRequest,
-  StudioExternalMemberContext,
-  StudioExternalHistoryRequest,
 } from '../../shared/studioRuntime';
 import { DEFAULT_STUDIO_SPEAKING_MODE, STUDIO_DISCUSSION_LIMITS } from '../../shared/studioRuntime';
 import { selectStudioPublicContext } from '../../shared/studioHistory';
@@ -22,7 +20,7 @@ import type { ProjectPermissionMode } from '../../shared/projectExecutionPolicy'
 import { isProjectPermissionMode } from '../../shared/projectExecutionPolicy';
 import { AtomicJsonStore } from '../storage/AtomicJsonStore';
 import { studioPassPolicy } from './StudioPassPolicy';
-import { acknowledgeExternalHistory, externalSendHash, externalState, prepareExternalContent, prepareExternalHistory, reconcileStudioMemberships, requireExternalMember, validateExternalState } from './StudioExternalState';
+import { externalState, reconcileStudioMemberships, requireExternalMember, validateExternalState } from './StudioExternalState';
 
 interface StoredRoom extends StudioRoomSnapshot {
   nextSeq: number;
@@ -217,9 +215,9 @@ export class StudioRoomStore {
       const targets = unique(result.mentionPartnerIds ?? []);
       if (targets.length && room.settings.speakingMode !== 'free_discussion') throw new Error('STUDIO_MENTION_DISABLED_IN_CURRENT_MODE');
       if (targets.some(id => id === job.partnerId || !room.metadata.memberIds.includes(id) || room.mutedPartnerIds.includes(id))) throw new Error('STUDIO_MENTION_TARGET_NOT_MEMBER');
+      if (targets.some(id => !managedMentionIds.includes(id))) throw new Error('STUDIO_MENTION_TARGET_UNAVAILABLE');
       for (const id of targets) {
         member.mentions = [...(member.mentions ?? []).filter(item => item.partnerId !== id), { partnerId: id, label: id, source: 'partner' }];
-        if (!managedMentionIds.includes(id)) continue;
         const queued = round.members.findIndex(item => item.partnerId === id && item.state === 'queued');
         if (queued >= 0) { const [next] = round.members.splice(queued, 1); round.members.splice(round.members.indexOf(member) + 1, 0, next); }
         else if (!round.members.some(item => item.partnerId === id && item.state === 'running')) round.members.push(queuedTurn(id));
@@ -298,15 +296,14 @@ export class StudioRoomStore {
 
   async publishAutomationMessage(roomId: string, partnerId: string, automation: { automationId: string; runId: string; name: string }, content: string, permissionMode: ProjectPermissionMode) {
     const current = await this.getRoom(roomId); if (!current) throw new Error('STUDIO_ROOM_NOT_FOUND');
-    return this.publishUserMessage({ room: current.metadata, messageId: `automation-trigger:${automation.runId}`, content, authorId: 'system', speakerQueue: [partnerId] }, permissionMode, [], automation);
+    return this.publishUserMessage({ room: current.metadata, messageId: `automation-trigger:${automation.runId}`, content, authorId: 'system', speakerQueue: [partnerId] }, permissionMode, automation);
   }
 
   startRound(request: StudioStartRoundRequest, permissionMode: ProjectPermissionMode = 'manual') {
     return this.publishUserMessage(request, permissionMode);
   }
 
-  /** Publishing is independent of managed runtime scheduling. External participants never enter its queue. */
-  async publishUserMessage(request: StudioStartRoundRequest, permissionMode: ProjectPermissionMode = 'manual', externalParticipantIds: string[] = [], automation?: { automationId: string; runId: string; name: string }) {
+  async publishUserMessage(request: StudioStartRoundRequest, permissionMode: ProjectPermissionMode = 'manual', automation?: { automationId: string; runId: string; name: string }) {
     if (!request.messageId.trim() || (!request.content.trim() && !request.attachments?.length)) throw new Error('STUDIO_MESSAGE_CONTENT_INVALID');
     const snapshot = await this.mutate(async () => {
       const data = await this.readUnlocked();
@@ -328,9 +325,7 @@ export class StudioRoomStore {
       const queue = unique(room.settings.speakingMode === 'selected_partners'
         ? requestedQueue.filter((id) => room.settings.selectedPartnerIds.includes(id))
         : requestedQueue);
-      const external = unique(externalParticipantIds.filter((id) => room.metadata.memberIds.includes(id) && !room.mutedPartnerIds.includes(id)
-        && (room.settings.speakingMode !== 'selected_partners' || room.settings.selectedPartnerIds.includes(id))));
-      if (!queue.length && !external.length) throw new Error('STUDIO_ROUND_HAS_NO_SPEAKERS');
+      if (!queue.length) throw new Error('STUDIO_ROUND_HAS_NO_SPEAKERS');
       const now = new Date().toISOString();
       const roundId = randomUUID();
       const message: StudioRoomMessage = {
@@ -345,11 +340,10 @@ export class StudioRoomStore {
         ...(request.attachments?.length ? { attachments: request.attachments.map(item => ({ ...item })), ...(!automation ? { projectUploadPending: true as const } : {}) } : {}),
         createdAt: now,
         status: 'completed',
-        externalParticipantIds: external,
         ...(request.mentions?.length ? { mentions: request.mentions.map((mention) => ({ ...mention })) } : {}),
       };
       room.messages.push(message);
-      if (queue.length) room.activeRound = {
+      room.activeRound = {
         roundId,
         roomId: room.metadata.roomId,
         triggerMessageId: message.messageId,
@@ -380,80 +374,6 @@ export class StudioRoomStore {
       return publicSnapshot(room);
     });
     this.notify(snapshot);
-    return snapshot;
-  }
-
-  async getMembership(roomId: string, partnerId: string) {
-    await this.initialize();
-    const room = requireRoom(await this.storage.read(), roomId);
-    const membership = externalState(room).memberships.find((item) => item.partnerId === partnerId && item.active);
-    return membership ? structuredClone(membership) : undefined;
-  }
-
-  /** Internal APIs: callers must authenticate partnerId before constructing context. */
-  async readExternalHistory(context: StudioExternalMemberContext, request: StudioExternalHistoryRequest = {}) {
-    return this.mutate(async () => {
-      const data = await this.readUnlocked();
-      const page = prepareExternalHistory(requireRoom(data, context.roomId), context, request);
-      await this.writeUnlocked(data);
-      return page;
-    });
-  }
-
-  async acknowledgeExternalRead(context: StudioExternalMemberContext, readId: string) {
-    const result = await this.mutate(async () => {
-      const data = await this.readUnlocked();
-      const processedThroughSeq = acknowledgeExternalHistory(requireRoom(data, context.roomId), context, readId);
-      await this.writeUnlocked(data);
-      return { processedThroughSeq };
-    });
-    const snapshot = await this.getRoom(context.roomId);
-    if (snapshot) this.notify(snapshot);
-    return result;
-  }
-
-  async readExternalContent(context: StudioExternalMemberContext, request: { messageId: string; offset: number; limit: number; readId?: string }) {
-    return this.mutate(async () => {
-      const data = await this.readUnlocked();
-      const page = prepareExternalContent(requireRoom(data, context.roomId), context, request);
-      await this.writeUnlocked(data);
-      return page;
-    });
-  }
-
-  async appendExternalMessage(context: StudioExternalMemberContext, request: { requestId: string; content: string; mentionPartnerIds?: string[] }) {
-    const snapshot = await this.mutate(async () => {
-      const data = await this.readUnlocked();
-      const room = requireRoom(data, context.roomId);
-      const state = requireExternalMember(room, context, true);
-      const content = request.content.trim();
-      const targets = unique(request.mentionPartnerIds ?? []).sort();
-      const contentHash = externalSendHash(request.requestId, content, targets);
-      const previous = state.sends.find((send) => send.partnerId === context.partnerId
-        && send.membershipGeneration === context.membershipGeneration && send.requestId === request.requestId);
-      if (previous) {
-        if (previous.contentHash !== contentHash) throw new Error('STUDIO_REQUEST_ID_CONFLICT');
-        return { snapshot: publicSnapshot(room), messageId: previous.messageId };
-      }
-      if (room.mutedPartnerIds.includes(context.partnerId)) throw new Error('STUDIO_PARTNER_MUTED');
-      if (room.settings.speakingMode === 'selected_partners' && !room.settings.selectedPartnerIds.includes(context.partnerId)) throw new Error('STUDIO_PARTNER_NOT_SELECTED');
-      if (targets.length && room.settings.speakingMode !== 'free_discussion') throw new Error('STUDIO_MENTION_DISABLED_IN_CURRENT_MODE');
-      for (const target of targets) {
-        if (target === context.partnerId) throw new Error('STUDIO_MENTION_SELF');
-        if (!room.metadata.memberIds.includes(target)) throw new Error('STUDIO_MENTION_TARGET_NOT_MEMBER');
-        if (room.mutedPartnerIds.includes(target)) throw new Error('STUDIO_MENTION_TARGET_MUTED');
-      }
-      const messageId = `studio-external:${randomUUID()}`;
-      room.messages.push({
-        roomId: context.roomId, messageId, seq: room.nextSeq++, roundId: `external:${randomUUID()}`,
-        authorType: 'partner', authorId: context.partnerId, content, createdAt: new Date().toISOString(), status: 'completed',
-        ...(targets.length ? { mentions: targets.map((partnerId) => ({ partnerId, label: partnerId, source: 'partner' as const })) } : {}),
-      });
-      state.sends.push({ ...context, requestId: request.requestId, contentHash, messageId });
-      await this.writeUnlocked(data);
-      return { snapshot: publicSnapshot(room), messageId };
-    });
-    this.notify(snapshot.snapshot);
     return snapshot;
   }
 
@@ -536,7 +456,6 @@ export class StudioRoomStore {
     bindingGeneration: number;
     inputThroughSeq: number;
     label: string;
-    externalTarget?: boolean;
   }) {
     const snapshot = await this.mutate(async () => {
       const data = await this.readUnlocked();
@@ -557,17 +476,17 @@ export class StudioRoomStore {
       member.mentions = [...(member.mentions ?? []).filter((item) => item.partnerId !== mention.partnerId), mention];
       const alreadyQueued = round.members.some((item) => item.partnerId === input.targetPartnerId && (item.state === 'queued' || item.state === 'running'));
       const queuedTarget = round.members.findIndex((item) => item.partnerId === input.targetPartnerId && item.state === 'queued');
-      if (!input.externalTarget && queuedTarget >= 0) {
+      if (queuedTarget >= 0) {
         const [targetTurn] = round.members.splice(queuedTarget, 1);
         const currentIndex = round.members.findIndex((item) => item.turnId === member.turnId);
         round.members.splice(currentIndex + 1, 0, targetTurn);
         round.speakerQueue = round.members.map((item) => item.partnerId);
       }
-      if (!input.externalTarget && !alreadyMentioned && !alreadyQueued) {
+      if (!alreadyMentioned && !alreadyQueued) {
         round.speakerQueue.push(input.targetPartnerId);
         round.members.push(queuedTurn(input.targetPartnerId));
       }
-      if (!input.externalTarget && !round.participantIds.includes(input.targetPartnerId)) round.participantIds.push(input.targetPartnerId);
+      if (!round.participantIds.includes(input.targetPartnerId)) round.participantIds.push(input.targetPartnerId);
       round.updatedAt = new Date().toISOString();
       await this.writeUnlocked(data);
       return publicSnapshot(room);

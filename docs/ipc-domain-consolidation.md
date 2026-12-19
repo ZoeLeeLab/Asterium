@@ -16,7 +16,7 @@
 
 测试沿用已有场景与隔离夹具，按业务分组运行；不为合并测试文件重写夹具。每组先跑现状测试，迁移后重复定向测试、默认全量回归及提交前检查，全部通过再提交。第二阶段与前端另行处理。
 
-## 剩余 97 个频道：最终模块边界
+## 原 97 个频道中保留的 94 个频道
 
 第一阶段五组与第二阶段四组已经完成并合入主分支。后续按以下修正版分阶段推进；第三阶段已完成工作流生成、工作流草稿与激活两组；第四阶段已完成并验收合并；第五阶段按表推进，其余阶段尚未开始。新模块必须具备完整领域边界；不再按迁移批次另造临时文件。
 
@@ -28,7 +28,7 @@
 | 六 | 任务执行 → 工作室轮次 → 消息运行 | 16 | 44 | 源码三组已完成；累计 Windows 验收结果独立留档 |
 | 七 A | 聊天附件 | 18 | 26 | 源码迁移完成；累计 Windows 实机验收结果独立留档 |
 | 七 B | 单聊历史 → 项目文件删除 → 房间删除与上传重试 | 15 | 11 | 源码三组已完成；累计全量与 Windows 验收独立留档 |
-| 八 | Wake → CyberBoss | 11 | 0 | Wake 与 CyberBoss 均已迁移；主文件剩 0 个直接入口 |
+| 八 | CyberBoss | 8 | 0 | 旧群聊唤醒的 3 个频道已移除；主文件剩 0 个直接入口 |
 
 每组先补现状测试、原样迁移，默认全量与静态检查通过后独立本地提交。需要先整理 Service 的组，将服务协调抽取与 IPC 迁移分开提交；不改变数据格式、路径、界面、Preload、频道字符串、业务规则、调用顺序或退出清理。每阶段完成后做累计 Windows 实机冒烟并停下汇报。推送、合并与打包另行授权。
 
@@ -45,7 +45,6 @@ IPC 只接请求、校验权限和参数、调用服务、返回结果。文件�
 | `projectFilesIpc.ts` | 2 | 加入本轮项目文件模块；删除仍由 ProjectFileDeletionService 执行 |
 | `studioRoomIpc.ts` | 2 | 加入已有房间管理模块；保留项目协调和上传归档服务 |
 | `studioRoundIpc.ts` | 4 | 同一轮次的开始、取消、准备与失败；依赖 StudioOrchestrator |
-| `studioWakeIpc.ts` | 3 | 远端 Wake 配置与控制；独立控制器和退出清理 |
 | `nativeSessionIpc.ts` | 9 | 原生绑定、导入、目录授权、历史读取与线程生命周期；协调 NativeSessionBindingStore 等既有服务 |
 | `attachmentIpc.ts` | 18 | 附件暂存、提交、访问与清理；业务留在附件服务，保留引用生命周期 |
 | `conversationHistoryIpc.ts` | 11 | 单聊历史读写、删除与快照维护；保留写入顺序、删除标记和索引生命周期 |
@@ -54,7 +53,7 @@ IPC 只接请求、校验权限和参数、调用服务、返回结果。文件�
 | `runInteractionIpc.ts` | 5 | 加入已有运行交互模块；统一运行入口，复用 RunCoordinator、PartnerRuntimeFactory 与 PartnerRuntimePort |
 | `existingThreadIpc.ts` | 8 | CyberBoss 桥接凭据、观察与发送；独立远端连接和观察取消生命周期 |
 
-`projectTaskIpc.ts` 继续管理任务定义，执行状态机归入 `projectTaskExecutionIpc.ts`；`projectRunChangesIpc.ts` 继续管理运行改动查询。工作室本机 MCP、扩展客户端和远端 Wake 各自保持原边界。
+`projectTaskIpc.ts` 继续管理任务定义，执行状态机归入 `projectTaskExecutionIpc.ts`；`projectRunChangesIpc.ts` 继续管理运行改动查询。单聊工具服务、扩展客户端和群聊桥 各自保持原边界。
 
 修正版职责边界：
 
@@ -106,9 +105,6 @@ IPC 只接请求、校验权限和参数、调用服务、返回结果。文件�
 | `studioRetryProjectUploads` | `asterium:studio:retry-project-uploads` | `studioRoomIpc.ts` | `studioRoomIpc.ts` |
 | `studioRemoveRoom` | `asterium:studio:remove-room` | `studioRoomIpc.ts` | `studioRoomIpc.ts` |
 | `studioCancelRound` | `asterium:studio:cancel-round` | `studioRoundIpc.ts` | `studioRoundIpc.ts` |
-| `studioWakeStatus` | `asterium:studio-wake:status` | `studioWakeIpc.ts` | `studioWakeIpc.ts` |
-| `studioWakeConfigure` | `asterium:studio-wake:configure` | `studioWakeIpc.ts` | `studioWakeIpc.ts` |
-| `studioWakeControl` | `asterium:studio-wake:control` | `studioWakeIpc.ts` | `studioWakeIpc.ts` |
 | `studioStartRound` | `asterium:studio:start-round` | `studioRoundIpc.ts` | `studioRoundIpc.ts` |
 | `studioPrepareTurn` | `asterium:studio:prepare-turn` | `studioRoundIpc.ts` | `studioRoundIpc.ts` |
 | `studioFailTurn` | `asterium:studio:fail-turn` | `studioRoundIpc.ts` | `studioRoundIpc.ts` |

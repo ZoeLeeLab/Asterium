@@ -32,6 +32,27 @@ const toolDefinitions = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'asterium_automation',
+    description: 'Manage only your own Asterium automations. List first for target conversation IDs, task IDs, revisions and timezone. Only change tasks at the human’s explicit request. Every change requires confirmation in Asterium. Create requires a stable requestId, conversationId, name, instructions, schedule and timezone. Use id and revision for existing tasks.',
+    inputSchema: {
+      type: 'object', required: ['action'], additionalProperties: false,
+      properties: {
+        action: { type: 'string', enum: ['list', 'create', 'update', 'pause', 'resume', 'remove'] },
+        id: { type: 'string' }, revision: { type: 'integer', minimum: 1 }, requestId: { type: 'string' },
+        conversationId: { type: 'string' }, name: { type: 'string' }, instructions: { type: 'string' }, timezone: { type: 'string' },
+        catchUp: { type: 'string', enum: ['same_day', 'skip'] }, notifications: { type: 'string', enum: ['always', 'changes_or_failure'] },
+        schedule: {
+          type: 'object', required: ['type'], additionalProperties: false,
+          properties: {
+            type: { type: 'string', enum: ['once', 'daily', 'weekly', 'interval'] },
+            at: { type: 'string', description: 'ISO timestamp for once' }, time: { type: 'string', description: 'HH:mm for daily or weekly' },
+            weekdays: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 } }, minutes: { type: 'integer', minimum: 1 },
+          },
+        },
+      },
+    },
+  },
 ];
 
 async function configuration() {
@@ -50,15 +71,15 @@ async function configuration() {
   return { endpoint: new URL('/partner-tools', url), token, fileRoot: saved.fileRoot ?? process.env.ASTERIUM_PARTNER_TOOLS_FILE_ROOT };
 }
 
-async function send(headers, body, snapshot) {
+async function send(headers, body, snapshot, timeout = 20_000) {
   const { endpoint, token } = snapshot ?? await configuration();
   const response = await fetch(endpoint, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(20_000),
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeout),
     headers: { ...headers, Authorization: 'Bearer ' + token }, body,
   }).catch(() => { throw new Error('PARTNER_TOOLS_CONNECTION_FAILED'); });
   const result = await response.json().catch(() => undefined);
   if (!response.ok || !result) {
-    throw new Error(/^(PARTNER_TOOLS|STUDIO_MCP)_[A-Z_]+$/.test(result?.error ?? '') ? result.error : 'PARTNER_TOOLS_REQUEST_FAILED');
+    throw new Error(/^(PARTNER_TOOLS|STUDIO_MCP|AUTOMATION)_[A-Z_]+$/.test(result?.error ?? '') ? result.error : 'PARTNER_TOOLS_REQUEST_FAILED');
   }
   return result;
 }
@@ -121,11 +142,12 @@ async function handle(message) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('PARTNER_TOOLS_INVALID_ARGUMENTS');
     let value;
     if (params.name === 'deliver_file') value = await deliver(input);
-    else if (params.name === 'delegate_tasks') value = await send({ 'Content-Type': 'application/json' }, JSON.stringify(input));
+    else if (params.name === 'asterium_automation') value = await send({ 'Content-Type': 'application/json' }, JSON.stringify({ action: 'automation', input }), undefined, 300_000);
+    else if (params.name === 'delegate_tasks' && ['list', 'submit', 'result'].includes(input.action)) value = await send({ 'Content-Type': 'application/json' }, JSON.stringify(input));
     else throw new Error('PARTNER_TOOLS_UNKNOWN_TOOL');
     reply(id, { content: [{ type: 'text', text: JSON.stringify(value) }], structuredContent: value });
   } catch (error) {
-    const code = /^PARTNER_TOOLS_[A-Z_]+$|^STUDIO_MCP_[A-Z_]+$/.test(error?.message ?? '') ? error.message : 'PARTNER_TOOLS_OPERATION_FAILED';
+    const code = /^(PARTNER_TOOLS|STUDIO_MCP|AUTOMATION)_[A-Z_]+$/.test(error?.message ?? '') ? error.message : 'PARTNER_TOOLS_OPERATION_FAILED';
     reply(id, { content: [{ type: 'text', text: code }], isError: true });
   }
 }

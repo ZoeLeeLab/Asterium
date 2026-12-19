@@ -1,6 +1,6 @@
 # 外部自动化 Adapter v1（参考交付，宿主未接线）
 
-本地伙伴是本地伙伴，使用星丛现有 Claude/Codex 运行器；外部伙伴是外部伙伴。此文只定义星丛与外部宿主的协议，不表示 CyberBoss 已实现。当前星丛明确禁止外部定时派发，须另开经用户授权的 CyberBoss 接入任务后再接线；普通小门、微信与群聊 MCP 路径保持原语义。
+本地伙伴是本地伙伴，使用星丛现有 Claude/Codex 运行器；外部伙伴是外部伙伴。此文只定义星丛与外部宿主的协议，不表示 CyberBoss 已实现。当前星丛明确禁止外部定时派发，须另开经用户授权的 CyberBoss 接入任务后再接线；自动化管理经单聊工具授权，群聊桥与普通聊天不承担自动派发。
 
 ## 构建与能力
 
@@ -12,7 +12,7 @@
 
 类型在 `src/shared/automationAdapter.ts`。内部触发必须包含 `source=asterium`、`type=asterium.automation`、稳定 triggerId（对应星丛本次 run ID）、occurrenceId、automationId、计划时间、名称、任务内容及准确 binding；固定 `delivery=original_conversation_only`、`allowNewThread=false`、`echoToWeChat=false`。
 
-binding 包括 adapterId、partnerId、conversationId、nativeThreadId、bindingGeneration、workspaceSignature；群任务另带 projectId、roomId、membershipGeneration，身份与成员代次分别校验。所有身份来自已认证配置，不信任请求自己声明身份。dispatch 前和真正启动前均重新验证撤销、群资格、目录授权和原线程；同一物理线程的普通聊天、Wake、自动化共用宿主串行队列。
+binding 包括 adapterId、partnerId、conversationId、nativeThreadId、bindingGeneration、workspaceSignature；群任务另带 projectId、roomId、membershipGeneration，身份与成员代次分别校验。所有身份来自已认证配置，不信任请求自己声明身份。dispatch 前和真正启动前均重新验证撤销、群资格、目录授权和原线程；同一物理线程的普通聊天和自动化共用宿主串行队列。
 
 星丛先持久占位；宿主也先持久记录触发指纹再启动模型。同 ID 同载荷只返回已有状态，不重复启动；同 ID 不同载荷拒绝。原线程忙碌时返回可辨识 busy，不能偷偷另开线程。未开始的任务可安全保留排队；已经提交到宿主但收据未知时，星丛进入 uncertain，禁止自动重新 dispatch。status 是无模型只读查询，不能引起重启任务；鉴权或绑定撤销停止访问。
 

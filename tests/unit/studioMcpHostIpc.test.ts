@@ -8,8 +8,6 @@ import { expect, it, vi } from 'vitest';
 import { registerAgentIpc } from '../../src/main/agentIpc';
 import { StudioMcpAccessStore } from '../../src/main/studio/StudioMcpAccessStore';
 import { StudioMcpHost } from '../../src/main/studio/StudioMcpHost';
-import { StudioWakeControlService } from '../../src/main/studio/StudioWakeControlService';
-import { StudioWakeEvents } from '../../src/main/studio/StudioWakeEvents';
 import type { StudioMcpConfiguration, StudioMcpStatus } from '../../src/shared/studioMcp';
 import { testRm } from '../helpers/autoTest.mjs';
 
@@ -96,7 +94,6 @@ it('waits for the saved listener to finish restoring before answering a status r
     return originalRestore.call(this);
   });
   const readStatus = vi.spyOn(StudioMcpHost.prototype, 'status');
-  const notifyWake = vi.spyOn(StudioWakeControlService.prototype, 'changed');
   try {
     await withStudioMcp(async ({ invoke }) => {
       let response: Promise<StudioMcpStatus>;
@@ -106,7 +103,6 @@ it('waits for the saved listener to finish restoring before answering a status r
         response = invoke(status);
         expect(restore).toHaveBeenCalledTimes(1);
         expect(readStatus).not.toHaveBeenCalled();
-        expect(notifyWake).not.toHaveBeenCalled();
       } finally {
         ready.release();
       }
@@ -114,14 +110,13 @@ it('waits for the saved listener to finish restoring before answering a status r
         configuration: { ...configuration, port: expect.any(Number) }, credentials: [], running: true,
       });
       expect((await response).configuration.port).toBeGreaterThan(0);
-      expect(notifyWake).toHaveBeenCalledTimes(1);
     }, configuration);
   } finally {
     vi.restoreAllMocks();
   }
 });
 
-it('notifies Wake only after configuration succeeds and closes the listener during IPC disposal', async () => {
+it('validates service configuration and closes the listener during IPC disposal', async () => {
   try {
     await withStudioMcp(async ({ access, invoke, close }) => {
       await expect(invoke(status)).resolves.toEqual({
@@ -129,12 +124,10 @@ it('notifies Wake only after configuration succeeds and closes the listener duri
       });
       const originalConfigure = StudioMcpHost.prototype.configure;
       const apply = vi.spyOn(StudioMcpHost.prototype, 'configure');
-      const notifyWake = vi.spyOn(StudioWakeControlService.prototype, 'changed');
       await expect(invoke(configure, configuration, {})).rejects.toThrow('INVALID_IPC_SENDER');
       await expect(invoke(configure, [])).rejects.toThrow('STUDIO_MCP_CONFIGURATION_INVALID');
       expect(apply).not.toHaveBeenCalled();
       await expect(invoke(configure, { ...configuration, port: -1 })).rejects.toThrow('STUDIO_MCP_CONFIGURATION_INVALID');
-      expect(notifyWake).not.toHaveBeenCalled();
 
       const allowConfiguration = gate();
       apply.mockImplementationOnce(async function (this: StudioMcpHost, value) {
@@ -144,7 +137,6 @@ it('notifies Wake only after configuration succeeds and closes the listener duri
       const pending = invoke(configure, configuration);
       try {
         expect(apply).toHaveBeenLastCalledWith(configuration);
-        expect(notifyWake).not.toHaveBeenCalled();
       } finally {
         allowConfiguration.release();
       }
@@ -152,18 +144,11 @@ it('notifies Wake only after configuration succeeds and closes the listener duri
       expect(listening).toMatchObject({ running: true, credentials: [] });
       const port = listening.configuration.port;
       await expect(connectToListener(port)).resolves.toBeUndefined();
-      expect(notifyWake).toHaveBeenCalledTimes(1);
       await expect(access.snapshot()).resolves.toEqual({ configuration, credentials: [] });
 
-      const wakeDispose = vi.spyOn(StudioWakeControlService.prototype, 'dispose');
       const hostDispose = vi.spyOn(StudioMcpHost.prototype, 'dispose');
-      const eventsDispose = vi.spyOn(StudioWakeEvents.prototype, 'dispose');
       await close();
-      expect(wakeDispose).toHaveBeenCalledTimes(1);
       expect(hostDispose).toHaveBeenCalledTimes(1);
-      expect(eventsDispose).toHaveBeenCalledTimes(1);
-      expect(wakeDispose).toHaveBeenCalledBefore(hostDispose);
-      expect(hostDispose).toHaveBeenCalledBefore(eventsDispose);
       await expect(connectToListener(port)).rejects.toMatchObject({ code: 'ECONNREFUSED' });
       await expect(access.snapshot()).resolves.toEqual({ configuration, credentials: [] });
     });

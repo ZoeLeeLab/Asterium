@@ -43,8 +43,8 @@ export function CapabilityConfigurationCards({ onOpen }: { onOpen: (configuratio
         <button className="secondary-button capability-add-button" type="button" onClick={() => onOpen({ kind: 'mcp', selection: 'new' })}><Plus size={14} />添加 MCP</button>
       </header>
       <div className="built-in-capability-grid">
-        <ConfigurationCard title="群聊接入" summary="每群独立线程的群聊连接，以及旧群聊兼容。" onOpen={() => onOpen({ kind: 'studio-mcp' })} />
-        <ConfigurationCard title="单聊工具" summary="为接回伙伴配置文件交付、委派和单聊工具凭据。" onOpen={() => onOpen({ kind: 'partner-tools' })} />
+        <ConfigurationCard title="群聊接入" summary="每群独立线程，按授权查询群成员和历史消息。" onOpen={() => onOpen({ kind: 'studio-mcp' })} />
+        <ConfigurationCard title="单聊工具" summary="为接回伙伴配置文件交付、委派和自动化管理。" onOpen={() => onOpen({ kind: 'partner-tools' })} />
         {mcpEntries.map(entry => <ConfigurationCard key={entry.id}
           title={entry.name} summary={entry.configuration.type === 'mcp_stdio' ? '本地进程 · stdio' : 'HTTP 服务 · Streamable HTTP'}
           status={serviceStatus(entry)} onOpen={() => onOpen({ kind: 'mcp', selection: { id: entry.id } })} />)}

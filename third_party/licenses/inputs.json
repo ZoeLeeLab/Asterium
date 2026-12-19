@@ -189,19 +189,6 @@
       "upstreamRepository": "git+https://github.com/modelcontextprotocol/typescript-sdk.git"
     },
     {
-      "id": "@modelcontextprotocol/server@2.3.1",
-      "packagePath": "node_modules/@modelcontextprotocol/server",
-      "metadataPath": "node_modules/@modelcontextprotocol/server/package.json",
-      "expectedHostVersion": "2.3.1",
-      "declaredLicense": "Apache-2.0",
-      "selectedLicense": null,
-      "inclusionReason": "observed production bundle replay module",
-      "noticeFiles": [
-        "node_modules/@modelcontextprotocol/server/LICENSE"
-      ],
-      "upstreamRepository": "git+https://github.com/modelcontextprotocol/typescript-sdk.git"
-    },
-    {
       "id": "@pinojs/redact@0.4.0",
       "packagePath": "node_modules/@pinojs/redact",
       "metadataPath": "node_modules/@pinojs/redact/package.json",

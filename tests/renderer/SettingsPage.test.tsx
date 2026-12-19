@@ -45,7 +45,6 @@ describe('SettingsPage partner workflows', () => {
     window.asteriumStudio = undefined;
     window.asteriumExtensions = undefined;
     window.asteriumStudioMcp = undefined;
-    window.asteriumStudioWake = undefined;
     window.asteriumPartnerTools = undefined;
   });
   it('previews a same-name partner bundle, restores a disconnected partner, and exports only selected skills', async () => {
@@ -173,13 +172,12 @@ describe('SettingsPage partner workflows', () => {
     expect(builtIn.queryByText('重新连接')).not.toBeInTheDocument();
     expect(builtIn.queryByRole('checkbox')).not.toBeInTheDocument();
   });
-  it('groups the group chat connection and wake controls in one MCP detail', async () => {
+  it('keeps group connection separate from single tools without wake controls', async () => {
     const mcpStatus = { running: false, configuration: { enabled: false, port: 17361, publicOrigin: '' }, credentials: [] };
     window.asteriumStudioMcp = {
       status: vi.fn(async () => mcpStatus), configure: vi.fn(),
       issueCredential: vi.fn(), copyCredential: vi.fn(), revokeCredential: vi.fn(),
     };
-    window.asteriumStudioWake = { status: vi.fn(async () => ({ entries: [] })), configure: vi.fn(), control: vi.fn() };
     renderSettings('/settings?section=capabilities');
     const mcp = within(screen.getByRole('region', { name: 'MCP' }));
     const skills = within(screen.getByRole('region', { name: 'Skills' }));
@@ -188,13 +186,9 @@ describe('SettingsPage partner workflows', () => {
     expect(mcp.queryByRole('button', { name: '群聊自动唤醒' })).not.toBeInTheDocument();
     fireEvent.click(mcp.getByRole('button', { name: '群聊接入' }));
     const detail = within(screen.getByRole('region', { name: '群聊接入' }));
-    fireEvent.click(detail.getByText('旧群聊兼容'));
-    await waitFor(() => expect(detail.getByRole('button', { name: '工具服务设置' })).toBeEnabled());
+    expect(detail.queryByText(/旧群聊|群聊自动唤醒/)).not.toBeInTheDocument();
     expect(detail.queryByRole('button', { name: '生成单聊工具凭据' })).not.toBeInTheDocument();
-    fireEvent.click(detail.getByText(/旧群聊自动唤醒 ·/));
-    expect(detail.getByRole('combobox', { name: '群唤醒伙伴' })).toBeVisible();
     expect(window.asteriumStudioMcp.configure).not.toHaveBeenCalled();
-    expect(window.asteriumStudioWake.control).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: '返回能力中心' }));
     fireEvent.click(screen.getByRole('button', { name: '单聊工具' }));
     expect(await screen.findByRole('button', { name: '生成单聊工具凭据' })).toBeInTheDocument();

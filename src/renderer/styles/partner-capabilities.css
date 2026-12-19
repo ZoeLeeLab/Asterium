@@ -91,8 +91,6 @@
 .connection-primary-action { justify-self: start; }
 .connection-notice { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm,8px); color: var(--text); background: var(--surface); }
 .connection-identifier { display: block; overflow-wrap: anywhere; margin-top: 8px; }
-.connection-legacy > summary { font-weight: 600; cursor: pointer; }
-.connection-legacy > p { color: var(--muted); margin: 10px 0; }
 .connection-settings label.group-bridge-room-choice { flex-direction: row; margin-top: 0; }
 .connection-settings label.group-bridge-room-choice > span { color: var(--text); }
 .connection-settings .studio-mcp-credentials small { display: block; color: var(--muted); margin-top: 4px; }

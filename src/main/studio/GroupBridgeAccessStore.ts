@@ -30,7 +30,7 @@ export class GroupBridgeAccessStore {
   }
   async initialize() { this.value = await this.storage.read(); }
   snapshot() { if (!this.value) throw new Error('GROUP_BRIDGE_NOT_READY'); return { configuration: { ...this.value.configuration }, connections: this.value.connections.map(c => ({ connectionId: c.connectionId, partnerId: c.partnerId, revision: c.revision, enabled: c.enabled, revoked: c.revoked, scopes: c.scopes.map(scope => ({ ...scope })) })) }; }
-  // A stopped/revoked bridge never silently re-enables the legacy Wake route.
+  // Keep the room reserved while stopped or revoked, until the user removes its scope.
   owns(roomId: string, partnerId: string) { return this.value?.connections.some(c => c.partnerId === partnerId && c.scopes.some(s => s.roomId === roomId)) ?? false; }
   connection(id: string) { return this.snapshot().connections.find(c => c.connectionId === id); }
   authenticate(id: string, key: string) {

@@ -105,7 +105,8 @@ it('uses the same saved reference for status, test, capabilities and watch, and 
     expect(caps).toHaveBeenCalledTimes(1);
     let finish!: () => void;
     const done = new Promise<void>(resolve => { finish = resolve; });
-    const events = vi.spyOn(CyberBossBridgeClient.prototype, 'events').mockImplementation(async function* (signal) {
+    const events = vi.spyOn(CyberBossBridgeClient.prototype, 'events').mockImplementation(async function* (signal, onConnected) {
+      await onConnected?.();
       await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
       finish();
       yield* [];

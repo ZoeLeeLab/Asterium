@@ -7,8 +7,6 @@ import type { ProjectExecutionPolicyStore } from '../project/ProjectExecutionPol
 import type { createMessageRuntime } from '../runtime/MessageRuntime';
 import type { RunCoordinator } from '../runtime/RunCoordinator';
 import type { WriterLeaseCoordinator } from '../runtime/WriterLeaseCoordinator';
-import type { StudioMcpAccessStore } from '../studio/StudioMcpAccessStore';
-import type { StudioMcpService } from '../studio/StudioMcpService';
 import type { StudioRoomStore } from '../studio/StudioRoomStore';
 import type { StudioRuntimeCatalog } from '../studio/StudioRuntimeCatalog';
 import { AutomationAgentTools } from './AutomationAgentTools';
@@ -32,15 +30,13 @@ interface Dependencies {
   singleChatMessages: SingleChatMessageStore;
   startApiRuntime: ReturnType<typeof createMessageRuntime>['startApiRuntime'];
   startLocalRuntime: ReturnType<typeof createMessageRuntime>['startLocalRuntime'];
-  studioMcpAccess: StudioMcpAccessStore;
-  studioMcpService: StudioMcpService;
   studioRooms: StudioRoomStore;
   studioRuntimeCatalog: StudioRuntimeCatalog;
   writerLeases: WriterLeaseCoordinator;
 }
 
 export function createAutomationExecutionBridge(dependencies: Dependencies) {
-  const { automationConfirmations, automationHandles, automationService, automationStore, checkAutomation, getWindow, projectExecutionPolicies, runCoordinator, singleChatMessages, startApiRuntime, startLocalRuntime, studioMcpAccess, studioMcpService, studioRooms, studioRuntimeCatalog, writerLeases } = dependencies;
+  const { automationConfirmations, automationHandles, automationService, automationStore, checkAutomation, getWindow, projectExecutionPolicies, runCoordinator, singleChatMessages, startApiRuntime, startLocalRuntime, studioRooms, studioRuntimeCatalog, writerLeases } = dependencies;
   const automationProjectLeases = new Map<string, ReturnType<WriterLeaseCoordinator['tryAcquire']>>();
 
   const automationAgentTools = new AutomationAgentTools(automationService, async (request, owner) => {
@@ -55,15 +51,6 @@ export function createAutomationExecutionBridge(dependencies: Dependencies) {
       task: { name: task.name, instructions: task.instructions, schedule: task.schedule, timezone: task.timezone, catchUp: task.catchUp, notifications: task.notifications, enabled: task.enabled },
     }, owner.ownerKey, owner.signal);
   });
-
-  const externalAutomation: NonNullable<StudioMcpService['automation']> = async (token, input) => {
-    const identity = await studioMcpService.authenticate(token);
-    const revalidate = async () => {
-      if ((await studioMcpService.authenticate(token)).partnerId !== identity.partnerId) throw new Error('STUDIO_MCP_UNAUTHORIZED');
-      if (!(await studioMcpAccess.snapshot()).configuration.automationManagementEnabled) throw new Error('AUTOMATION_EXTERNAL_DISABLED');
-    };
-    return automationAgentTools.call(input, { partnerId: identity.partnerId, automatic: false, revalidate });
-  };
 
   automationHandles.runtime = new AutomationRuntime(automationStore, {
     check: run => checkAutomation(run),
@@ -118,5 +105,5 @@ export function createAutomationExecutionBridge(dependencies: Dependencies) {
     check: run => automationHandles.runtime!.check(run),
     execute: async (run, signal) => { try { const outcome = await automationHandles.runtime!.execute(run, signal); if (run.definition.managedMail && outcome.state !== 'succeeded') await dependencies.mail!.briefings.failed(run, outcome.state === 'uncertain'); return outcome; } finally { automationProjectLeases.get(run.id)?.release(); automationProjectLeases.delete(run.id); } },
   });
-  return { automationAgentTools, externalAutomation };
+  return { automationAgentTools };
 }

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { z } from 'zod';
+import { automationToolSchema } from '../../shared/automationTool';
+import type { AutomationAgentTools } from '../automation/AutomationAgentTools';
 import type { ExistingThreadReplyEvent, SendMessageCommand } from '../../shared/agentProtocol';
 import { MAX_MESSAGE_ATTACHMENT_BYTES } from '../../shared/agentProtocol';
 import type { StudioMcpCredential } from '../../shared/studioMcp';
@@ -14,7 +16,8 @@ import type { PartnerDelegation } from './PartnerDelegation';
 export const EXTERNAL_PARTNER_TOOLS_PATH = '/partner-tools';
 const sourceTurnTimeoutMs = 3 * 60_000;
 const requestId = z.string().regex(/^[a-zA-Z0-9_-]{1,120}$/);
-const delegationRequest = z.discriminatedUnion('action', [
+const toolRequest = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('automation'), input: automationToolSchema }).strict(),
   z.object({ action: z.literal('list') }).strict(),
   z.object({ action: z.literal('submit'), requestId, tasks: z.array(z.object({
     targetPartnerId: z.string().min(1).max(200),
@@ -35,6 +38,7 @@ interface Dependencies {
   messages: Pick<SingleChatMessageStore, 'listMetadata'>;
   artifacts: Pick<ArtifactRegistry, 'register' | 'inspect'>;
   catalog: Pick<StudioRuntimeCatalog, 'allPartners'>;
+  automationEnabled?(): Promise<boolean>;
   currentThread(partnerId: string): string | undefined;
   withAuthority?<T>(operation: () => Promise<T>): Promise<T>;
   delegation: Pick<PartnerDelegation, 'list'>;
@@ -50,6 +54,7 @@ interface SourceTurn {
 }
 
 export class ExternalPartnerTools {
+  automation?: Pick<AutomationAgentTools, 'call'>;
   private readonly sourceTurns = new Map<string, SourceTurn>();
 
   constructor(private readonly deps: Dependencies) {}
@@ -89,7 +94,7 @@ export class ExternalPartnerTools {
     return { conversationId: primary[0].id, threadId };
   }
 
-  async handle(request: IncomingMessage, identity: StudioMcpCredential, validateCredential: () => Promise<unknown>) {
+  async handle(request: IncomingMessage, identity: StudioMcpCredential, validateCredential: () => Promise<unknown>, signal?: AbortSignal) {
     const binding = await this.binding(identity);
     const type = request.headers['content-type']?.split(';', 1)[0];
     if (type === 'application/octet-stream') {
@@ -117,11 +122,31 @@ export class ExternalPartnerTools {
     const raw = await readBody(request, 128 * 1024);
     let input: unknown;
     try { input = JSON.parse(raw.toString('utf8')); } catch { throw new ExternalPartnerToolError(400, 'PARTNER_TOOLS_INVALID_TASK'); }
-    const parsed = delegationRequest.safeParse(input);
+    const parsed = toolRequest.safeParse(input);
     if (!parsed.success) throw new ExternalPartnerToolError(400, 'PARTNER_TOOLS_INVALID_TASK');
-    await validateCredential();
-    await this.binding(identity);
     const { data } = parsed;
+    const revalidate = async () => {
+      await validateCredential();
+      if ((await this.binding(identity)).threadId !== binding.threadId) throw new ExternalPartnerToolError(409, 'PARTNER_TOOLS_BINDING_CHANGED');
+      if (data.action === 'automation') {
+        if (!await this.deps.automationEnabled?.()) throw new ExternalPartnerToolError(403, 'AUTOMATION_EXTERNAL_DISABLED');
+        signal?.throwIfAborted();
+      }
+    };
+    if (data.action === 'automation') {
+      if (!this.automation) throw new ExternalPartnerToolError(403, 'AUTOMATION_EXTERNAL_DISABLED');
+      try {
+        // The shared tool checks authority before reading and again after user confirmation.
+        const result = await this.automation.call(data.input, { partnerId: identity.partnerId, automatic: false, revalidate, signal });
+        if (data.input.action === 'list') await revalidate();
+        return JSON.parse(result) as object;
+      } catch (error) {
+        if (error instanceof ExternalPartnerToolError) throw error;
+        if (error instanceof Error && /^AUTOMATION_[A-Z_]+$/.test(error.message)) throw new ExternalPartnerToolError(400, error.message);
+        throw new ExternalPartnerToolError(400, 'PARTNER_TOOLS_INVALID_TASK');
+      }
+    }
+    await revalidate();
     const partners = this.deps.catalog.allPartners().filter(partner => partner.partnerId !== identity.partnerId
       && partner.available && partner.sourceMode !== 'existing_thread');
     if (data.action === 'list') return { partners: partners.map(partner => ({ id: partner.partnerId, name: partner.publicIdentity.displayName })) };

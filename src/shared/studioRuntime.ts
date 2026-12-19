@@ -11,7 +11,7 @@ export function studioAttachmentConversationId(roomId: string) {
 /** Exact internal response used when a queued partner deliberately has nothing to add. */
 export const STUDIO_PASS_MARKER = '<asterium_group_pass />';
 
-/** Single source for Studio context and external MCP bootstrap budgets. */
+/** Single source for Studio context and group query budgets. */
 export const STUDIO_PUBLIC_HISTORY_BUDGET = {
   maxMessages: 160,
   maxCharacters: 80_000,
@@ -66,8 +66,6 @@ export interface StudioRoomMessage {
   createdAt: string;
   status: StudioMessageStatus;
   mentions?: StudioMention[];
-  /** Main-owned publication audience for asynchronous external participants. */
-  externalParticipantIds?: string[];
 }
 
 export interface StudioMemberCursor {
@@ -140,6 +138,7 @@ export interface StudioExternalMemberContext {
 export interface StudioExternalRoomState {
   bridgeReceipts?: Array<{ jobId: string; state: 'completed' | 'failed' | 'cancelled' }>;
   memberships: StudioRoomMembership[];
+  /** Retained on disk for existing ledgers. Group queries no longer create receipts. */
   reads: Array<StudioExternalMemberContext & { readId: string; throughSeq: number; content?: { messageId: string; nextOffset: number; lastOffset: number; lastLimit: number } }>;
   processed: Array<StudioExternalMemberContext & { processedThroughSeq: number }>;
   sends: Array<StudioExternalMemberContext & { requestId: string; contentHash: string; messageId: string }>;
@@ -153,7 +152,6 @@ export interface StudioExternalHistoryRequest {
 
 export interface StudioExternalHistoryPage {
   messages: StudioRoomMessage[];
-  readId: string;
   /** Frozen scan boundary; forward pages can scan past omitted own messages, even on an empty page. */
   throughSeq: number;
   latestSeq: number;

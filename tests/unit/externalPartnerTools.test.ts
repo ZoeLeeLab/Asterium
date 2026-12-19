@@ -7,15 +7,13 @@ import { expect, it, vi } from 'vitest';
 import { autoTestOutput, spawnTestProcess } from '../helpers/autoTest.mjs';
 import { SingleChatHistoryStore } from '../../src/main/conversation/SingleChatHistoryStore';
 import { SingleChatMessageStore } from '../../src/main/conversation/SingleChatMessageStore';
-import { ProjectMutationCoordinator } from '../../src/main/project/ProjectMutationCoordinator';
 import { createDelegationToolHandler } from '../../src/main/runtime/DelegationToolHandler';
+import { AutomationAgentTools } from '../../src/main/automation/AutomationAgentTools';
 import { ExternalPartnerTools } from '../../src/main/runtime/ExternalPartnerTools';
 import { PartnerDelegation } from '../../src/main/runtime/PartnerDelegation';
 import { ArtifactRegistry } from '../../src/main/security/ArtifactRegistry';
 import { StudioMcpAccessStore } from '../../src/main/studio/StudioMcpAccessStore';
 import { StudioMcpHost } from '../../src/main/studio/StudioMcpHost';
-import { StudioMcpService } from '../../src/main/studio/StudioMcpService';
-import { StudioRoomStore } from '../../src/main/studio/StudioRoomStore';
 import type { StudioPartnerRecord } from '../../src/main/studio/StudioRuntimeCatalog';
 import { AGENT_PROTOCOL_VERSION, type SendMessageCommand } from '../../src/shared/agentProtocol';
 import { ASTERIUM_USER_ID } from '../../src/shared/identity';
@@ -42,8 +40,7 @@ async function setup() {
     }],
   }));
   const access = new StudioMcpAccessStore(path.join(root, 'access.json'), 0, true);
-  const rooms = new StudioRoomStore(path.join(root, 'rooms.json'));
-  const host = new StudioMcpHost(access, new StudioMcpService(access, rooms, new ProjectMutationCoordinator(), id => id === partnerId));
+  const host = new StudioMcpHost(access, id => id === partnerId);
   const artifacts = new ArtifactRegistry({ storePath: path.join(root, 'artifacts.json'), cacheDirectory: path.join(root, 'cache') });
   const execute = vi.fn(async () => '合成任务结果');
   const delegation = new PartnerDelegation(path.join(root, 'delegation.json'), execute);
@@ -63,25 +60,33 @@ async function setup() {
     studioRuntimeCatalog: catalog,
   } as unknown as Parameters<typeof createDelegationToolHandler>[0]);
   const emit = vi.fn();
+  let enabled = false;
   const partnerTools = new ExternalPartnerTools({
+    automationEnabled: async () => enabled,
     history, messages, artifacts, delegation, emit, catalog,
     currentThread: () => currentThread,
     toolsFor: realHandler,
   });
+  const confirm = vi.fn(async () => true);
+  const mutate = vi.fn(async () => ({ automations: [] }));
+  const get = vi.fn(async () => ({ automations: [], runs: [], targets: [{ target: {
+    partnerId, conversationId, nativeThreadId: threadId, bindingGeneration: 1, sourceMode: 'existing_thread',
+  }, label: 'test', available: true }] }));
+  partnerTools.automation = new AutomationAgentTools({ get, mutate } as unknown as ConstructorParameters<typeof AutomationAgentTools>[0], confirm);
   host.partnerTools = partnerTools;
   const binding = await partnerTools.bind(partnerId);
   const single = await access.issue(partnerId, binding);
-  const group = await access.issue(partnerId);
   const status = await host.configure({ enabled: true, port: 0, publicOrigin: '' });
   const origin = 'http://127.0.0.1:' + status.configuration.port;
   return {
-    root, host, access, history, artifacts, delegation, execute, emit, partnerTools, origin, partnerId, conversationId, threadId, single, group,
+    root, host, access, history, artifacts, delegation, execute, emit, partnerTools, origin, partnerId, conversationId, threadId, single,
+    confirm, mutate, get, enable: (value: boolean) => { enabled = value; },
     changeThread: () => { currentThread = 'another-thread'; },
     close: async () => { delegation.close(); await host.dispose(); partnerTools.dispose(); await history.flush(); },
   };
 }
 
-it('delivers a PNG and a ZIP from the two-tool helper, persists the cards, and closes stale access', async () => {
+it('delivers a PNG and a ZIP from the single-chat helper, persists the cards, and closes stale access', async () => {
   const s = await setup();
   const workspace = path.join(s.root, 'source-files');
   await mkdir(workspace);
@@ -104,7 +109,13 @@ it('delivers a PNG and a ZIP from the two-tool helper, persists the cards, and c
   };
   const deliver = (name: string, requestId: string) => rpc('tools/call', { name: 'deliver_file', arguments: { path: name, requestId } });
   try {
-    expect((await rpc('tools/list')).tools.map((item: { name: string }) => item.name)).toEqual(['deliver_file', 'delegate_tasks']);
+    expect((await rpc('tools/list')).tools.map((item: { name: string }) => item.name)).toEqual(['deliver_file', 'delegate_tasks', 'asterium_automation']);
+    const list = () => rpc('tools/call', { name: 'asterium_automation', arguments: { action: 'list' } });
+    expect((await list()).content[0].text).toBe('AUTOMATION_EXTERNAL_DISABLED');
+    expect(s.get).not.toHaveBeenCalled();
+    s.enable(true);
+    expect((await list()).structuredContent.targets[0].conversationId).toBe(s.conversationId);
+    expect(s.get).toHaveBeenCalledWith(s.partnerId);
     const image = (await deliver('合成图片.png', 'image')).structuredContent;
     const archive = (await deliver('合成资料.zip', 'zip')).structuredContent;
     expect((await deliver('合成资料.zip', 'zip')).structuredContent).toEqual(archive);
@@ -114,9 +125,7 @@ it('delivers a PNG and a ZIP from the two-tool helper, persists the cards, and c
     expect(saved?.conversation.messages.flatMap(message => message.timeline ?? []).map(item => item.kind === 'file' && item.artifactId)).toEqual([image.id, archive.id]);
     expect(s.emit).toHaveBeenCalledWith(expect.objectContaining({ conversationId: s.conversationId, threadId: s.threadId, file: image }));
     const wrongScope = await fetch(s.origin + '/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + s.single.token } });
-    expect(wrongScope.status).toBe(401);
-    const wrongToken = await fetch(s.origin + '/partner-tools', { method: 'POST', headers: { Authorization: 'Bearer ' + s.group.token } });
-    expect(wrongToken.status).toBe(401);
+    expect(wrongScope.status).toBe(404);
     s.changeThread();
     expect((await deliver('合成资料.zip', 'stale')).content[0].text).toBe('PARTNER_TOOLS_BINDING_CHANGED');
     const snapshot = (await s.history.open())!;
@@ -225,4 +234,62 @@ it('uses the bound user turn and existing queue to return scoped task results', 
   } finally {
     await s.close();
   }
+});
+
+it.each(['approve', 'decline', 'switch', 'revoke', 'disable'] as const)('rechecks single-chat automation authority during confirmation (%s)', async scenario => {
+  const s = await setup();
+  try {
+    s.enable(true);
+    s.confirm.mockImplementationOnce(async () => {
+      if (scenario === 'switch') s.changeThread();
+      if (scenario === 'revoke') await s.access.revoke(s.single.credential.credentialId);
+      if (scenario === 'disable') s.enable(false);
+      return scenario !== 'decline';
+    });
+    const send = (input: object) => fetch(s.origin + '/partner-tools', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + s.single.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'automation', input }),
+    });
+    expect((await send({ action: 'list', partnerId: 'someone-else' })).status).toBe(400);
+    const result = await send({
+      action: 'create', requestId: 'fixture-automation', name: 'fixture', instructions: 'fixture',
+      conversationId: s.conversationId, timezone: 'UTC', schedule: { type: 'daily', time: '09:00' },
+    });
+    const body = await result.json();
+    expect(s.confirm).toHaveBeenCalledOnce();
+    if (scenario === 'approve') {
+      expect(body).toMatchObject({ saved: true });
+      expect(s.mutate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'create' }), s.partnerId);
+    } else {
+      expect(body).toMatchObject({ error: {
+        decline: 'AUTOMATION_USER_DECLINED', switch: 'PARTNER_TOOLS_BINDING_CHANGED',
+        revoke: 'STUDIO_MCP_UNAUTHORIZED', disable: 'AUTOMATION_EXTERNAL_DISABLED',
+      }[scenario] });
+      expect(s.mutate).not.toHaveBeenCalled();
+    }
+  } finally { await s.close(); }
+});
+
+it('cancels pending external automation confirmation when the helper disconnects', async () => {
+  const s = await setup();
+  try {
+    s.enable(true);
+    const cancelled = vi.fn();
+    const confirm = vi.fn<ConstructorParameters<typeof AutomationAgentTools>[1]>(async (_request, owner) =>
+      new Promise<boolean>(resolve => owner.signal!.addEventListener('abort', () => { cancelled(); resolve(false); }, { once: true })));
+    s.partnerTools.automation = new AutomationAgentTools({ get: s.get, mutate: s.mutate } as unknown as ConstructorParameters<typeof AutomationAgentTools>[0], confirm);
+    const controller = new AbortController();
+    const pending = fetch(s.origin + '/partner-tools', {
+      method: 'POST', signal: controller.signal, headers: { Authorization: 'Bearer ' + s.single.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'automation', input: {
+        action: 'create', requestId: 'fixture-cancel', name: 'fixture', instructions: 'fixture',
+        conversationId: s.conversationId, timezone: 'UTC', schedule: { type: 'daily', time: '09:00' },
+      } }),
+    });
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    controller.abort();
+    await expect(pending).rejects.toThrow();
+    await vi.waitFor(() => expect(cancelled).toHaveBeenCalledOnce());
+    expect(s.mutate).not.toHaveBeenCalled();
+  } finally { await s.close(); }
 });

@@ -39,8 +39,10 @@ npm run test:empty-start
 npm run build:renderer
 npm run sandbox:build
 npm run build:claude-bridge
-npm run build:studio-wake
-npm run test:studio-wake-adapter
+npm run build:group-bridge
+npm test -- groupBridge externalPartnerTools studioMcp
+node tests/group-bridge-browser.mjs
+node tests/external-partner-tools-browser.mjs
 npm run build:automation-adapter
 npm run test:automation-adapter
 ```

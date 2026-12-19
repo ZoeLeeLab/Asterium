@@ -9,7 +9,7 @@ const helloSchema = z.object({ protocolVersion: z.literal(1), capabilities: z.un
 const reportSchema = z.object({ claimToken: z.string().uuid(), state: z.enum(['running', 'waiting_host', 'unknown']), nativeThreadId: z.string().min(1).max(200).optional() }).strict();
 const resultSchema = z.object({ claimToken: z.string().uuid(), result: z.unknown() }).strict();
 
-/** Separate listener and credential scope. Stopping it cannot close legacy MCP or single-chat tools. */
+/** Separate listener and credential scope. Stopping it cannot close single-chat tools. */
 export class GroupBridgeHost {
   private server?: Server;
   private error?: string;

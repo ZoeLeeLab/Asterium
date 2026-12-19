@@ -17,7 +17,6 @@ interface PartnerProfileServiceOptions {
   apiConnections: Pick<ApiConnectionStore, 'migrateLegacy'>;
   mcpConnections: Pick<McpConnectionManager, 'reconcilePartners'>;
   diaryCatalog: Pick<PartnerDiaryCatalog, 'sync' | 'upsert'>;
-  wakeReadinessChanged: () => void;
   partnerProfiles: Pick<PartnerProfileStore, 'sync' | 'savePartner' | 'trashPartnerDirectory'>;
   restoreBackgroundServices: boolean;
   memoryFallbackInventory: Pick<MemoryFallbackInventory, 'activate' | 'refresh'>;
@@ -33,7 +32,7 @@ export class PartnerProfileService {
   constructor(private readonly options: PartnerProfileServiceOptions) {}
 
   async sync(value: { user: Parameters<PartnerProfileStore['sync']>[0]; partners: PartnerProfileSeed[] }) {
-    const { prepareMemoryStorage, studioRuntimeCatalog, apiConnections, mcpConnections, diaryCatalog, wakeReadinessChanged,
+    const { prepareMemoryStorage, studioRuntimeCatalog, apiConnections, mcpConnections, diaryCatalog,
       partnerProfiles, restoreBackgroundServices, memoryFallbackInventory, memoryFallbackScheduler,
       diaries, diaryScheduler, projectTaskOrchestrator, partnerRuntimePort } = this.options;
     await prepareMemoryStorage();
@@ -44,7 +43,6 @@ export class PartnerProfileService {
     }
     await mcpConnections.reconcilePartners();
     diaryCatalog.sync(value.partners);
-    wakeReadinessChanged();
     const profiles = await partnerProfiles.sync(value.user, value.partners.filter(shouldPersistPartnerProfileSeed).map(persistedPartnerProfileSeed));
     if (restoreBackgroundServices) {
       await memoryFallbackInventory.activate();
@@ -57,7 +55,7 @@ export class PartnerProfileService {
 
   async save(value: PartnerProfileSeed) {
     const { prepareMemoryStorage, partnerProfiles, studioRuntimeCatalog, apiConnections, mcpConnections,
-      diaryCatalog, wakeReadinessChanged, memoryFallbackInventory, diaryScheduler } = this.options;
+      diaryCatalog, memoryFallbackInventory, diaryScheduler } = this.options;
     await prepareMemoryStorage();
     const saved = await partnerProfiles.savePartner(persistedPartnerProfileSeed(value));
     studioRuntimeCatalog.upsert(value);
@@ -65,7 +63,6 @@ export class PartnerProfileService {
     if (runtime?.kind === 'api' && runtime.connection.credentialRef && shouldPersistPartnerProfileSeed(value) && studioRuntimeCatalog.partner(value.partnerId)?.available) await apiConnections.migrateLegacy(value.partnerId, runtime.connection, true);
     await mcpConnections.reconcilePartners(value.partnerId);
     diaryCatalog.upsert(value);
-    wakeReadinessChanged();
     await memoryFallbackInventory.refresh();
     await diaryScheduler.changed();
     return saved;

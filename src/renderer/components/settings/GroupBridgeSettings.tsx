@@ -40,14 +40,14 @@ export function GroupBridgeSettings({ partners, onDirtyChange }: { partners: Par
       setError(code.includes('ROUND_ACTIVE') ? '群聊仍有活动轮次，请先结束后再更换接法。'
         : code.includes('DUPLICATE_ROOM') ? '此伙伴在该群已有连接，请编辑原连接。'
           : code.includes('PRIVATE_ORIGIN') ? '请填写没有路径的 Tailscale 私网 HTTPS 地址。'
-            : code.includes('LISTEN_FAILED') ? '服务未能启动，请检查端口是否被占用；旧 MCP 与单聊工具不受影响。'
+            : code.includes('LISTEN_FAILED') ? '服务未能启动，请检查端口是否被占用；单聊工具不受影响。'
               : code.includes('HOST_CONTROL_UNSUPPORTED') ? '宿主尚未提供连接恢复接口，请由宿主维护者升级适配；无需重置 Key。'
                 : '操作未完成，请刷新状态并检查配置。');
     } finally { locked.current = false; setBusy(false); }
   };
   return <section className="form-section group-bridge-settings" aria-label="群聊通用连接">
     <h3>群聊连接</h3>
-    <p>把接回伙伴加入所选群聊，每个群使用独立线程。结果自动回到原群；不改变日常单聊。宿主登记配套查询工具后，日常单聊也可用同一连接查阅授权群，无需旧群聊凭据。</p>
+    <p>把接回伙伴加入所选群聊，每个群使用独立线程。结果自动回到原群；不改变日常单聊。宿主登记配套查询工具后，日常单聊也可用同一连接查阅授权群。</p>
     <div className="group-bridge-field-grid">
       <label>本地服务端口<input aria-label="本地服务端口" type="number" min={1024} max={65535} value={configuration.port} disabled={busy} onChange={e => setConfiguration({ ...configuration, port: Number(e.target.value) })} /><small>通常保留默认值；私网转发需指向此端口。</small></label>
       <label>私网 HTTPS 地址<input aria-label="私网 HTTPS 地址" type="url" placeholder="https://设备名.网络名.ts.net" value={configuration.publicOrigin} disabled={busy} onChange={e => setConfiguration({ ...configuration, publicOrigin: e.target.value.trim().replace(/\/$/u, '') })} /><small>只填 HTTPS 域名，不加路径或端口；下方自动生成完整地址。</small></label>
@@ -107,7 +107,6 @@ export function GroupBridgeSettings({ partners, onDirtyChange }: { partners: Par
         {!connection.revoked && <><button type="button" className="text-button" disabled={busy || connectionDirty} onClick={() => { setEditing(connection.connectionId); setPartnerId(connection.partnerId); setRoomIds(connection.scopes.map(s => s.roomId)); }}>编辑授权</button>
           <button type="button" className="text-button" disabled={busy} onClick={() => setConfirmation({ title: '重置这条群聊连接的 Key？', description: '旧 Key 会立即失效，活动任务将停止接收。需要复制新配置并更新对应宿主。单聊工具凭据不受影响。', confirmLabel: '确认重置群聊 Key', run: async () => { setIssued(await api.resetKey(connection.connectionId)); setStatus(await api.status()); } })}>重置 Key</button>
           <button type="button" className="text-button" disabled={busy} onClick={() => setConfirmation({ title: '撤销这条群聊连接？', description: '此连接的所有授权群将停止接收任务与回复，Key 立即失效。单聊工具和聊天记录不受影响；远端执行不一定同时停止。', confirmLabel: '确认撤销群聊连接', run: async () => { setStatus(await api.revoke(connection.connectionId)); if (issued?.connectionId === connection.connectionId) setIssued(undefined); } })}>撤销群聊连接</button></>}
-        {connection.scopes.length > 0 && <button type="button" className="text-button" disabled={busy} onClick={() => setConfirmation({ title: '将这些群切回旧接法？', description: '会清除此连接的群授权并停用连接。需要另外配置旧群聊 MCP 与唤醒，已有消息不会删除，也不会自动补跑旧历史。单聊工具不受影响。', confirmLabel: '确认切回旧接法', run: async () => { setStatus(await api.update(connection.connectionId, [], false)); } })}>切回旧接法</button>}
       </div>
     </article>)}</div>
     <small>首版传递文字和附件元信息；审批在宿主原前端处理。停止接收回复不代表远端工具已停止。</small>

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudioRoomStore } from '../../src/main/studio/StudioRoomStore';
+import { prepareExternalHistory } from '../../src/main/studio/StudioExternalState';
 import { StudioOrchestrator } from '../../src/main/studio/StudioOrchestrator';
 import { StudioRuntimeCatalog } from '../../src/main/studio/StudioRuntimeCatalog';
 import { selectStudioPublicContext } from '../../src/shared/studioHistory';
@@ -49,8 +50,14 @@ function seed(partnerId: string, external: boolean): PartnerProfileSeed {
   };
 }
 
+async function readPage(store: StudioRoomStore, member: StudioExternalMemberContext, request = {}) {
+  const snapshot = await store.getRoom(member.roomId);
+  if (!snapshot) throw new Error('STUDIO_ROOM_NOT_FOUND');
+  return prepareExternalHistory(snapshot, member, request);
+}
+
 describe('external Studio membership and public ledger', () => {
-  it.each(['external only', 'mixed'])('publishes %s without scheduling an external native runtime', async (kind) => {
+  it.each(['external only', 'mixed'])('handles %s without scheduling an external native runtime', async (kind) => {
     const { store } = await create();
     const members = kind === 'external only' ? ['chuan'] : ['chuan', 'local'];
     await store.syncRoom({ ...room, memberIds: members });
@@ -58,23 +65,27 @@ describe('external Studio membership and public ledger', () => {
     catalog.sync({ displayName: '用户', introduction: '', updatedAt: '' }, [seed('chuan', true), seed('local', false)]);
     const runtime = { prepareStudioTurn: vi.fn(), startStudioTurn: vi.fn(), cancelRun: vi.fn() };
     const orchestrator = new StudioOrchestrator(store, catalog, runtime);
+    if (kind === 'external only') {
+      await expect(orchestrator.startRound(userMessage())).rejects.toThrow('STUDIO_ROUND_HAS_NO_SPEAKERS');
+      expect((await store.getRoom(room.roomId))?.messages).toHaveLength(0);
+      return;
+    }
     const snapshot = await orchestrator.startRound(userMessage());
     expect(snapshot.messages).toHaveLength(1);
     expect(snapshot.messages[0].authorId).toBe(ASTERIUM_USER_ID);
-    expect(snapshot.activeRound?.speakerQueue ?? []).toEqual(kind === 'external only' ? [] : ['local']);
+    expect(snapshot.activeRound?.speakerQueue ?? []).toEqual(['local']);
     expect(runtime.prepareStudioTurn).not.toHaveBeenCalled();
     expect(runtime.startStudioTurn).not.toHaveBeenCalled();
   });
 
-  it('selects an external mention in free discussion without also running local members', async () => {
+  it('rejects an unconnected external mention in free discussion without also running local members', async () => {
     const { store } = await create();
     await store.setSettings(room.roomId, { speakingMode: 'free_discussion', selectedPartnerIds: [], discussionProtectionEnabled: true });
     const catalog = new StudioRuntimeCatalog();
     catalog.sync({ displayName: '用户', introduction: '', updatedAt: '' }, [seed('chuan', true), seed('local', false)]);
     const runtime = { prepareStudioTurn: vi.fn(), startStudioTurn: vi.fn(), cancelRun: vi.fn() };
-    const result = await new StudioOrchestrator(store, catalog, runtime).startRound({ ...userMessage(), mentions: [{ partnerId: 'chuan', label: '外部伙伴', source: 'user' }] });
-    expect(result.activeRound).toBeUndefined();
-    expect(result.messages[0].mentions?.[0].partnerId).toBe('chuan');
+    await expect(new StudioOrchestrator(store, catalog, runtime).startRound({ ...userMessage(), mentions: [{ partnerId: 'chuan', label: '外部伙伴', source: 'user' }] })).rejects.toThrow('STUDIO_MENTION_TARGET_UNAVAILABLE');
+    expect((await store.getRoom(room.roomId))?.messages).toHaveLength(0);
   });
 
   it('deduplicates user publication during an active managed round and rejects conflicting reuse', async () => {
@@ -87,59 +98,28 @@ describe('external Studio membership and public ledger', () => {
     await expect(store.publishUserMessage({ ...request, content: '不同内容' })).rejects.toThrow('STUDIO_MESSAGE_ID_CONFLICT');
   });
 
-  it('durably deduplicates simultaneous external sends and binds the author to its authority context', async () => {
-    const { store, file } = await create();
-    const request = { requestId: 'retry-same', content: '我的公开回复' };
-    const results = await Promise.all([store.appendExternalMessage(context, request), store.appendExternalMessage(context, request)]);
-    expect(results[0].messageId).toBe(results[1].messageId);
-    const reopened = new StudioRoomStore(file);
-    const retry = await reopened.appendExternalMessage(context, request);
-    expect(retry.snapshot.messages).toHaveLength(1);
-    expect(retry.snapshot.messages[0]).toMatchObject({ authorType: 'partner', authorId: 'chuan', content: request.content });
-    await expect(reopened.appendExternalMessage(context, { ...request, content: '换了内容' })).rejects.toThrow('STUDIO_REQUEST_ID_CONFLICT');
-  });
-
-  it('invalidates reads, acknowledgements, and sends on leave and rejects the old generation after rejoin', async () => {
+  it('invalidates queries on leave and rejects the old generation after rejoin', async () => {
     const { store, file } = await create(history(2));
-    const read = await store.readExternalHistory(context);
     await store.applyProjectMemberships(room.projectId, [{ room: { ...room, memberIds: ['local'] } }]);
-    await expect(store.readExternalHistory(context)).rejects.toThrow('STUDIO_MEMBERSHIP_REQUIRED');
-    await expect(store.acknowledgeExternalRead(context, read.readId)).rejects.toThrow('STUDIO_MEMBERSHIP_REQUIRED');
-    await expect(store.appendExternalMessage(context, { requestId: 'late', content: '迟到' })).rejects.toThrow('STUDIO_MEMBERSHIP_REQUIRED');
+    await expect(readPage(store, context)).rejects.toThrow('STUDIO_MEMBERSHIP_REQUIRED');
     await store.applyProjectMemberships(room.projectId, [{ room }]);
     const reopened = new StudioRoomStore(file);
-    const member = await reopened.getMembership(room.roomId, 'chuan');
+    const member = (await reopened.getRoom(room.roomId))?.externalState?.memberships.find(item => item.partnerId === 'chuan');
     expect(member?.membershipGeneration).toBeGreaterThan(context.membershipGeneration);
-    await expect(reopened.readExternalHistory(context)).rejects.toThrow('STUDIO_MEMBERSHIP_STALE');
+    await expect(readPage(reopened, context)).rejects.toThrow('STUDIO_MEMBERSHIP_STALE');
     const nextContext = { ...context, membershipGeneration: member!.membershipGeneration };
     // Rejoining does not hide the old public history or revive old receipts.
-    expect((await reopened.readExternalHistory(nextContext)).messages).toHaveLength(2);
-    await expect(reopened.acknowledgeExternalRead(nextContext, read.readId)).rejects.toThrow('STUDIO_READ_RECEIPT_INVALID');
-  });
-
-  it('acknowledges only a frozen read boundary, independently from native binding cursors', async () => {
-    const { store, file } = await create(history(2));
-    const read = await store.readExternalHistory(context);
-    await store.appendExternalMessage(context, { requestId: 'newer', content: '读取之后的新消息' });
-    expect(await store.acknowledgeExternalRead(context, read.readId)).toEqual({ processedThroughSeq: 2 });
-    expect(await store.acknowledgeExternalRead(context, read.readId)).toEqual({ processedThroughSeq: 2 });
-    const reopened = new StudioRoomStore(file);
-    const page = await reopened.readExternalHistory(context, { afterSeq: 2 });
-    expect(page.messages).toEqual([]);
-    expect(page.throughSeq).toBe(3);
-    expect(page.processedThroughSeq).toBe(2);
-    expect((await reopened.getRoom(room.roomId))?.cursors).toEqual([]);
-    await expect(reopened.acknowledgeExternalRead({ ...context, partnerId: 'local' }, read.readId)).rejects.toThrow('STUDIO_READ_RECEIPT_INVALID');
+    expect((await readPage(reopened, nextContext)).messages).toHaveLength(2);
   });
 
   it('retains the shared bootstrap tail and permits paging back through every public message', async () => {
     const messages = history(STUDIO_PUBLIC_HISTORY_BUDGET.maxMessages + 7);
     const { store } = await create(messages);
-    const bootstrap = await store.readExternalHistory(context);
+    const bootstrap = await readPage(store, context);
     expect(bootstrap.messages).toEqual(selectStudioPublicContext(messages).messages);
     expect(bootstrap.hasOlder).toBe(true);
     expect(bootstrap.hasNewer).toBe(false);
-    const older = await store.readExternalHistory(context, { beforeSeq: bootstrap.messages[0].seq });
+    const older = await readPage(store, context, { beforeSeq: bootstrap.messages[0].seq });
     expect(older.messages.map((message) => message.seq)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(older.hasOlder).toBe(false);
     expect(older.hasNewer).toBe(true);
@@ -149,10 +129,10 @@ describe('external Studio membership and public ledger', () => {
   it('bounds forward pages by the same character budget without skipping unread messages', async () => {
     const text = 'x'.repeat(STUDIO_PUBLIC_HISTORY_BUDGET.maxCharacters / 2);
     const { store } = await create(history(5, text).map((message) => ({ ...message, authorId: 'local' })));
-    const first = await store.readExternalHistory(context, { afterSeq: 0 });
+    const first = await readPage(store, context, { afterSeq: 0 });
     expect(first.messages.map((message) => message.seq)).toEqual([1, 2]);
     expect(first.hasNewer).toBe(true);
-    const second = await store.readExternalHistory(context, { afterSeq: first.throughSeq });
+    const second = await readPage(store, context, { afterSeq: first.throughSeq });
     expect(second.messages.map((message) => message.seq)).toEqual([3, 4]);
     expect(selectStudioPublicContext(history(2, text.repeat(3))).messages).toHaveLength(1);
   });
@@ -160,30 +140,29 @@ describe('external Studio membership and public ledger', () => {
   it('omits own incremental output without consuming the page limit or skipping another member', async () => {
     const messages = history(6).map((message) => ({ ...message, authorId: [2, 5].includes(message.seq) ? 'local' : 'chuan' }));
     const { store } = await create(messages);
-    const first = await store.readExternalHistory(context, { afterSeq: 0, limit: 1 });
+    const first = await readPage(store, context, { afterSeq: 0, limit: 1 });
     expect(first.messages.map((message) => message.seq)).toEqual([2]);
     expect(first).toMatchObject({ throughSeq: 4, latestSeq: 6, hasNewer: true, processedThroughSeq: 0 });
-    const second = await store.readExternalHistory(context, { afterSeq: first.throughSeq, limit: 1 });
+    const second = await readPage(store, context, { afterSeq: first.throughSeq, limit: 1 });
     expect(second.messages.map((message) => message.seq)).toEqual([5]);
     expect(second).toMatchObject({ throughSeq: 6, latestSeq: 6, hasNewer: false });
-    const other = await store.readExternalHistory({ ...context, partnerId: 'local' }, { afterSeq: 0 });
+    const other = await readPage(store, { ...context, partnerId: 'local' }, { afterSeq: 0 });
     expect(other.messages.map((message) => message.seq)).toEqual([1, 3, 4, 6]);
-    expect((await store.readExternalHistory(context)).messages).toEqual(messages);
-    expect((await store.readExternalHistory(context, { beforeSeq: 4 })).messages.map((message) => message.seq)).toEqual([1, 2, 3]);
+    expect((await readPage(store, context)).messages).toEqual(messages);
+    expect((await readPage(store, context, { beforeSeq: 4 })).messages.map((message) => message.seq)).toEqual([1, 2, 3]);
     expect((await store.getRoom(room.roomId))?.messages).toEqual(messages);
   });
 
-  it('advances empty/self-only scans safely, freezing acknowledgements before newer messages arrive', async () => {
+  it('advances empty/self-only scans safely, freezing the page before newer messages arrive', async () => {
     const { store, file } = await create(history(3));
-    const page = await store.readExternalHistory(context, { afterSeq: 0 });
+    const page = await readPage(store, context, { afterSeq: 0 });
     expect(page).toMatchObject({ messages: [], throughSeq: 3, latestSeq: 3, hasNewer: false, processedThroughSeq: 0 });
-    await store.appendExternalMessage({ ...context, partnerId: 'local' }, { requestId: 'other-new', content: '不能跳过' });
+    await store.publishUserMessage({ ...userMessage(), speakerQueue: ['local'] });
     const reopened = new StudioRoomStore(file);
-    expect(await reopened.acknowledgeExternalRead(context, page.readId)).toEqual({ processedThroughSeq: 3 });
-    const next = await reopened.readExternalHistory(context, { afterSeq: page.throughSeq });
+    const next = await readPage(reopened, context, { afterSeq: page.throughSeq });
     expect(next.messages.map((message) => message.seq)).toEqual([4]);
-    expect(await reopened.readExternalHistory(context, { afterSeq: 4 })).toMatchObject({ messages: [], throughSeq: 4, hasNewer: false });
-    expect(await reopened.readExternalHistory(context, { afterSeq: 1000 })).toMatchObject({ messages: [], throughSeq: 4 });
+    expect(await readPage(reopened, context, { afterSeq: 4 })).toMatchObject({ messages: [], throughSeq: 4, hasNewer: false });
+    expect(await readPage(reopened, context, { afterSeq: 1000 })).toMatchObject({ messages: [], throughSeq: 4 });
   });
 
   it('does not charge own messages against the increment character budget, including oversized own output', async () => {
@@ -191,49 +170,48 @@ describe('external Studio membership and public ledger', () => {
     const messages = history(5).map((message) => ({ ...message, authorId: [1, 3].includes(message.seq) ? 'chuan' : 'local',
       content: [1, 3].includes(message.seq) ? half.repeat(3) : half }));
     const { store } = await create(messages);
-    const first = await store.readExternalHistory(context, { afterSeq: 0 });
+    const first = await readPage(store, context, { afterSeq: 0 });
     expect(first.messages.map((message) => message.seq)).toEqual([2, 4]);
     expect(first).toMatchObject({ throughSeq: 4, hasNewer: true });
-    const second = await store.readExternalHistory(context, { afterSeq: first.throughSeq });
+    const second = await readPage(store, context, { afterSeq: first.throughSeq });
     expect(second.messages.map((message) => message.seq)).toEqual([5]);
   });
 
   it.each([{ afterSeq: -1 }, { afterSeq: 0, beforeSeq: 2 }, { beforeSeq: 0 }, { limit: 0 }, { limit: STUDIO_PUBLIC_HISTORY_BUDGET.maxMessages + 1 }])('rejects invalid pagination %j', async (request) => {
     const { store } = await create();
-    await expect(store.readExternalHistory(context, request)).rejects.toThrow('STUDIO_HISTORY_PAGE_INVALID');
+    await expect(readPage(store, context, request)).rejects.toThrow('STUDIO_HISTORY_PAGE_INVALID');
   });
 
   it('keeps archived history readable, forbids writes, and does not unarchive on membership changes', async () => {
     const { store } = await create(history(2));
     await store.syncRoom({ ...room, archived: true });
-    expect((await store.readExternalHistory(context)).messages).toHaveLength(2);
-    await expect(store.appendExternalMessage(context, { requestId: 'archive', content: '不应写入' })).rejects.toThrow('STUDIO_ROOM_ARCHIVED');
-    await expect(store.publishUserMessage(userMessage(), 'manual', ['chuan'])).rejects.toThrow('STUDIO_ROOM_ARCHIVED');
+    expect((await readPage(store, context)).messages).toHaveLength(2);
+    await expect(store.publishUserMessage(userMessage(), 'manual')).rejects.toThrow('STUDIO_ROOM_ARCHIVED');
     await store.applyProjectMemberships(room.projectId, [{ room }]);
     expect((await store.getRoom(room.roomId))?.metadata.archived).toBe(true);
     await store.syncRoom({ ...room, archived: false });
-    await expect(store.appendExternalMessage(context, { requestId: 'restored', content: '恢复后发言' })).resolves.toBeDefined();
+    await expect(store.publishUserMessage({ ...userMessage(), speakerQueue: ['chuan'] })).resolves.toBeDefined();
   });
 
   it('enforces mute and selected-partner rules', async () => {
     const { store } = await create();
     await store.setMuted(room.roomId, ['chuan']);
-    await expect(store.appendExternalMessage(context, { requestId: 'mute', content: '不能发' })).rejects.toThrow('STUDIO_PARTNER_MUTED');
+    await expect(store.publishUserMessage({ ...userMessage(), speakerQueue: ['chuan'] })).rejects.toThrow('STUDIO_ROUND_HAS_NO_SPEAKERS');
     await store.setMuted(room.roomId, []);
     await store.setSettings(room.roomId, { speakingMode: 'selected_partners', selectedPartnerIds: ['local'], discussionProtectionEnabled: false });
-    await expect(store.appendExternalMessage(context, { requestId: 'selected', content: '不能发' })).rejects.toThrow('STUDIO_PARTNER_NOT_SELECTED');
-    await expect(store.publishUserMessage(userMessage(), 'manual', ['chuan'])).rejects.toThrow('STUDIO_ROUND_HAS_NO_SPEAKERS');
+    await expect(store.publishUserMessage({ ...userMessage(), speakerQueue: ['chuan'] })).rejects.toThrow('STUDIO_ROUND_HAS_NO_SPEAKERS');
+    await expect(store.publishUserMessage(userMessage(), 'manual')).rejects.toThrow('STUDIO_ROUND_HAS_NO_SPEAKERS');
   });
 
-  it('restores membership and receipt state with project transaction snapshots and denies deleted rooms', async () => {
+  it('restores membership and history with project transaction snapshots and denies deleted rooms', async () => {
     const { store } = await create(history(2));
-    const read = await store.readExternalHistory(context);
+    const read = await readPage(store, context);
     const snapshots = await store.listProject(room.projectId);
     await store.applyProjectMemberships(room.projectId, [{ room: { ...room, memberIds: [] } }]);
     await store.restoreProject(room.projectId, snapshots);
-    expect(await store.acknowledgeExternalRead(context, read.readId)).toEqual({ processedThroughSeq: 2 });
+    expect(await readPage(store, context)).toEqual(read);
     await store.removeProject(room.projectId);
-    await expect(store.readExternalHistory(context)).rejects.toThrow('STUDIO_ROOM_NOT_FOUND');
+    await expect(readPage(store, context)).rejects.toThrow('STUDIO_ROOM_NOT_FOUND');
   });
 
   it('fails closed on corrupt persisted membership instead of resetting its generation', async () => {

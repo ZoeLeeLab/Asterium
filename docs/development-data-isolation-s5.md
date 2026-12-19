@@ -39,7 +39,7 @@
 | [伙伴接入](capabilities/entries/partners.md) | 保留既有来源 | `2b084045c0f923bba54127d0cb3366a730df55f5` |
 | [运行状态、项目与协作工具](capabilities/entries/runtime-tools.md) | 保留既有来源 | `a4a5ace1446b0a2601099cae337c21fbb56a8fb8` |
 | [外部伙伴群聊 MCP](capabilities/entries/studio-mcp.md) | 本轮核验绑定 | `89a6c2dfd803b470690f1a2993d8ba729e981dca` |
-| [星丛 Wake 通知与参考 SDK](capabilities/entries/studio-wake.md) | 本轮核验绑定 | `89a6c2dfd803b470690f1a2993d8ba729e981dca` |
+| 星丛 Wake 通知与参考 SDK（历史条目，已移除） | 本轮核验绑定 | `89a6c2dfd803b470690f1a2993d8ba729e981dca` |
 | [工作室与群聊](capabilities/entries/studio.md) | 本轮核验绑定 | `89a6c2dfd803b470690f1a2993d8ba729e981dca` |
 | [文件、命令与交付](capabilities/entries/workspace-tools.md) | 本轮核验绑定 | `89a6c2dfd803b470690f1a2993d8ba729e981dca` |
 

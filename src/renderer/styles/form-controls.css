@@ -70,7 +70,7 @@ input.switch-control[role='switch']:disabled { opacity: .5; cursor: default; }
 }
 
 :is(.form-section, .mcp-editor, .memory-editor, .api-site-fields, .automation-form,
-  .studio-mcp-settings, .studio-wake-settings, .security-settings-card, .general-settings-card) label,
+  .studio-mcp-settings, .security-settings-card, .general-settings-card) label,
 .modal-card .modal-field {
   font-size: var(--form-label-size);
   font-weight: 600;
@@ -80,7 +80,7 @@ input.switch-control[role='switch']:disabled { opacity: .5; cursor: default; }
 
 /* Explicitly exclude switches, native file pickers, sliders, hidden inputs and color controls. */
 :is(.form-section, .mcp-editor, .memory-editor, .api-site-fields, .automation-form,
-  .studio-mcp-settings, .studio-wake-settings, .security-settings-card, .appearance-fonts, .general-settings-card)
+  .studio-mcp-settings, .security-settings-card, .appearance-fonts, .general-settings-card)
   :is(input:not([type='checkbox'],[type='radio'],[type='range'],[type='file'],[type='hidden'],[type='color']), select),
 .modal-card .modal-field :is(input:not([type='checkbox'],[type='radio'],[type='range'],[type='file'],[type='hidden'],[type='color']), select) {
   min-width: 0;
@@ -112,7 +112,7 @@ input.switch-control[role='switch']:disabled { opacity: .5; cursor: default; }
 .form-section .managed-toggle > input { min-height: 0; }
 
 :is(.form-section, .mcp-editor, .memory-editor, .api-site-fields, .automation-form,
-  .studio-mcp-settings, .studio-wake-settings, .security-settings-card, .general-settings-card) small,
+  .studio-mcp-settings, .security-settings-card, .general-settings-card) small,
 .form-section > p, .mcp-editor > p, .modal-field small,
 .form-footer > p, .form-error, .modal-error {
   font-size: var(--form-help-size);

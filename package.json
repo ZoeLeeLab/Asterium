@@ -10,10 +10,8 @@
     "typecheck": "tsc --noEmit",
     "build:renderer": "vite build --config vite.renderer.config.ts --outDir ../../.vite/renderer-check",
     "build:group-bridge": "vite build --config vite.group-bridge.config.ts",
-    "build:studio-wake": "vite build --config vite.studio-wake.config.ts",
     "build:automation-adapter": "vite build --config vite.automation-adapter.config.ts",
     "test:automation-adapter": "node tests/automation-adapter-acceptance.mjs --mock",
-    "test:studio-wake-adapter": "node tests/studio-wake-adapter-acceptance.mjs --mock",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -44,7 +42,6 @@
   "dependencies": {
     "@aiden0z/pptx-renderer": "1.3.0",
     "@modelcontextprotocol/client": "2.3.1",
-    "@modelcontextprotocol/server": "2.3.1",
     "@tencent-connect/qqbot-nodejs": "1.1.0",
     "decode-named-character-reference": "1.3.0",
     "html-to-text": "10.0.1",

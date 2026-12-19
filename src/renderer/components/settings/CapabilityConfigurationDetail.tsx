@@ -3,7 +3,6 @@ import { SkillSettingsView } from '../extensions/SkillSettingsView';
 import type { Partner } from '../../types/domain';
 import type { CapabilityConfiguration } from './capabilityConfiguration';
 import { StudioMcpSettings } from './StudioMcpSettings';
-import { StudioWakeSettings } from './StudioWakeSettings';
 import { GroupBridgeSettings } from './GroupBridgeSettings';
 import { WebSearchSecurityView } from './WebSearchSecurityView';
 import { QQSettingsView } from './qq/QQSettingsView';
@@ -17,14 +16,9 @@ export function CapabilityConfigurationDetail({ configuration, partners, onDirty
 }) {
   if (configuration.kind === 'mcp') return <McpSettingsView partners={partners} onDirtyChange={onDirtyChange} initialSelection={configuration.selection} />;
   if (configuration.kind === 'skills') return <SkillSettingsView partners={partners} onDirtyChange={onDirtyChange} initialSelection={configuration.selection} />;
-  if (configuration.kind === 'studio-mcp') return window.asteriumGroupBridge || window.asteriumStudioMcp || window.asteriumStudioWake
+  if (configuration.kind === 'studio-mcp') return window.asteriumGroupBridge
     ? <div className="studio-capability-settings">
       <GroupBridgeSettings partners={partners} onDirtyChange={onDirtyChange} />
-      <details className="connection-legacy"><summary>旧群聊兼容</summary>
-      <p>仅供尚未切换新连接的群使用。这里没有单聊工具凭据，撤销旧群聊凭据不会撤销单聊工具。</p>
-      <StudioMcpSettings partners={partners} mode="legacy" onOpenService={() => onOpen?.({ kind: 'studio-service' })} />
-      <StudioWakeSettings partners={partners} />
-      </details>
     </div>
     : <p>请在星丛桌面应用中配置群聊连接。</p>;
   if (configuration.kind === 'partner-tools') return <StudioMcpSettings partners={partners} mode="single" onOpenService={() => onOpen?.({ kind: 'studio-service' })} />;

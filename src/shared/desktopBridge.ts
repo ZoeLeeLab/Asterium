@@ -395,7 +395,6 @@ export interface DesktopBridge {
   asteriumGroupBridge?: import('./groupBridge').GroupBridgeApi;
   asteriumPartnerTools?: import('./partnerTools').PartnerToolsApi;
   asteriumStudioMcp?: import('./studioMcp').AsteriumStudioMcpApi;
-  asteriumStudioWake?: import('./studioWakeControl').AsteriumStudioWakeApi;
   asteriumExtensions?: import('./apiExtensions').AsteriumExtensionsApi;
   asteriumPartnerDiary?: import('./partnerDiary').AsteriumPartnerDiaryApi;
   asteriumFeatherBox?: import('./featherBox').AsteriumFeatherBoxApi;

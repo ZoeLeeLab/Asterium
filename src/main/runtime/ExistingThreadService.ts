@@ -4,6 +4,7 @@ import type { ExistingThreadChangedEvent, ExistingThreadConnection, SendMessageR
 import { AGENT_PROTOCOL_VERSION, type ExistingThreadConnectionStatus, type ExistingThreadReplyEvent, type SendMessageCommand } from '../../shared/agentProtocol';
 import { DESKTOP_IPC as AGENT_IPC } from '../../shared/desktopIpc';
 import { CyberBossBridgeClient } from '../adapters/CyberBossBridgeClient';
+import type { CyberBossThreadChangedEvent } from '../adapters/cyberBossSseParser';
 import type { PartnerAdapter } from '../adapters/PartnerAdapter';
 import type { PartnerDiaryCatalog } from '../diary/PartnerDiaryCatalog';
 import type { PartnerDiaryScheduler } from '../diary/PartnerDiaryScheduler';
@@ -84,29 +85,40 @@ export function createExistingThreadService({
           serviceUrl: request.connection.serviceUrl,
           secret,
           initialLastEventId,
-          onLastEventId: (eventId) => { void bridgeCursors.set(cursorKey, eventId); },
         });
-        const session = await client.checkSession();
-        if (signal.aborted) throw new Error('EXISTING_THREAD_WATCH_ABORTED');
-        if (session.threadId && session.workspaceRoot && (session.threadId !== request.connection.threadId || session.workspaceRoot !== request.connection.workspaceRoot)) sendExistingThreadChanged(request.partnerId, {
-          threadId: session.threadId,
-          previousThreadId: session.threadId === request.connection.threadId ? undefined : request.connection.threadId,
-          workspaceRoot: session.workspaceRoot,
-          reason: 'session_sync',
-        });
-        void (async () => {
-          try {
-            for await (const incoming of client.events(signal)) {
-              if (incoming.event !== 'thread_changed') continue;
-              sendExistingThreadChanged(request.partnerId, incoming);
+        let { threadId, workspaceRoot } = request.connection;
+        return new Promise<ExistingThreadConnectionStatus>((resolve, reject) => {
+          // Subscribe first so a switch during the snapshot cannot fall into a gap.
+          // Keep the snapshot inside the stream's retry loop, including on startup.
+          const synchronize = async (change?: CyberBossThreadChangedEvent) => {
+            const session = await client.checkSession(false, signal);
+            if (signal.aborted) return;
+            if (session.threadId && session.workspaceRoot && (session.threadId !== threadId || session.workspaceRoot !== workspaceRoot)) {
+              sendExistingThreadChanged(request.partnerId, {
+                threadId: session.threadId,
+                previousThreadId: session.threadId === threadId ? undefined : threadId,
+                workspaceRoot: session.workspaceRoot,
+                reason: change?.threadId === session.threadId ? change.reason : 'session_sync',
+              });
+              threadId = session.threadId;
+              workspaceRoot = session.workspaceRoot;
             }
-          } catch {
-            // The next renderer watch or application restart will re-authenticate.
-          } finally {
-            existingThreadWatches.release(request.partnerId, signal);
-          }
-        })();
-        return existingThreadStatus(request.connection, session);
+            resolve(existingThreadStatus(request.connection, session));
+          };
+          void (async () => {
+            try {
+              for await (const event of client.events(signal, synchronize, synchronize)) {
+                if (signal.aborted) break;
+                void bridgeCursors.set(cursorKey, event.id);
+              }
+              reject(new Error('EXISTING_THREAD_WATCH_ABORTED'));
+            } catch (error) {
+              reject(error);
+            } finally {
+              existingThreadWatches.release(request.partnerId, signal);
+            }
+          })();
+        });
       });
     } catch (error) {
       if (error instanceof Error && error.message === 'EXISTING_THREAD_WATCH_ABORTED') return existingThreadStatus(request.connection, {});

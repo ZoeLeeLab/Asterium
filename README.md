@@ -144,6 +144,8 @@ API 伙伴提供 DeepSeek、Kimi、OpenAI、Anthropic 和硅基流动的预设�
 
 「设置 → 伙伴能力中心」是独立入口，单聊与工作室侧栏也可以直接打开。内置能力按本地伙伴、API 伙伴和接回伙伴展示，卡片说明工具名称、归属、使用条件和对话中的运行提示。接回伙伴只展示连接中可以确认的能力。
 
+接回伙伴的[群聊接入](docs/group-bridge.md)管理群消息与群历史查询。[单聊工具](docs/external-partner-tools.md)用于文件交付、委派和可选的自动化管理。两处独立授权。
+
 可配置能力分为 MCP、Skills、服务连接和网络配置。已添加的扩展以卡片展示，点击进入详情配置，再返回总览。API 伙伴的 MCP 与 Skills 在这里绑定；本地 CLI 及接回伙伴沿用各自宿主的扩展配置。详见 [MCP 与 Skills](docs/api-extensions-guide.md)。
 
 「服务连接 → 邮箱」支持 QQ／163 个人邮箱的只读查询和定时邮件提醒。每个邮箱独立设置，一位伙伴负责定时提醒，其他获授权伙伴仍可按需查信；选好接收窗口和时间并保存后生效，有新信才使用伙伴的模型额度。Codex、Claude Code 与直连伙伴为首批范围，真实邮箱及日常提醒仍待继续验收，见[邮箱使用说明](docs/mail-connections.md)与[实施记录](docs/mail-implementation.md)。

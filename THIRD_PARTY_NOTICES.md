@@ -73,13 +73,9 @@ The frozen NSIS 3.0.4.1 stock COPYING file is preserved in [third_party/installe
 
 Source archives, versions and remaining limits are recorded in [SOURCES.md](third_party/licenses/SOURCES.md). The collection preserves available notices; it does not imply every installer authorization issue is closed.
 
-## Standalone Wake SDK
+## MCP TypeScript client
 
-The standalone Studio Wake Adapter SDK bundles `zod` 4.5.4 (MIT, copyright Colin McDonnell). Its unchanged upstream license is emitted beside the SDK as `out/studio-wake-adapter/LICENSE-ZOD.txt` and must accompany that bundle.
-
-## MCP TypeScript client and server
-
-Asterium's API-partner MCP connections use `@modelcontextprotocol/client` 2.3.1; external group chat uses `@modelcontextprotocol/server` 2.3.1. Both use `@modelcontextprotocol/core` 2.3.1 from the [official TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk).
+Asterium's API-partner MCP connections use `@modelcontextprotocol/client` 2.3.1 and `@modelcontextprotocol/core` 2.3.1 from the [official TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk).
 
 Their identical, unmodified upstream license text is included at `third_party/mcp-client/2.3.1/LICENSE`. It describes the project's MIT/Apache-2.0 licensing transition and includes the applicable license texts. Asterium's connection manager and launch backend are separate application code.
 
