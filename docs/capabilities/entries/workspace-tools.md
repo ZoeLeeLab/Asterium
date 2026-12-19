@@ -79,6 +79,7 @@
     "tests/conversation-workspace-desktop-smoke.mjs",
     "tests/unit/codexThreadLifecycleService.test.ts",
     "tests/unit/codexThreadImport.test.ts",
+    "tests/codex-import-browser.mjs",
     "tests/unit/nativeSessionIpc.test.ts"
   ],
   "docs": [
@@ -95,7 +96,7 @@
     "docs/agent-ipc-final-service-verification-20261124.md",
     "docs/conversation-workspace-and-memory-details.md",
     "docs/releases/1.2.0-beta.1.md",
-    "docs/releases/1.2.0-beta.2.md"
+    "docs/releases/1.2.0-beta.3.md"
   ],
   "lastVerifiedCommit": "4c6cfcbd3fe742f9260e308963e5dc9e64ed8676"
 }
@@ -162,7 +163,7 @@ Windows 沙箱为实验能力；Full 使用 Native，普通审批不授予沙箱
 
 ## 2026-12-19 Codex 目录同步修复（本地候选）
 
-导入时的当前目录由 Main 从已有伙伴授权生成并原子写入；Renderer 不能通过导入或 checkpoint 伪造目录选择。旧导入保持其实际目录，后续显式切换仍检查运行锁、排队和目录版本。Codex 每轮执行 CWD、沙箱写入根及 runtime roots 使用同一来源，附加授权目录维持原约定。
+导入时的当前目录由 Main 从用户所选原生线程的当前 CWD 核验授权并原子写入；已有伙伴默认目录不变，仅在默认值为空时采用线程目录。Renderer 不能通过导入或 checkpoint 伪造目录选择。旧导入保持其实际目录，后续显式切换仍检查运行锁、排队和目录版本。Codex 每轮执行 CWD、沙箱写入根及 runtime roots 使用同一来源，附加授权目录维持原约定。
 
 Main 按当前伙伴的单聊绑定与原运行时查询元数据，不新增私有数据库读取。查询中的撤销或删除使迟到结果失效；未知、目录列表缺席和通信异常不作为删除证据。实现与合成测试范围见[本轮说明](../../conversation-workspace-and-memory-details.md)。本轮核验绑定已存在的代码基线 `4c6cfcbd3fe742f9260e308963e5dc9e64ed8676`；冻结候选构建与安装验收结果分别记录。
 

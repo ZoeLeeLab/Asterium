@@ -41,10 +41,36 @@ vi.mock('../../src/main/adapters/CodexCliAdapter', async importOriginal => ({
   getCodexThreadLifecyclesSafely: state.lifecycles, getImportedCodexThreadLifecycle: state.importedLifecycle, changeCodexThreadLifecycle: state.change,
   getBoundCodexThreadLifecycles: state.lifecycles,
 }));
-const channels = [DESKTOP_IPC.nativeSyncSingleBindings, DESKTOP_IPC.chooseCodexThreadDirectory, DESKTOP_IPC.confirmCodexThreadImport,
+const channels = [DESKTOP_IPC.nativeSyncSingleBindings, DESKTOP_IPC.chooseCodexThreadDirectory, DESKTOP_IPC.prepareCodexThreadImport, DESKTOP_IPC.confirmCodexThreadImport,
   DESKTOP_IPC.codexImportedWorkspaceStatus, DESKTOP_IPC.chooseCodexImportedDirectory, DESKTOP_IPC.readCodexHistory,
   DESKTOP_IPC.searchCodexHistory, DESKTOP_IPC.getLocalThreadLifecycles, DESKTOP_IPC.changeLocalThreadLifecycle];
 type Sender = EventEmitter & { send: ReturnType<typeof vi.fn> };
+
+it('prepares only the selected native CWD and adopts it for a partner without a default', async () => {
+  await withNative(async ({ invoke }) => {
+    await invoke(DESKTOP_IPC.conversationMigrateHistory, { profile: prepareSingleChatProfile(createInitialState()), conversations: [] });
+    await invoke(DESKTOP_IPC.savePartnerProfile, {
+      partnerId, publicIdentity: { displayName: '合成伙伴', mentionName: '合成', introduction: '', expertise: '' },
+      connectionSettings: { adapterType: 'codex_cli', location: 'local', sessionMode: 'new',
+        __studioRuntime: { persist: true, available: true, runtime: { kind: 'local', adapterType: 'codex_cli', workspaceGrantIds: [] } } },
+      sourceMode: 'local_cli', management: { memoryMode: 'self_managed', personality: false, userProfile: false },
+    });
+    state.choices.push(path.dirname(state.file));
+    const selected = await invoke<CodexThreadDirectoryPreview>(DESKTOP_IPC.chooseCodexThreadDirectory, { runtimeId: runtime().runtimeId });
+    const selectionId = selected.threads[0].selectionId;
+    await expect(invoke(DESKTOP_IPC.prepareCodexThreadImport, state.cwd)).rejects.toThrow('重新选择');
+    const grant = await invoke<{ grantId: string; displayPath: string }>(DESKTOP_IPC.prepareCodexThreadImport, selectionId);
+    await expect(invoke(DESKTOP_IPC.prepareCodexThreadImport, selectionId)).resolves.toEqual(grant);
+    expect(path.resolve(grant.displayPath)).toBe(path.resolve(state.cwd));
+    expect(await invoke(DESKTOP_IPC.getPartnerWorkspace, partnerId)).toMatchObject({ version: 0 });
+    const imported = await invoke<import('../../src/shared/codexThreadImport').CodexThreadImportResult>(DESKTOP_IPC.confirmCodexThreadImport, {
+      partnerId, selectionId, permissionMode: 'manual',
+    });
+    expect(imported).toMatchObject({ kind: 'conversation', conversation: { sessionId: threadId, workspaceBinding: { cwdGrantId: grant.grantId, directory: grant.displayPath } } });
+    expect(await invoke(DESKTOP_IPC.getPartnerWorkspace, partnerId)).toMatchObject({ cwd: grant });
+    expect(state.choices).toHaveLength(0);
+  });
+});
 
 it('opens a legacy import with its actual CWD and persists it without inheriting a partner default', async () => {
   await withNative(async ({ bindings, invoke }) => {
@@ -97,9 +123,9 @@ async function withNative(run: (fixture: {
   }
 }
 
-it('preserves caller checks for all nine channels before their existing parameter checks', async () => {
+it('preserves caller checks for all native channels before their parameter checks', async () => {
   await withNative(async ({ invoke }) => {
-    const failures = ['INVALID_SINGLE_BINDING_SYNC', 'CODEX_RUNTIME_SELECTION_REQUIRED', 'INVALID_CODEX_THREAD_IMPORT',
+    const failures = ['INVALID_SINGLE_BINDING_SYNC', 'CODEX_RUNTIME_SELECTION_REQUIRED', 'INVALID_CODEX_THREAD_IMPORT_SELECTION', 'INVALID_CODEX_THREAD_IMPORT',
       'INVALID_CODEX_IMPORTED_WORKSPACE', 'INVALID_CODEX_IMPORTED_WORKSPACE', 'INVALID_CODEX_HISTORY_REQUEST',
       'INVALID_CODEX_HISTORY_SEARCH', 'INVALID_LOCAL_THREAD_LIFECYCLE_REQUEST', 'INVALID_LOCAL_THREAD_LIFECYCLE_CHANGE_REQUEST'];
     for (const [index, channel] of channels.entries()) {
@@ -191,6 +217,7 @@ it('isolates searches and import selections by window and removes destroyed-wind
     const first = invoke(DESKTOP_IPC.searchCodexHistory, request); const failedFirst = expect(first).rejects.toMatchObject({ name: 'AbortError' });
     await vi.waitFor(() => expect(searches).toHaveLength(1));
     const other = Object.assign(new EventEmitter(), { send: vi.fn() }); switchWindow(other);
+    await expect(invoke(DESKTOP_IPC.prepareCodexThreadImport, selection.threads[0].selectionId)).rejects.toThrow('请重新选择 Codex 日期文件夹及线程。');
     await expect(invoke(DESKTOP_IPC.confirmCodexThreadImport, { partnerId, selectionId: selection.threads[0].selectionId, permissionMode: 'manual' })).rejects.toThrow('请重新选择 Codex 日期文件夹及线程。');
     const second = invoke(DESKTOP_IPC.searchCodexHistory, request); await vi.waitFor(() => expect(searches).toHaveLength(2)); expect(searches[0].signal.aborted).toBe(false);
     sender.emit('destroyed'); await failedFirst; expect(searches[1].signal.aborted).toBe(false); searches[1].finish(); await expect(second).resolves.toBe(searchPage);

@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
 import { PrototypeProvider } from '../../src/renderer/app/PrototypeProvider';
+import { STATE_KEY } from '../../src/renderer/app/persistence';
 import { AGENT_PROTOCOL_VERSION, COMMON_IMAGE_MIME_TYPES, MAX_MESSAGE_ATTACHMENT_BYTES, type RendererAgentEvent, type SendMessageCommand } from '../../src/shared/agentProtocol';
 
 describe('local Codex renderer flow', () => {
@@ -286,9 +287,9 @@ describe('local Codex renderer flow', () => {
     expect(screen.getByLabelText('引用 测试助手 的完整回复')).toBeInTheDocument();
   });
 
-  it('lets the user choose an existing Codex thread and imports it into a new chat window', async () => {
+  it.each([false, true])('imports a native Codex CWD with an existing partner default: %s', async (hasDefault) => {
     const sentCommands: SendMessageCommand[] = [];
-    let directoryAvailable = false;
+    let directoryAvailable = true;
     const chooseCodexThreadDirectory = vi.fn(async () => ({
       date: '2026-09-03', unavailableCount: 0, threads: [
         { selectionId: 'selection-imported', threadId: 'thread-imported', title: '已有研究线程',
@@ -301,7 +302,8 @@ describe('local Codex renderer flow', () => {
     const confirmCodexThreadImport = vi.fn(async (_selectionId: string, partnerId: string) => ({
       kind: 'conversation' as const,
       conversation: { id: 'conversation-imported', partnerId, title: '已有研究线程', messages: [],
-        updatedAt: '2026-09-11T12:00:00.000Z', sessionId: 'thread-imported', importedCodexThread: true },
+        updatedAt: '2026-09-11T12:00:00.000Z', sessionId: 'thread-imported', importedCodexThread: true,
+        workspaceBinding: { version: 0, cwdGrantId: 'grant-native-import', directory: 'K:\\qa\\thread-import' } },
     }));
     const chooseCodexImportedDirectory = vi.fn(async () => {
       directoryAvailable = true;
@@ -319,6 +321,7 @@ describe('local Codex renderer flow', () => {
       })),
       chooseCodexThreadDirectory,
       confirmCodexThreadImport,
+      prepareCodexThreadImport: vi.fn(async () => ({ grantId: 'grant-native-import', displayPath: 'K:\\qa\\thread-import' })),
       codexImportedWorkspaceStatus: vi.fn(async () => ({ directory: 'K:\\qa\\thread-import', available: directoryAvailable })),
       chooseCodexImportedDirectory,
       selectWorkspace: vi.fn(async () => ({ grantId: 'grant-partner', displayPath: 'J:\\qa\\partner-source' })),
@@ -344,8 +347,10 @@ describe('local Codex renderer flow', () => {
     fireEvent.click(desktopRuntime);
     expect(desktopRuntime).toHaveClass('active');
     fireEvent.click(screen.getByRole('button', { name: /选择 Codex 运行时 全局 npm CLI/ }));
-    fireEvent.click(screen.getByRole('button', { name: '导入配置来源' }));
-    expect(await screen.findByText('J:\\qa\\partner-source')).toBeInTheDocument();
+    if (hasDefault) {
+      fireEvent.click(screen.getByRole('button', { name: '导入配置来源' }));
+      expect(await screen.findByText('J:\\qa\\partner-source')).toBeInTheDocument();
+    }
     fireEvent.click(screen.getByRole('button', { name: '导入已有线程' }));
     const confirmSelection = await screen.findByRole('button', { name: '确认选择' });
     expect(confirmSelection).toBeDisabled();
@@ -356,15 +361,18 @@ describe('local Codex renderer flow', () => {
     expect(chooseCodexThreadDirectory).toHaveBeenCalledWith(expect.objectContaining({
       runtimeId: 'runtime-global', runtimeEnvironment: 'global_cli',
     }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '导入已有线程' })).not.toBeInTheDocument());
+    expect(window.asteriumAgents.prepareCodexThreadImport).toHaveBeenCalledTimes(hasDefault ? 0 : 1);
+    expect(window.asteriumAgents.selectWorkspace).toHaveBeenCalledTimes(hasDefault ? 1 : 0);
+    expect(screen.getByText(hasDefault ? 'J:\\qa\\partner-source' : 'K:\\qa\\thread-import')).toBeInTheDocument();
     expect(confirmCodexThreadImport).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText(/显示名称/), { target: { value: '续接伙伴' } });
     fireEvent.change(screen.getByLabelText('称呼或 @ 名称'), { target: { value: '续接伙伴' } });
     fireEvent.click(screen.getByRole('button', { name: '确认邀请本地伙伴' }));
-    const chooseDirectory = await screen.findByRole('button', { name: '重新选择目录' });
+    await screen.findByRole('textbox', { name: /给 续接伙伴 发送消息/ });
     expect(confirmCodexThreadImport).toHaveBeenCalledExactlyOnceWith('selection-imported', expect.any(String), 'manual');
-    expect(screen.getByRole('textbox', { name: '请先重新选择工作目录' })).toBeDisabled();
-    fireEvent.click(chooseDirectory);
-    await waitFor(() => expect(chooseCodexImportedDirectory).toHaveBeenCalledWith(expect.any(String), 'conversation-imported'));
+    expect(chooseCodexImportedDirectory).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem(STATE_KEY) ?? '{}').partners.find((p: { publicIdentity: { displayName: string } }) => p.publicIdentity.displayName === '续接伙伴')?.partnerRoot).toBe(hasDefault ? 'J:\\qa\\partner-source' : 'K:\\qa\\thread-import');
     const input = await screen.findByRole('textbox', { name: /给 续接伙伴 发送消息/ });
     fireEvent.change(input, { target: { value: '继续之前的话题' } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
@@ -377,7 +385,7 @@ describe('local Codex renderer flow', () => {
     expect(first).toMatchObject({ conversationId: 'conversation-imported', sessionId: 'thread-imported', content: { text: '继续之前的话题' } });
     expect(retried).toMatchObject({ conversationId: first.conversationId, sessionId: first.sessionId, messageId: first.messageId });
     expect(retried.clientMessageId).not.toBe(first.clientMessageId);
-    expect(window.asteriumAgents.sendLocalCliMessage).toHaveBeenCalledWith('codex_cli', expect.any(String), 'grant-partner', [], expect.any(Object), 'runtime-global', 'global_cli');
+    expect(window.asteriumAgents.sendLocalCliMessage).toHaveBeenCalledWith('codex_cli', expect.any(String), 'grant-native-import', [], expect.any(Object), 'runtime-global', 'global_cli');
   });
 
   it('connects an existing partner through CyberBoss, sends mixed attachments, and renders the bridged reply', async () => {

@@ -28,6 +28,25 @@ async function setup() {
 }
 
 describe('PartnerWorkspaceStore', () => {
+  it('adopts an imported CWD only when empty and preserves defaults and extra directories on later imports', async () => {
+    const fixture = await setup();
+    const changes = vi.fn();
+    fixture.store.subscribe(changes);
+    await fixture.store.ensure('partner-a', undefined, [fixture.extraAGrant.grantId]);
+    await fixture.store.setDefaultIfEmpty('partner-a', fixture.cwdGrant.grantId);
+    const adopted = await fixture.store.configuredState('partner-a');
+    expect(adopted).toMatchObject({ cwd: fixture.cwdGrant, version: 2, workspaces: [fixture.extraAGrant] });
+    const count = changes.mock.calls.length;
+    await fixture.store.setDefaultIfEmpty('partner-a', fixture.extraBGrant.grantId);
+    expect(await fixture.store.configuredState('partner-a')).toEqual(adopted);
+    expect(changes).toHaveBeenCalledTimes(count);
+    await fixture.store.sync('partner-a', fixture.extraBGrant.grantId, [fixture.extraAGrant.grantId]);
+    await fixture.store.setDefaultIfEmpty('partner-a', fixture.cwdGrant.grantId);
+    expect(await fixture.store.grantIds('partner-a')).toEqual({ cwdGrantId: fixture.extraBGrant.grantId, workspaceGrantIds: [fixture.extraAGrant.grantId] });
+    const restarted = new PartnerWorkspaceStore(path.join(fixture.root, 'conversation-workspaces.v1.json'), fixture.grants);
+    expect(await restarted.grantIds('partner-a')).toEqual(await fixture.store.grantIds('partner-a'));
+  });
+
   it('keeps the old class export as a compatibility alias', () => {
     expect(ConversationWorkspaceStore).toBe(PartnerWorkspaceStore);
   });

@@ -59,6 +59,7 @@
     "tests/unit/codexCliAdapter.test.ts",
     "tests/renderer/PartnerQuickCard.test.tsx",
     "tests/unit/codexThreadImport.test.ts",
+    "tests/codex-import-browser.mjs",
     "tests/unit/nativeCodexHistory.test.ts",
     "tests/renderer/SingleChatHistoryCutover.test.tsx",
     "tests/unit/apiAgentRuntime.test.ts",
@@ -112,7 +113,7 @@
     "docs/antigravity-acceptance.md",
     "docs/conversation-workspace-and-memory-details.md",
     "docs/releases/1.2.0-beta.1.md",
-    "docs/releases/1.2.0-beta.2.md"
+    "docs/releases/1.2.0-beta.3.md"
   ],
   "lastVerifiedCommit": "4c6cfcbd3fe742f9260e308963e5dc9e64ed8676"
 }
@@ -232,7 +233,7 @@ Antigravity 阶段 2 开发中：单聊附件支持官方协商图片块及文�
 
 ## 2026-12-19 Codex 目录同步修复（本地候选）
 
-新导入使用伙伴当前授权 CWD，旧导入保留真实执行目录；当前对话更换目录后以同一原生 ID 恢复。普通发送与计划继续显式传入同一目录，按 Main 已授权绑定查询线程状态，不再要求当前目录列表命中该线程。未知状态不触发本地记录删除。相关源码为 `src/main/conversation/CodexThreadLifecycleService.ts`；合成验证覆盖 `tests/unit/codexThreadLifecycleService.test.ts`、`tests/unit/codexThreadImport.test.ts`、`tests/unit/nativeSessionIpc.test.ts` 及现有适配器与界面测试。实际结果见[本轮说明](../../conversation-workspace-and-memory-details.md)。
+新导入沿用原线程当前 CWD；仅伙伴配置来源为空时自动采用该目录作为默认值，已有默认值不变。旧导入保留真实执行目录；当前对话更换目录后以同一原生 ID 恢复。普通发送与计划继续显式传入同一目录，按 Main 已授权绑定查询线程状态，不再要求当前目录列表命中该线程。未知状态不触发本地记录删除。相关源码为 `src/main/conversation/CodexThreadLifecycleService.ts`；合成验证覆盖 `tests/unit/codexThreadLifecycleService.test.ts`、`tests/unit/codexThreadImport.test.ts`、`tests/unit/nativeSessionIpc.test.ts` 及现有适配器与界面测试。实际结果见[本轮说明](../../conversation-workspace-and-memory-details.md)。
 
 本轮核验绑定已存在的代码基线 `4c6cfcbd3fe742f9260e308963e5dc9e64ed8676`，相关实现与测试文件已对照通过检查的源码快照核对。冻结候选的完整检查及安装结果另行记录；不把合成测试标为真实模型及安装包已通过。CC 与 Antigravity 的接入不变。
 

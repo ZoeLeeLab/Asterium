@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { stat } from 'node:fs/promises';
-import type { ChangeLocalThreadLifecycleRequest, CodexRuntimeInfo, LocalThreadLifecycleRequest, NativeThreadLifecycleResult } from '../../shared/agentProtocol';
+import type { ChangeLocalThreadLifecycleRequest, CodexRuntimeInfo, LocalThreadLifecycleRequest, NativeThreadLifecycleResult, WorkspaceGrant } from '../../shared/agentProtocol';
 import type { CodexThreadDirectoryPreview, CodexThreadImportPreview, CodexThreadImportResult, ImportedCodexWorkspace } from '../../shared/codexThreadImport';
 import type { NativeThreadBinding } from '../../shared/studioRuntime';
 import { DESKTOP_IPC as AGENT_IPC } from '../../shared/desktopIpc';
@@ -62,9 +62,9 @@ export function registerNativeSingleBindingIpc(
 }
 
 interface NativeSessionImportDependencies extends Pick<NativeRuntimeResolvers, 'importedCodexBinding'> {
-  partnerWorkspaces: Pick<PartnerWorkspaceStore, 'grantIds'>;
+  partnerWorkspaces: Pick<PartnerWorkspaceStore, 'ensure' | 'setDefaultIfEmpty'>;
   conversationWorkspaces?: import('../conversation/ConversationWorkspaceService').ConversationWorkspaceService;
-  workspaceGrants?: Pick<import('../security/WorkspaceGrantStore').WorkspaceGrantStore, 'add'>;
+  workspaceGrants?: Pick<import('../security/WorkspaceGrantStore').WorkspaceGrantStore, 'add' | 'deleteMany'>;
   nativeBindings: Pick<NativeThreadBindingStore, 'reserveCodexImport' | 'activate' | 'updateImportedCodexDirectory'>;
   singleChatHistory: Pick<SingleChatHistoryStore, 'readMetadata' | 'createImportedCodexConversation'>;
   conversationDeletions: Pick<ConversationDeletionService, 'isDeleted'>;
@@ -85,6 +85,7 @@ export function registerNativeSessionImportIpc(
     file: string;
     preview: CodexThreadImportPreview;
     canonicalDirectory?: string;
+    workspaceGrant?: WorkspaceGrant;
   };
   const codexImportSelections = new WeakMap<Electron.WebContents, {
     runtime: CodexRuntimeInfo;
@@ -151,16 +152,10 @@ export function registerNativeSessionImportIpc(
     return { date: directory.date, threads, unavailableCount: directory.unavailableCount + threadIds.length - entries.size };
   });
 
-  ipcMain.handle(AGENT_IPC.confirmCodexThreadImport, async (event, value: unknown): Promise<CodexThreadImportResult> => {
-    requireSender(event);
-    if (!isRecord(value) || typeof value.selectionId !== 'string' || typeof value.partnerId !== 'string'
-      || (value.permissionMode !== 'read_only' && value.permissionMode !== 'manual' && value.permissionMode !== 'automatic' && value.permissionMode !== 'full')) throw new Error('INVALID_CODEX_THREAD_IMPORT');
-    const batch = codexImportSelections.get(event.sender);
-    const selection = batch?.entries.get(value.selectionId);
+  async function selectedCodexThread(sender: Electron.WebContents, selectionId: string) {
+    const batch = codexImportSelections.get(sender);
+    const selection = batch?.entries.get(selectionId);
     if (!batch || !selection) throw new Error('请重新选择 Codex 日期文件夹及线程。');
-    const partner = studioRuntimeCatalog.partner(value.partnerId);
-    if (!partner?.available || partner.runtime.kind !== 'local' || partner.runtime.adapterType !== 'codex_cli'
-      || !await partnerProfiles.runtimeProfile(value.partnerId)) throw new Error('请先保存本地 Codex 伙伴。');
     const { runtime } = batch;
     const { preview } = selection;
     const current = await readCodexThreadMetadata(runtime.executablePath, os.homedir(), preview.threadId);
@@ -171,6 +166,44 @@ export function registerNativeSessionImportIpc(
       || (canonicalDirectory && (!selection.canonicalDirectory || !sameCodexPath(canonicalDirectory, selection.canonicalDirectory)))) {
       throw new Error('原线程的目录已变化，请重新选择并确认。');
     }
+    return { runtime, selection, canonicalDirectory };
+  }
+
+  async function selectedWorkspace(selection: CodexImportSelection, directory: string | undefined) {
+    if (!directory) throw new Error('原线程的工作目录不可访问；请恢复该目录后重新选择线程。');
+    if (!workspaceGrants || !conversationWorkspaces) throw new Error('WORKSPACE_GRANT_REQUIRED');
+    if (selection.workspaceGrant) {
+      if (!sameCodexPath(await conversationWorkspaces.directory(selection.workspaceGrant.grantId), directory)) throw new Error('原线程的目录已变化，请重新选择并确认。');
+      return selection.workspaceGrant;
+    }
+    const grant = await workspaceGrants.add(directory);
+    try {
+      if (!sameCodexPath(await conversationWorkspaces.directory(grant.grantId), directory)) throw new Error('原线程的目录已变化，请重新选择并确认。');
+      selection.workspaceGrant = grant;
+      return grant;
+    } catch (error) {
+      await workspaceGrants.deleteMany([grant.grantId]);
+      throw error;
+    }
+  }
+
+  // The renderer supplies an opaque selection, never a path to grant.
+  ipcMain.handle(AGENT_IPC.prepareCodexThreadImport, async (event, value: unknown): Promise<WorkspaceGrant> => {
+    requireSender(event);
+    if (typeof value !== 'string' || !value) throw new Error('INVALID_CODEX_THREAD_IMPORT_SELECTION');
+    const { selection, canonicalDirectory } = await selectedCodexThread(event.sender, value);
+    return selectedWorkspace(selection, canonicalDirectory);
+  });
+
+  ipcMain.handle(AGENT_IPC.confirmCodexThreadImport, async (event, value: unknown): Promise<CodexThreadImportResult> => {
+    requireSender(event);
+    if (!isRecord(value) || typeof value.selectionId !== 'string' || typeof value.partnerId !== 'string'
+      || (value.permissionMode !== 'read_only' && value.permissionMode !== 'manual' && value.permissionMode !== 'automatic' && value.permissionMode !== 'full')) throw new Error('INVALID_CODEX_THREAD_IMPORT');
+    const { runtime, selection, canonicalDirectory } = await selectedCodexThread(event.sender, value.selectionId);
+    const partner = studioRuntimeCatalog.partner(value.partnerId);
+    if (!partner?.available || partner.runtime.kind !== 'local' || partner.runtime.adapterType !== 'codex_cli'
+      || !await partnerProfiles.runtimeProfile(value.partnerId)) throw new Error('请先保存本地 Codex 伙伴。');
+    const { preview } = selection;
     const binding = await nativeBindings.reserveCodexImport(value.partnerId, preview.threadId, {
       originalCwd: preview.cwd, directory: preview.cwd, canonicalDirectory: selection.canonicalDirectory, runtimeId: runtime.runtimeId,
       runtimeEnvironment: runtime.environment, codexHome: runtime.codexHome,
@@ -186,15 +219,19 @@ export function registerNativeSessionImportIpc(
     if (binding.partnerId !== value.partnerId || !binding.importedCodexWorkspace) {
       return { kind: 'bound_elsewhere', scope: binding.scope };
     }
-    const cwdGrantId = (await partnerWorkspaces.grantIds(value.partnerId))?.cwdGrantId ?? partner.runtime.partnerRootGrantId;
-    if (!cwdGrantId || !conversationWorkspaces) throw new Error('PARTNER_ROOT_GRANT_REQUIRED');
-    const directory = await conversationWorkspaces.directory(cwdGrantId);
+    // An import owns the native thread's CWD, independently of partner defaults.
+    // Missing native directories stay explicit and can be changed in the chat.
+    const grant = canonicalDirectory ? await selectedWorkspace(selection, canonicalDirectory) : undefined;
     const metadata = await singleChatHistory.createImportedCodexConversation({
       id: binding.conversationId, partnerId: binding.partnerId, sessionId: preview.threadId,
       title: preview.title, updatedAt: new Date().toISOString(), importedCodexThread: true,
       nativeThreadState: 'active', permissionMode: value.permissionMode, planMode: 'default',
-      workspaceBinding: { version: 0, cwdGrantId, directory },
+      workspaceBinding: { version: 0, ...(grant ? { cwdGrantId: grant.grantId } : {}), directory: canonicalDirectory ?? preview.cwd },
     });
+    if (grant) {
+      await partnerWorkspaces.ensure(value.partnerId, partner.runtime.partnerRootGrantId, partner.runtime.workspaceGrantIds);
+      await partnerWorkspaces.setDefaultIfEmpty(value.partnerId, grant.grantId);
+    }
     await nativeBindings.activate(binding.bindingId, preview.threadId);
     return { kind: 'conversation', conversation: { ...metadata, messages: [] } };
   });

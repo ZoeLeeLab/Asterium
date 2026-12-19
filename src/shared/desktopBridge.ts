@@ -141,6 +141,7 @@ export interface AsteriumAgentsApi {
   searchCodexHistory?: (request: import('./codexHistory').CodexHistorySearchRequest) => Promise<import('./codexHistory').CodexHistorySearchPage>;
   readCodexHistory?: (request: import('./codexHistory').CodexHistoryRequest) => Promise<import('./codexHistory').CodexHistoryPage>;
   chooseCodexThreadDirectory?: (request: import('./codexThreadImport').CodexThreadDirectoryRequest) => Promise<import('./codexThreadImport').CodexThreadDirectoryPreview | null>;
+  prepareCodexThreadImport?: (selectionId: string) => Promise<WorkspaceGrant>;
   confirmCodexThreadImport?: (selectionId: string, partnerId: string, permissionMode: PermissionMode) => Promise<import('./codexThreadImport').CodexThreadImportResult>;
   codexImportedWorkspaceStatus?: (partnerId: string, conversationId: string) => Promise<import('./codexThreadImport').CodexImportedWorkspaceStatus>;
   chooseCodexImportedDirectory?: (partnerId: string, conversationId: string) => Promise<import('./codexThreadImport').CodexImportedWorkspaceStatus | null>;

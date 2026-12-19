@@ -148,6 +148,7 @@ contextBridge.exposeInMainWorld('asteriumAgents', {
   searchCodexHistory: (request: import('../shared/codexHistory').CodexHistorySearchRequest): Promise<import('../shared/codexHistory').CodexHistorySearchPage> => ipcRenderer.invoke(AGENT_IPC.searchCodexHistory, request),
   readCodexHistory: (request: import('../shared/codexHistory').CodexHistoryRequest): Promise<import('../shared/codexHistory').CodexHistoryPage> => ipcRenderer.invoke(AGENT_IPC.readCodexHistory, request),
   chooseCodexThreadDirectory: (request: import('../shared/codexThreadImport').CodexThreadDirectoryRequest) => ipcRenderer.invoke(AGENT_IPC.chooseCodexThreadDirectory, request),
+  prepareCodexThreadImport: (selectionId: string) => ipcRenderer.invoke(AGENT_IPC.prepareCodexThreadImport, selectionId),
   confirmCodexThreadImport: (selectionId: string, partnerId: string, permissionMode: import('../shared/agentProtocol').PermissionMode) => ipcRenderer.invoke(AGENT_IPC.confirmCodexThreadImport, { selectionId, partnerId, permissionMode }),
   codexImportedWorkspaceStatus: (partnerId: string, conversationId: string) => ipcRenderer.invoke(AGENT_IPC.codexImportedWorkspaceStatus, { partnerId, conversationId }),
   chooseCodexImportedDirectory: (partnerId: string, conversationId: string) => ipcRenderer.invoke(AGENT_IPC.chooseCodexImportedDirectory, { partnerId, conversationId }),

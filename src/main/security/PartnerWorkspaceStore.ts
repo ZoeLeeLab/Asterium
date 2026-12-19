@@ -74,6 +74,25 @@ export class PartnerWorkspaceStore {
     if (created) await this.notify(partnerId);
   }
 
+  /** Adopt an imported CWD only while the configured default is empty. */
+  async setDefaultIfEmpty(partnerId: string, cwdGrantId: string) {
+    await this.assertGrantIdsAllowed([cwdGrantId]);
+    let changed = false;
+    await this.mutate(async () => {
+      const data = await this.readUnlocked();
+      const current = data.partners[partnerId];
+      if (!current || current.cwdGrantId) return;
+      data.partners[partnerId] = {
+        ...current, cwdGrantId,
+        manualWorkspaceGrantIds: current.manualWorkspaceGrantIds.filter(id => id !== cwdGrantId),
+        version: current.version + 1, updatedAt: new Date().toISOString(),
+      };
+      await this.writeUnlocked(data);
+      changed = true;
+    });
+    if (changed) await this.notify(partnerId);
+  }
+
   /** Replace a partner's configured CWD and extra grants without touching the external folders. */
   async sync(partnerId: string, cwdGrantId: string | undefined, workspaceGrantIds: string[], expectedVersion?: number) {
     await this.assertGrantIdsAllowed([cwdGrantId, ...workspaceGrantIds]);
