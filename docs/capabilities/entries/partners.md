@@ -53,7 +53,21 @@
     "src/main/runtime/MessageRuntime.ts",
     "src/renderer/components/ui/ConversationWorkspacePicker.tsx",
     "src/main/conversation/CodexThreadLifecycleService.ts",
-    "src/main/adapters/codexSessionFile.ts"
+    "src/main/adapters/codexSessionFile.ts",
+    "src/main/conversation/NativeSessionImportService.ts",
+    "src/main/ipc/nativeConversationImportIpc.ts",
+    "src/shared/nativeSessionImport.ts",
+    "src/main/conversation/CodexRegenerationService.ts",
+    "src/main/adapters/CodexRegenerationNative.ts",
+    "src/renderer/app/importedCodexRegeneration.ts",
+    "src/main/conversation/ClaudeRegenerationService.ts",
+    "src/main/adapters/ClaudeRegenerationNative.ts",
+    "src/renderer/app/claudeRegeneration.ts",
+    "src/renderer/app/feedbackPresentation.ts",
+    "src/renderer/app/useFeedbackState.ts",
+    "src/renderer/styles/feedback.css",
+    "src/renderer/components/chat/runtimeOperationLabel.ts",
+    "src/renderer/components/chat/toolPresentation.ts"
   ],
   "tests": [
     "tests/unit/codexCliAdapter.test.ts",
@@ -96,7 +110,21 @@
     "tests/renderer/WorkspaceSwitchFlow.test.tsx",
     "tests/conversation-workspace-desktop-smoke.mjs",
     "tests/unit/codexThreadLifecycleService.test.ts",
-    "tests/unit/nativeSessionIpc.test.ts"
+    "tests/unit/nativeSessionIpc.test.ts",
+    "tests/unit/nativeConversationImport.test.ts",
+    "tests/native-import-browser.mjs",
+    "tests/unit/codexRegenerationService.test.ts",
+    "tests/unit/codexRegenerationNative.test.ts",
+    "tests/renderer/ImportedCodexRegeneration.test.tsx",
+    "tests/codex-regeneration-native.mjs",
+    "tests/codex-regeneration-browser.mjs",
+    "tests/unit/claudeRegenerationService.test.ts",
+    "tests/unit/claudeRegenerationNative.test.ts",
+    "tests/renderer/ClaudeChatFlow.test.tsx",
+    "tests/claude-regeneration-native.mjs",
+    "tests/claude-regeneration-browser.mjs",
+    "tests/renderer/FeedbackPresentation.test.tsx",
+    "tests/renderer/RuntimeOperationWording.test.tsx"
   ],
   "docs": [
     "docs/capabilities/schema.md",
@@ -113,11 +141,16 @@
     "docs/antigravity-acceptance.md",
     "docs/conversation-workspace-and-memory-details.md",
     "docs/releases/1.2.0-beta.1.md",
-    "docs/releases/1.2.0-beta.3.md"
+    "docs/releases/1.2.0-beta.3.md",
+    "docs/claude-native-regeneration.md",
+    "docs/releases/1.2.0-beta.4.md",
+    "docs/ui-guidelines.md"
   ],
-  "lastVerifiedCommit": "362cc6323655fa5859514d25bfd151282d10edab"
+  "lastVerifiedCommit": "b06b87164559f13a19ccfcdad01dd5f35768291c"
 }
 ---
+
+当前核验基线为 `b06b87164559f13a19ccfcdad01dd5f35768291c`（v1.2.0-beta.4）。本轮导入、CWD、原生重答、Runtime 与提示颜色代码已提交并检查；下文早期“未提交”及旧测试统计保留阶段来源，不表示当前仍未提交。源码检查、打包应用、安装器与用户安装验收各自记录，公开版本仍为 v1.1.0-beta.1。
 
 伙伴接入的当前代码入口、测试和权限边界见以上元数据。
 
