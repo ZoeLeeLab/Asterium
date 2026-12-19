@@ -98,7 +98,7 @@
     "docs/releases/1.2.0-beta.1.md",
     "docs/releases/1.2.0-beta.3.md"
   ],
-  "lastVerifiedCommit": "4c6cfcbd3fe742f9260e308963e5dc9e64ed8676"
+  "lastVerifiedCommit": "362cc6323655fa5859514d25bfd151282d10edab"
 }
 ---
 
