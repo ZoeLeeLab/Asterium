@@ -147,7 +147,7 @@
     "docs/releases/1.2.0-beta.4.md",
     "docs/ui-guidelines.md"
   ],
-  "lastVerifiedCommit": "b06b87164559f13a19ccfcdad01dd5f35768291c"
+  "lastVerifiedCommit": "0f80d04e8a5081584259900ac50253ab73b0e5e5"
 }
 ---
 
@@ -294,3 +294,9 @@ Codex 导入对话补齐现有重答及编辑重答入口，按官方原生轮�
 新增代码 `src/main/conversation/CodexRegenerationService.ts`、`src/main/adapters/CodexRegenerationNative.ts` 与 `src/renderer/app/importedCodexRegeneration.ts`；对应单元、Main IPC、Renderer、6 组浏览器和两个官方 CLI 的合成服务验收见[本轮说明](../../conversation-workspace-and-memory-details.md#导入-codex-的原生重答未提交源码)。结构化核验仍绑定原存在提交，不将未提交的新实现计入旧候选；获得提交授权后单独绑定本轮代码。
 
 CC 原生重答由 `ClaudeRegenerationService`、`ClaudeRegenerationNative`、现有 CLI Transport 和现有运行钩子承接。源会话只读、原生切点防止丢弃其他轮次，失败／取消恢复旧绑定，重启只补写已完成结果。普通和导入入口、引用／图片、压缩后恢复及真实官方 CLI 合成服务的范围见[验证记录](../../claude-native-regeneration.md#验证范围)；本轮源码未提交，不把上述代码追溯到结构化旧基线。
+
+## v1.3.0-beta.2 接回伙伴
+
+「接回现有伙伴」仅列出 CyberBoss（服务器版）、RikkaHub 和 Operit。原版 CyberBoss 需先在服务器端配置星丛桥接接口。重连时核对宿主当前线程，避免沿用过期的监听绑定。
+
+本轮核验基线为 `0f80d04e8a5081584259900ac50253ab73b0e5e5`。接回入口、工具和线程恢复等相关回归通过 12 个测试文件共 114 项，合成单聊工具及群聊桥页面已在深浅主题下检查。实际宿主连接、安装和升级体验需单独验收。

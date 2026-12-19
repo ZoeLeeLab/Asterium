@@ -69,9 +69,10 @@
     "docs/group-connection-ui.md",
     "docs/external-partner-continuity.md",
     "docs/external-partner-tools.md",
-    "docs/releases/1.3.0-beta.1.md"
+    "docs/releases/1.3.0-beta.1.md",
+    "docs/releases/1.3.0-beta.2.md"
   ],
-  "lastVerifiedCommit": "2e3df07c336981777986f12bf6ec51e02076024f"
+  "lastVerifiedCommit": "0f80d04e8a5081584259900ac50253ab73b0e5e5"
 }
 ---
 
@@ -141,3 +142,9 @@ lastVerifiedCommit 保留原已提交基线，不代表本轮未提交实现已�
 ## Beta.14 界面核验
 
 本条最新绑定已存在代码提交 `b750d939e44f58835af78413c4bd6a21f3498ebf`。提交后类型检查与 4 文件、49 项界面回归通过；已检查浅深色、2560／1200 宽度、凭据用途隔离、服务页返回来源、草稿保留与取消确认。没有修改主进程、Preload、协议、监听或服务器配置。完整冻结源码检查、打包应用、安装器及用户安装验收另行记录，不将上一版候选的安装验收自动归到本次。
+
+## v1.3.0-beta.2 接回伙伴
+
+群聊接入只保留群聊桥，单聊工具单独配置。旧群聊 MCP 和 Wake 已移除。旧凭据不自动转成新群聊授权。详见[升级说明](../../releases/1.3.0-beta.2.md)。
+
+本轮核验基线为 `0f80d04e8a5081584259900ac50253ab73b0e5e5`。接回入口、工具和线程恢复等相关回归通过 12 个测试文件共 114 项，合成单聊工具及群聊桥页面已在深浅主题下检查。实际宿主连接、安装和升级体验需单独验收。
