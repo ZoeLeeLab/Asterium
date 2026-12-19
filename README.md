@@ -26,7 +26,7 @@
 
 [下载 v1.2.0-beta.4](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.2.0-beta.4) · [本次更新](docs/releases/1.2.0-beta.4.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
 
-当前源码为 `v1.3.0-beta.1`，新增接回伙伴单聊工具连续使用、可选自动配对、新群桥日常查询与连接恢复接口，正在进行本地候选验收，尚未发布到 GitHub。说明见[本轮更新](docs/releases/1.3.0-beta.1.md)。上方公开下载仍为 `v1.2.0-beta.4`，其范围与验证边界见[已发布说明](docs/releases/1.2.0-beta.4.md)。
+当前源码为 `v1.3.0-beta.2`，改进接回伙伴的线程同步，移除旧群聊 MCP 和 Wake，自动化管理迁至单聊工具。新群聊桥继续负责群聊接入。当前进行本地候选验收，尚未发布到 GitHub。说明见[本轮更新](docs/releases/1.3.0-beta.2.md)。上方公开下载仍为 `v1.2.0-beta.4`，其范围与验证边界见[已发布说明](docs/releases/1.2.0-beta.4.md)。
 
 星丛是一款面向长期 AI 伙伴与多 Agent 协作的 Windows 桌面应用。
 
@@ -94,7 +94,7 @@ API 伙伴提供 DeepSeek、Kimi、OpenAI、Anthropic 和硅基流动的预设�
 
 「邀请本地伙伴」也支持官方 Google Antigravity CLI 的 ACP 接入。检测或选择 `agy` 并完成官方登录后，可在星丛收发消息与附件、处理原生审批和提问、选择模型与思考强度，并接回官方会话。账号、规则、MCP 与 Skills 继续由官方 CLI 管理；具体能力以当前 CLI、账号和协商结果为准。星丛不捆绑官方 CLI。使用与限制见 [Antigravity 本地伙伴](docs/capabilities/entries/partners.md#antigravity-本地文字伙伴)及[原生会话交互](docs/antigravity-session-interactions.md)。
 
-接回已有线程时，可选择 CyberBoss，或试用 RikkaHub、Operit 的单聊文字连接。各接入方式的设置与能力范围见 [伙伴连接说明](docs/capabilities/entries/partners.md)。RikkaHub、Operit 的首轮范围是原对话的双向文字，图片、文件、群聊等功能需分别确认支持情况。
+接回已有线程时，可选择 CyberBoss（服务器版）、RikkaHub 或 Operit。请先在服务器端为 CyberBoss 配置星丛桥接接口，原版 CyberBoss 无法直接连接。各接入方式的设置与能力范围见 [伙伴连接说明](docs/capabilities/entries/partners.md)。RikkaHub、Operit 的首轮范围是原对话的双向文字，图片、文件、群聊等功能需分别确认支持情况。
 
 ### ✦ 保持单独交流
 

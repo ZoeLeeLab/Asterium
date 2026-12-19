@@ -373,7 +373,7 @@ describe('SettingsPage partner workflows', () => {
     expect(deleteWebSearchCredential).toHaveBeenCalledTimes(1);
   });
 
-  it('distinguishes CyberBoss server and local connection forms without guessing a local bridge', () => {
+  it('only offers supported services and explains the CyberBoss server prerequisite', () => {
     renderSettings();
     fireEvent.click(screen.getByRole('button', { name: '新增伙伴' }));
     const serviceType = screen.getByLabelText('服务类型');
@@ -381,13 +381,18 @@ describe('SettingsPage partner workflows', () => {
     expect(screen.getByLabelText('服务地址')).toHaveValue('');
     expect(screen.getByLabelText('当前线程 ID')).toBeInTheDocument();
 
-    fireEvent.change(serviceType, { target: { value: 'cyberboss_local' } });
-    expect(screen.getByText('本地版暂不能直接套用服务器版连接')).toBeInTheDocument();
-    expect(screen.queryByLabelText('服务地址')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('当前线程 ID')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '测试真实连接' })).not.toBeInTheDocument();
-
-    fireEvent.change(serviceType, { target: { value: 'cyberboss_server' } });
+    expect(within(serviceType).getAllByRole('option').map(option => option.textContent)).toEqual([
+      'CyberBoss（服务器版）', 'RikkaHub', 'Operit',
+    ]);
+    expect(screen.getByText(/配置星丛桥接接口/)).toBeInTheDocument();
+    for (const provider of ['rikkahub', 'operit']) {
+      fireEvent.change(screen.getByLabelText('服务类型'), { target: { value: provider } });
+      expect(screen.queryByText(/配置星丛桥接接口/)).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Web 服务地址')).toBeInTheDocument();
+      expect(screen.queryByLabelText('当前线程 ID')).not.toBeInTheDocument();
+    }
+    fireEvent.change(screen.getByLabelText('服务类型'), { target: { value: 'cyberboss_server' } });
+    expect(screen.getByText(/配置星丛桥接接口/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '测试真实连接' })).toBeInTheDocument();
   });
 

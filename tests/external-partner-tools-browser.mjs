@@ -42,8 +42,27 @@ await runAutoTest(async () => {
       await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/#/chat`);
       await page.getByRole('button', { name: '伙伴能力中心', exact: true }).click();
       await page.getByRole('button', { name: '伙伴管理', exact: true }).click();
+      await page.getByRole('button', { name: '新增伙伴', exact: true }).click();
+      const services = page.getByRole('combobox', { name: '服务类型' });
+      await services.waitFor();
+      assert.deepEqual(await services.locator('option').allTextContents(), ['CyberBoss（服务器版）', 'RikkaHub', 'Operit']);
+      const note = page.getByText(/配置星丛桥接接口/);
+      await note.waitFor();
+      await page.screenshot({ path: path.join(evidence, mode + '-services.png') });
+      for (const provider of ['rikkahub', 'operit']) {
+        await services.selectOption(provider);
+        await page.getByLabel('Web 服务地址', { exact: true }).waitFor();
+        assert.equal(await note.count(), 0);
+      }
+      await services.selectOption('cyberboss_server');
+      await note.waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false);
       await page.getByRole('button', { name: /合成伙伴/ }).first().click();
-      await page.getByRole('button', { name: '连接单聊工具', exact: true }).waitFor();
+      const discard = page.getByRole('button', { name: '放弃修改', exact: true });
+      const pair = page.getByRole('button', { name: '连接单聊工具', exact: true });
+      await discard.or(pair).first().waitFor();
+      if (await discard.isVisible()) await discard.click();
+      await pair.waitFor();
       assert.deepEqual(await page.evaluate(() => window.fixturePairCalls), []);
       await page.getByRole('button', { name: '连接单聊工具', exact: true }).click();
       await page.getByText('工具已配对', { exact: true }).waitFor();
