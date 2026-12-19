@@ -1104,7 +1104,7 @@ export function SettingsPage() {
                 <small>{thread.updatedAt ? '最后更新 ' + new Date(thread.updatedAt).toLocaleString('zh-CN') : '更新时间未知'}</small>
                 <small className="codex-import-cwd" title={thread.cwd}>{thread.cwd}</small>
                 {thread.currentRecord && <small>将续接 Codex 当前记录{thread.currentRecord.date ? `（${thread.currentRecord.date}）` : ''}</small>}
-                {!thread.directoryAvailable && <small className="codex-import-warning">原目录不可访问，打开后可重新选择。</small>}
+                {!thread.directoryAvailable && <small className="codex-import-warning">原目录不可访问，导入后使用伙伴当前配置来源。</small>}
               </span>
             </label>)}
           </fieldset> : <p>{codexThreadDirectory.date} 没有可导入的 Codex 线程。</p>}

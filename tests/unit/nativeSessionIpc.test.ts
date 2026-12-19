@@ -16,6 +16,8 @@ import { DESKTOP_IPC } from '../../src/shared/desktopIpc';
 import type { CodexThreadDirectoryPreview } from '../../src/shared/codexThreadImport';
 import type { CodexHistorySearchPage } from '../../src/shared/codexHistory';
 import { testRm } from '../helpers/autoTest.mjs';
+import { createInitialState } from '../../src/renderer/data/initialState';
+import { prepareSingleChatProfile } from '../../src/renderer/app/persistence';
 
 const state = vi.hoisted(() => ({
   profile: '', home: '', cwd: '', file: '', choices: [] as string[],
@@ -37,11 +39,28 @@ vi.mock('../../src/main/adapters/CodexCliAdapter', async importOriginal => ({
   readCodexThreadMetadata: async () => ({ file: state.file, cwd: state.cwd, title: '合成线程' }),
   readCodexThreadHistory: state.read, locateCodexHistoryTurn: state.locate, searchCodexThreadHistory: state.search,
   getCodexThreadLifecyclesSafely: state.lifecycles, getImportedCodexThreadLifecycle: state.importedLifecycle, changeCodexThreadLifecycle: state.change,
+  getBoundCodexThreadLifecycles: state.lifecycles,
 }));
 const channels = [DESKTOP_IPC.nativeSyncSingleBindings, DESKTOP_IPC.chooseCodexThreadDirectory, DESKTOP_IPC.confirmCodexThreadImport,
   DESKTOP_IPC.codexImportedWorkspaceStatus, DESKTOP_IPC.chooseCodexImportedDirectory, DESKTOP_IPC.readCodexHistory,
   DESKTOP_IPC.searchCodexHistory, DESKTOP_IPC.getLocalThreadLifecycles, DESKTOP_IPC.changeLocalThreadLifecycle];
 type Sender = EventEmitter & { send: ReturnType<typeof vi.fn> };
+
+it('opens a legacy import with its actual CWD and persists it without inheriting a partner default', async () => {
+  await withNative(async ({ bindings, invoke }) => {
+    const imported = await bindings.reserveCodexImport(partnerId, threadId, { originalCwd: state.cwd, directory: state.cwd,
+      runtimeId: runtime().runtimeId, runtimeEnvironment: 'global_cli', codexHome: state.home });
+    const history = new SingleChatHistoryStore(state.profile);
+    await history.initialize(async () => ({ conversations: [], deletedConversationIds: [], profile: prepareSingleChatProfile(createInitialState()) }));
+    await history.createImportedCodexConversation({ id: imported.conversationId, partnerId, sessionId: threadId, importedCodexThread: true,
+      title: '合成旧导入', updatedAt: '' });
+    await bindings.activate(imported.bindingId, threadId);
+    const opened = await invoke<{ conversations: Array<{ workspaceBinding?: unknown }> }>(DESKTOP_IPC.conversationOpenHistory, true);
+    expect(opened.conversations[0].workspaceBinding).toEqual({ version: 0, directory: state.cwd });
+    await history.flush();
+    expect((await new SingleChatHistoryStore(state.profile).readMetadata(imported.conversationId))?.workspaceBinding).toEqual({ version: 0, directory: state.cwd });
+  });
+});
 
 async function withNative(run: (fixture: {
   root: string; bindings: NativeThreadBindingStore; sender: Sender;
@@ -206,11 +225,17 @@ it('retains Claude unsupported receipts, normal Codex resolution and the importe
     await expect(invoke(DESKTOP_IPC.changeLocalThreadLifecycle, { ...claude, threadId: 'fixture-claude', action: 'delete' })).resolves.toMatchObject({ threadId: 'fixture-claude', state: 'unsupported' });
     expect(state.change).not.toHaveBeenCalled(); expect(state.lifecycles).not.toHaveBeenCalled();
     const partnerRootGrantId = await grant(), normal = { adapterType: 'codex_cli', partnerId, partnerRootGrantId, codexRuntimeId: runtime().runtimeId, threadIds: [threadId, threadId] };
+    await invoke(DESKTOP_IPC.savePartnerProfile, { partnerId, publicIdentity: { displayName: '合成伙伴', mentionName: '合成', introduction: '', expertise: '' },
+      sourceMode: 'local_cli', management: { memoryMode: 'self_managed', personality: false, userProfile: false },
+      connectionSettings: { __studioRuntime: { available: true, runtime: { kind: 'local', adapterType: 'codex_cli', codexRuntimeId: runtime().runtimeId, workspaceGrantIds: [] } } } });
+    await bindings.registerSingle({ partnerId, conversationId, nativeThreadId: threadId, source: 'local_cli' });
     const receipt = [{ threadId, state: 'active' }]; state.lifecycles.mockResolvedValueOnce(receipt);
-    await expect(invoke(DESKTOP_IPC.getLocalThreadLifecycles, normal)).resolves.toBe(receipt); expect(state.lifecycles).toHaveBeenCalledExactlyOnceWith(process.execPath, state.cwd, normal.threadIds);
+    await expect(invoke(DESKTOP_IPC.getLocalThreadLifecycles, normal)).resolves.toEqual(receipt); expect(state.lifecycles).toHaveBeenCalledExactlyOnceWith(process.execPath, state.home, [threadId]);
+    await bindings.invalidate((await bindings.getForScope(partnerId, 'single', conversationId))!.bindingId);
     const imported = await bindings.reserveCodexImport(partnerId, threadId, { originalCwd: state.cwd, directory: state.cwd, canonicalDirectory: state.cwd, runtimeId: runtime().runtimeId, runtimeEnvironment: 'global_cli', codexHome: state.home }); await bindings.activate(imported.bindingId, threadId);
+    state.lifecycles.mockResolvedValueOnce([{ threadId, state: 'archived' }]);
     await expect(invoke(DESKTOP_IPC.getLocalThreadLifecycles, { ...normal, partnerRootGrantId: undefined, conversationId: imported.conversationId, threadIds: [threadId] })).resolves.toEqual([{ threadId, state: 'archived' }]);
-    expect(state.importedLifecycle).toHaveBeenCalledExactlyOnceWith(process.execPath, os.homedir(), state.home, threadId);
+    expect(state.lifecycles).toHaveBeenLastCalledWith(process.execPath, state.home, [threadId]);
     await expect(invoke(DESKTOP_IPC.changeLocalThreadLifecycle, { adapterType: 'codex_cli', partnerId, threadId, action: 'archive' })).rejects.toThrow('PARTNER_ROOT_GRANT_REQUIRED');
     await expect(invoke(DESKTOP_IPC.changeLocalThreadLifecycle, { adapterType: 'codex_cli', partnerId, partnerRootGrantId, codexRuntimeId: runtime().runtimeId, threadId, action: 'archive' })).resolves.toEqual({ threadId, state: 'archived' }); expect(state.change).toHaveBeenCalledExactlyOnceWith(process.execPath, state.cwd, threadId, 'archive');
   });

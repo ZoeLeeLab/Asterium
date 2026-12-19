@@ -118,6 +118,6 @@ describe('conversation workspace switching', () => {
     expect(sendLocalCliMessage.mock.calls[0][4].sessionId).toBe('thread-old');
     expect(syncPartnerWorkspace).not.toHaveBeenCalled();
     expect(screen.getByText('伙伴配置来源')).toBeInTheDocument();
-    expect(screen.getByText('仅可在伙伴设置中修改')).toBeInTheDocument();
+    expect(screen.queryByText('仅可在伙伴设置中修改')).not.toBeInTheDocument();
   });
 });

@@ -298,7 +298,7 @@ export class SingleChatHistoryStore {
         }
         return existing;
       }
-      await this.applyChange(manifest, { conversationId: metadata.id, metadata, upsert: [], remove: [] });
+      await this.applyChange(manifest, { conversationId: metadata.id, metadata, upsert: [], remove: [] }, metadata.workspaceBinding);
       return metadata;
     });
   }
@@ -441,7 +441,7 @@ export class SingleChatHistoryStore {
     return this.profileCache;
   }
 
-  private async applyChange(manifest: HistoryManifest, change: SingleChatHistoryChange) {
+  private async applyChange(manifest: HistoryManifest, change: SingleChatHistoryChange, importedWorkspace?: import('../../shared/conversationWorkspace').ConversationWorkspaceBinding) {
     const { conversationId, metadataOnCreateOnly, upsert, remove, busy, order } = change;
     let metadata = change.metadata;
     if (manifest.deleted.includes(conversationId)) {
@@ -450,8 +450,9 @@ export class SingleChatHistoryStore {
     }
     if (!manifest.chats.includes(conversationId)) {
       if (!metadata) throw new Error('SINGLE_CHAT_HISTORY_UNKNOWN_CONVERSATION');
-      metadata = withWorkspaceBinding(metadata, metadata.importedCodexThread ? undefined
-        : { version: 0, cwdGrantId: metadata.partnerRootGrantId, directory: metadata.partnerRoot });
+      // Only the Main-owned import entry point can supply an imported selection.
+      metadata = withWorkspaceBinding(metadata, importedWorkspace ?? (metadata.importedCodexThread ? undefined
+        : { version: 0, cwdGrantId: metadata.partnerRootGrantId, directory: metadata.partnerRoot }));
       const target = eventPath(this.root, conversationId);
       await mkdir(path.dirname(target), { recursive: true });
       const source = JSON.stringify({ type: 'conversation.imported', conversation: withoutDeliveryState(metadata) }) + '\n'

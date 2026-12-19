@@ -7,7 +7,7 @@ import type { ChangeLocalThreadLifecycleRequest, CodexRuntimeInfo, LocalThreadLi
 import type { CodexThreadDirectoryPreview, CodexThreadImportPreview, CodexThreadImportResult, ImportedCodexWorkspace } from '../../shared/codexThreadImport';
 import type { NativeThreadBinding } from '../../shared/studioRuntime';
 import { DESKTOP_IPC as AGENT_IPC } from '../../shared/desktopIpc';
-import { changeCodexThreadLifecycle, getCodexThreadLifecyclesSafely, getImportedCodexThreadLifecycle, locateCodexHistoryTurn, readCodexThreadMetadata, readCodexThreadsMetadata, readCodexThreadHistory, searchCodexThreadHistory } from '../adapters/CodexCliAdapter';
+import { changeCodexThreadLifecycle, locateCodexHistoryTurn, readCodexThreadMetadata, readCodexThreadsMetadata, readCodexThreadHistory, searchCodexThreadHistory } from '../adapters/CodexCliAdapter';
 import { codexSessionDirectoryDate, readCodexSessionDirectory, readCodexSessionHeader, sameCodexPath, sameCodexSessionRecord } from '../adapters/codexSessionFile';
 import type { NativeThreadBindingStore } from '../studio/NativeThreadBindingStore';
 import type { ConversationDeletionService } from '../conversation/ConversationDeletionService';
@@ -62,6 +62,7 @@ export function registerNativeSingleBindingIpc(
 }
 
 interface NativeSessionImportDependencies extends Pick<NativeRuntimeResolvers, 'importedCodexBinding'> {
+  partnerWorkspaces: Pick<PartnerWorkspaceStore, 'grantIds'>;
   conversationWorkspaces?: import('../conversation/ConversationWorkspaceService').ConversationWorkspaceService;
   workspaceGrants?: Pick<import('../security/WorkspaceGrantStore').WorkspaceGrantStore, 'add'>;
   nativeBindings: Pick<NativeThreadBindingStore, 'reserveCodexImport' | 'activate' | 'updateImportedCodexDirectory'>;
@@ -77,7 +78,7 @@ interface NativeSessionImportDependencies extends Pick<NativeRuntimeResolvers, '
 export function registerNativeSessionImportIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   { nativeBindings, singleChatHistory, conversationDeletions, studioRuntimeCatalog, partnerProfiles, writerLeases,
-    resolveCodexDirectoryRuntime, availableImportedDirectory, importedCodexBinding, conversationWorkspaces, workspaceGrants }: NativeSessionImportDependencies,
+    resolveCodexDirectoryRuntime, availableImportedDirectory, importedCodexBinding, conversationWorkspaces, workspaceGrants, partnerWorkspaces }: NativeSessionImportDependencies,
   requireSender: (event: IpcMainInvokeEvent) => BrowserWindow,
 ) {
   type CodexImportSelection = {
@@ -185,10 +186,14 @@ export function registerNativeSessionImportIpc(
     if (binding.partnerId !== value.partnerId || !binding.importedCodexWorkspace) {
       return { kind: 'bound_elsewhere', scope: binding.scope };
     }
+    const cwdGrantId = (await partnerWorkspaces.grantIds(value.partnerId))?.cwdGrantId ?? partner.runtime.partnerRootGrantId;
+    if (!cwdGrantId || !conversationWorkspaces) throw new Error('PARTNER_ROOT_GRANT_REQUIRED');
+    const directory = await conversationWorkspaces.directory(cwdGrantId);
     const metadata = await singleChatHistory.createImportedCodexConversation({
       id: binding.conversationId, partnerId: binding.partnerId, sessionId: preview.threadId,
       title: preview.title, updatedAt: new Date().toISOString(), importedCodexThread: true,
       nativeThreadState: 'active', permissionMode: value.permissionMode, planMode: 'default',
+      workspaceBinding: { version: 0, cwdGrantId, directory },
     });
     await nativeBindings.activate(binding.bindingId, preview.threadId);
     return { kind: 'conversation', conversation: { ...metadata, messages: [] } };
@@ -330,7 +335,7 @@ export function registerNativeSessionHistoryIpc(
 
 export function registerNativeSessionLifecycleIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
-  { importedCodexBinding, resolveImportedCodexRuntime, resolveCodexLifecycleRuntime }: NativeRuntimeResolvers,
+  { resolveCodexLifecycleRuntime, codexLifecycles }: NativeRuntimeResolvers & { codexLifecycles: Pick<import('../conversation/CodexThreadLifecycleService').CodexThreadLifecycleService, 'query'> },
   requireSender: (event: IpcMainInvokeEvent) => BrowserWindow,
 ) {
   ipcMain.handle(AGENT_IPC.getLocalThreadLifecycles, async (event, value: unknown): Promise<NativeThreadLifecycleResult[]> => {
@@ -342,15 +347,7 @@ export function registerNativeSessionLifecycleIpc(
       checkedAt: new Date().toISOString(),
       message: '当前 Claude Code 桥接尚未提供原生线程归档同步。',
     }));
-    if (value.conversationId && value.threadIds.length === 1) {
-      const imported = await importedCodexBinding(value.partnerId, value.conversationId, value.threadIds[0]);
-      if (imported) {
-        const runtime = await resolveImportedCodexRuntime(imported.workspace);
-        return [await getImportedCodexThreadLifecycle(runtime.executablePath, os.homedir(), runtime.codexHome, value.threadIds[0])];
-      }
-    }
-    const { runtime, workingDirectory } = await resolveCodexLifecycleRuntime(value);
-    return getCodexThreadLifecyclesSafely(runtime.executablePath, workingDirectory, value.threadIds);
+    return codexLifecycles.query(value);
   });
 
   ipcMain.handle(AGENT_IPC.changeLocalThreadLifecycle, async (event, value: unknown): Promise<NativeThreadLifecycleResult> => {

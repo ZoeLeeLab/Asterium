@@ -14,7 +14,7 @@ import { statSync } from 'node:fs';
 import { access, readdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { sameCodexPath } from './codexSessionFile';
+import { isCodexPathWithin, sameCodexPath } from './codexSessionFile';
 import { promisify } from 'node:util';
 import { AUTOMATION_TOOL_DESCRIPTION, automationToolJsonSchema } from '../../shared/automationTool';
 import type { AsteriumRuntimeToolController, AttachmentPathResolver, PartnerAdapter } from './PartnerAdapter';
@@ -281,6 +281,37 @@ export async function getImportedCodexThreadLifecycle(executablePath: string, wo
     if (isCodexThreadMissingError(error)) return { threadId, state: 'deleted', checkedAt, message: '原生线程已被删除。' };
     return { threadId, state: 'unavailable', checkedAt, message: '暂时无法确认这个原生线程的状态。' };
   }
+}
+
+/** Callers must authorize these persisted IDs before querying. CWD is not identity. */
+export async function getBoundCodexThreadLifecycles(executablePath: string, codexHome: string, threadIds: string[], createTransport: CreateCodexTransport = defaultCreateTransport): Promise<NativeThreadLifecycleResult[]> {
+  const ids = [...new Set(threadIds)];
+  if (!ids.length) return [];
+  const client = createTransport(executablePath, os.homedir());
+  const checkedAt = new Date().toISOString();
+  const results: NativeThreadLifecycleResult[] = [];
+  try {
+    await abortable(client.start(), AbortSignal.timeout(10_000));
+    for (let offset = 0; offset < ids.length; offset += 8) {
+      const batch = await Promise.all(ids.slice(offset, offset + 8).map(async (threadId): Promise<NativeThreadLifecycleResult> => {
+        try {
+          const { file } = await readThreadMetadata(client, threadId, AbortSignal.timeout(10_000));
+          const archived = file && sameCodexPath(path.dirname(file), path.join(codexHome, 'archived_sessions'));
+          const active = file && isCodexPathWithin(file, path.join(codexHome, 'sessions'));
+          if (!archived && !active) throw new Error('CODEX_THREAD_METADATA_INVALID');
+          return { threadId, state: archived ? 'archived' : 'active', checkedAt };
+        } catch (error) {
+          return /\b(?:thread(?: [\w-]+)? (?:not found|does not exist)|unknown thread|no such thread)\b/i.test(error instanceof Error ? error.message : String(error))
+            ? { threadId, state: 'deleted', checkedAt, message: '原生线程已被删除。' }
+            : { threadId, state: 'unavailable', checkedAt, message: '暂时无法确认这个原生线程的状态；星丛没有改动本地记录。' };
+        }
+      }));
+      results.push(...batch);
+    }
+    return results;
+  } catch {
+    return lifecycleUnavailable(ids, '暂时无法连接所选 Codex 运行时；星丛没有改动本地记录。');
+  } finally { await client.close().catch(() => undefined); }
 }
 
 export async function readCodexQuota(executablePath: string, workingDirectory: string, createTransport: CreateCodexTransport = defaultCreateTransport): Promise<CodexQuotaResult> {
@@ -823,6 +854,7 @@ export class CodexCliAdapter implements PartnerAdapter {
       });
       const turnParams = {
         threadId: sessionId,
+        cwd: this.workingDirectory,
         input: [{ type: 'text', text: codexTurnText(command, attachmentPrompt(resolvedAttachments)) }],
         clientUserMessageId: command.clientMessageId,
         ...(await this.turnExecutionSettings(client, command, thread.model, runtimeWorkspaceDirectories)),
@@ -880,6 +912,7 @@ export class CodexCliAdapter implements PartnerAdapter {
                 if (!this.active.has(runId) || this.active.get(runId)?.cancelled) return;
                 const execution = await client.request<{ turn?: { id?: unknown } }>('turn/start', {
                   threadId: sessionId,
+                  cwd: this.workingDirectory,
                   input: [{ type: 'text', text: decision.action === 'revise' ? `用户对计划的修改意见：\n${decision.feedback}\n请保持 Plan 模式继续完善计划，完成后等待用户再次确认；尚未获准执行。` : '请按照刚才已经确认的计划开始执行。' }],
                   clientUserMessageId: `${command.clientMessageId}-${requestId}-${revising ? 'revision' : 'execution'}`,
                   ...settings,

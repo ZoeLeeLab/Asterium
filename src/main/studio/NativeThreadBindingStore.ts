@@ -334,6 +334,12 @@ export class NativeThreadBindingStore {
       .map((item) => item.nativeThreadId as string);
   }
 
+  async singleBindings(partnerId: string, threadIds: string[]) {
+    const ids = new Set(threadIds);
+    return (await this.storage.read()).bindings.filter(item => item.partnerId === partnerId && item.scope === 'single'
+      && item.source === 'local_cli' && item.state === 'active' && item.nativeThreadId && ids.has(item.nativeThreadId));
+  }
+
   private readUnlocked() { return this.storage.readNow(); }
   private writeUnlocked(data: BindingFile) { return this.storage.writeNow(data); }
 

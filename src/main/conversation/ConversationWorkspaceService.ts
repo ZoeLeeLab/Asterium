@@ -48,11 +48,12 @@ export class ConversationWorkspaceService {
   async binding(partnerId: string, conversationId: string, fallbackGrantId?: string) {
     const metadata = await this.options.history.readMetadata(conversationId);
     if (!metadata || metadata.partnerId !== partnerId) throw new Error('CONVERSATION_WORKSPACE_UNAVAILABLE');
-    if (metadata.workspaceBinding && (!metadata.importedCodexThread || metadata.workspaceBinding.cwdGrantId)) return metadata.workspaceBinding;
+    if (metadata.workspaceBinding) return metadata.workspaceBinding;
     if (metadata.importedCodexThread && this.options.importedDirectory) {
       const directory = await this.options.importedDirectory(partnerId, conversationId);
       if (!directory) throw new Error('CONVERSATION_WORKSPACE_UNAVAILABLE');
-      return { version: 0, directory };
+      const initialized = await this.options.history.setWorkspaceBinding(partnerId, conversationId, undefined, { version: 0, directory });
+      return initialized.workspaceBinding!;
     }
     const cwdGrantId = metadata.partnerRootGrantId ?? fallbackGrantId
       ?? (await this.options.partners.grantIds(partnerId))?.cwdGrantId;

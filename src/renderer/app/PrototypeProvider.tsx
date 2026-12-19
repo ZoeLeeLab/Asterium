@@ -1811,11 +1811,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
               // A newly bound Codex thread can stream successfully before thread/list indexes it.
               // Keep the direct session.bound evidence instead of surfacing that brief uncertainty.
               if (result.state === 'unavailable' && conversation.nativeThreadState === 'active') continue;
-              const state = result.state === 'unavailable'
-                && result.reason !== 'runtime_unavailable'
-                && conversation.nativeThreadState === 'archived'
-                ? 'deleted'
-                : result.state;
+              const state = result.state;
               const update: NativeLifecycleUpdate = {
                 type: 'syncNativeThreadLifecycle',
                 conversationId: conversation.conversationId,

@@ -17,6 +17,11 @@ export function sameCodexPath(left: string, right: string) {
   return comparablePath(left) === comparablePath(right);
 }
 
+export function isCodexPathWithin(file: string, directory: string) {
+  const relative = path.relative(comparablePath(directory), comparablePath(file));
+  return Boolean(relative) && relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+}
+
 function isCodexSessionFile(file: string) {
   return /\.jsonl(?:\.zst)?$/i.test(file);
 }

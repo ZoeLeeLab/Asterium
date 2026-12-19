@@ -66,6 +66,8 @@ vi.mock('../../src/main/adapters/CodexCliAdapter', async (importOriginal) => {
       actual.readCodexThreadMetadata(args[0], args[1], args[2], (_executable, cwd) => transport(cwd)),
     getImportedCodexThreadLifecycle: (...args: Parameters<typeof actual.getImportedCodexThreadLifecycle>) =>
       actual.getImportedCodexThreadLifecycle(args[0], args[1], args[2], args[3], (_executable, cwd) => transport(cwd)),
+    getBoundCodexThreadLifecycles: (...args: Parameters<typeof actual.getBoundCodexThreadLifecycles>) =>
+      actual.getBoundCodexThreadLifecycles(args[0], args[1], args[2], (_executable, cwd) => transport(cwd)),
     searchCodexThreadHistory: (...args: Parameters<typeof actual.searchCodexThreadHistory>) =>
       actual.searchCodexThreadHistory(args[0], args[1], args[2], args[3], (_executable, cwd) => transport(cwd)),
     readCodexThreadHistory: (...args: Parameters<typeof actual.readCodexThreadHistory>) =>
@@ -123,7 +125,7 @@ function transport(cwd: string): CodexAppServerTransport {
   };
 }
 
-it('imports a different working directory, recovers it after a rename, and keeps the partner source and thread IDs separate', async () => {
+it('imports into the partner CWD, changes only the conversation CWD, and restores the same native ID', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'asterium-codex-import-'));
   const partnerCwd = path.join(root, 'partner-default');
   const moved = path.join(root, 'renamed-project');
@@ -226,6 +228,7 @@ it('imports a different working directory, recovers it after a rename, and keeps
     const restored = await invoke<import('../../src/shared/singleChatHistory').SingleChatHistorySnapshot>(AGENT_IPC.conversationOpenHistory, true);
     const recovered = restored.conversations.find(conversation => conversation.importedCodexThread);
     expect(recovered?.sessionId).toBe(state.threadId);
+    expect(recovered?.workspaceBinding).toMatchObject({ version: 0, cwdGrantId: grant.grantId, directory: await realpath(partnerCwd) });
     state.selections.push(day);
     const reopened = (await choose())?.threads[0];
     if (!reopened) throw new Error('Expected a selected thread');
@@ -283,14 +286,20 @@ it('imports a different working directory, recovers it after a rename, and keeps
     await vi.waitFor(() => expect(state.closeCount).toBe(beforeRetry + 2));
     expect(state.requests.filter(request => request.method === 'thread/resume')).toMatchObject([
       { cwd: await realpath(partnerCwd), params: { threadId: 'ordinary-thread', cwd: partnerCwd } },
-      { cwd: await realpath(state.cwd), params: { threadId: state.threadId, cwd: await realpath(state.cwd), excludeTurns: true } },
-      { cwd: await realpath(state.cwd), params: { threadId: state.threadId, cwd: await realpath(state.cwd), excludeTurns: true } },
+      { cwd: await realpath(partnerCwd), params: { threadId: state.threadId, cwd: await realpath(partnerCwd), excludeTurns: true } },
+      { cwd: await realpath(partnerCwd), params: { threadId: state.threadId, cwd: await realpath(partnerCwd), excludeTurns: true } },
     ]);
 
     await rename(state.cwd, moved);
+    const missingOriginalImport = await invoke<import('../../src/shared/codexThreadImport').CodexThreadImportResult>(AGENT_IPC.confirmCodexThreadImport, {
+      partnerId, permissionMode: 'manual', selectionId: yearly?.threads.find(thread => thread.threadId === state.thirdThreadId)?.selectionId,
+    });
+    expect(missingOriginalImport).toMatchObject({ kind: 'conversation', conversation: { sessionId: state.thirdThreadId,
+      workspaceBinding: { cwdGrantId: grant.grantId, directory: await realpath(partnerCwd) } } });
     const status = { partnerId, conversationId };
-    await expect(invoke(AGENT_IPC.codexImportedWorkspaceStatus, status)).resolves.toEqual({ directory: state.cwd, available: false });
-    await expect(send(conversationId, state.threadId, 'blocked')).rejects.toThrow('CODEX_IMPORTED_DIRECTORY_UNAVAILABLE');
+    await expect(invoke(AGENT_IPC.codexImportedWorkspaceStatus, status)).resolves.toEqual({ directory: await realpath(partnerCwd), available: true });
+    await send(conversationId, state.threadId, 'original-directory-missing');
+    await waitForRun(3);
     const history = await invoke(AGENT_IPC.readCodexHistory, { ...status, threadId: state.threadId });
     expect(history).toMatchObject({ turns: [{ id: 'history-turn' }], nextCursor: 'older-cursor' });
     await expect(invoke(AGENT_IPC.readCodexHistory, { ...status, threadId: state.threadId, cursor: 'older-cursor' })).resolves.toMatchObject({ turns: [{ id: 'older-turn' }] });
@@ -306,11 +315,12 @@ it('imports a different working directory, recovers it after a rename, and keeps
     dispose = create();
     await expect(invoke(AGENT_IPC.codexImportedWorkspaceStatus, status)).resolves.toEqual({ directory: moved, available: true });
     await send(conversationId, state.threadId, 'after-restart');
-    await waitForRun(3);
+    await waitForRun(4);
     expect(state.requests.filter(request => request.method === 'thread/resume').at(-1)).toMatchObject({
       cwd: await realpath(moved), params: { threadId: state.threadId, cwd: await realpath(moved), excludeTurns: true },
     });
     expect(state.requests.filter(request => request.method === 'thread/start' || request.method === 'thread/fork')).toEqual([]);
+    expect(state.requests.filter(request => request.method === 'turn/start').at(-1)?.params?.cwd).toBe(await realpath(moved));
     expect(await readFile(state.file, 'utf8')).toContain('invalid body is not parsed');
   } finally {
     await dispose();

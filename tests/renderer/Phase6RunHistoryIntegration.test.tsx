@@ -34,7 +34,7 @@ vi.mock('../../src/main/adapters/CodexCliAdapter', async importOriginal => ({
   ...await importOriginal<typeof import('../../src/main/adapters/CodexCliAdapter')>(),
   detectCodexCli: async () => ({ installed: true, loggedIn: true, runtimes: [{ runtimeId: 'fixture-combination-runtime', executablePath: process.execPath,
     executableLabel: 'fixture-codex', environment: 'path', environmentLabel: 'Fixture', codexHome: native.home, installed: true, loggedIn: true }] }),
-  getCodexThreadLifecyclesSafely: async (_exe: string, _cwd: string, ids: string[]) => {
+  getBoundCodexThreadLifecycles: async (_exe: string, _home: string, ids: string[]) => {
     const { checkedAt, state, pause } = native; native.pause = undefined;
     if (pause) { native.awaiting = true; await pause; native.awaiting = false; }
     return ids.map(threadId => ({ threadId, state, checkedAt }));
@@ -113,7 +113,10 @@ it('persists real phase-6 local sends, keeps 100 unchanged focus checks write-fr
     const id = 'fixture-combination-chat'; state.conversations = [{ id, partnerId: partner.id, title: '合成组合单聊', updatedAt: '', messages: [] }];
     state.activePartnerId = partner.id; state.activeConversationId = id;
     await invoke(DESKTOP_IPC.savePartnerProfile, { partnerId: partner.id, sourceMode: 'local_cli', publicIdentity: partner.publicIdentity,
-      management: partner.profileManagement, connectionSettings: { adapterType: 'codex_cli' } });
+      management: partner.profileManagement, connectionSettings: { adapterType: 'codex_cli', __studioRuntime: {
+        available: true, runtime: { kind: 'local', adapterType: 'codex_cli', codexRuntimeId: partner.codexRuntimeId,
+          codexRuntimeEnvironment: 'path', partnerRootGrantId: grant.grantId, workspaceGrantIds: [] },
+      } } });
     await invoke(DESKTOP_IPC.conversationMigrateHistory, { profile: prepareSingleChatProfile(state), conversations: state.conversations });
     const png = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jFZsAAAAASUVORK5CYII=', 'base64'));
     const pending = await invoke<{ selectionId: string }>(DESKTOP_IPC.attachmentStageClipboardImage, png);

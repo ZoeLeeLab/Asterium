@@ -14,6 +14,7 @@ import type { MemoryFallbackInventory } from '../memory/fallback/MemoryFallbackI
 import type { MailService } from '../mail/MailService';
 
 interface ConversationHistoryDependencies {
+  conversationWorkspaces?: Pick<import('../conversation/ConversationWorkspaceService').ConversationWorkspaceService, 'binding'>;
   onChannelConversationUnavailable?: (conversationId: string) => Promise<void>;
   mail?: Pick<MailService, 'onConversationUnavailable'>;
   conversationLifecycle: Pick<ConversationLifecycleService, 'delete'>;
@@ -28,7 +29,7 @@ interface ConversationHistoryDependencies {
 
 export function registerConversationHistoryIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
-  { conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory, mail, onChannelConversationUnavailable }: ConversationHistoryDependencies,
+  { conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory, mail, onChannelConversationUnavailable, conversationWorkspaces }: ConversationHistoryDependencies,
   requireSender: (event: IpcMainInvokeEvent) => BrowserWindow,
 ) {
   ipcMain.handle(AGENT_IPC.conversationDelete, async (event, value: unknown) => {
@@ -58,6 +59,12 @@ export function registerConversationHistoryIpc(
           await nativeBindings.activate(binding.bindingId, binding.nativeThreadId);
         }
       }
+    }
+    for (const conversation of conversations) {
+      if (!conversation.importedCodexThread || conversation.workspaceBinding || !conversationWorkspaces) continue;
+      // Keep legacy imports on their real execution directory, even if missing.
+      const binding = await conversationWorkspaces.binding(conversation.partnerId, conversation.id).catch(() => undefined);
+      if (binding) conversation.workspaceBinding = binding;
     }
     return { ...history, conversations };
   };

@@ -225,6 +225,12 @@ Antigravity 阶段 2 开发中：单聊附件支持官方协商图片块及文�
 
 阶段 3 及综合验收中的两项边界修复已形成代码提交 `946fafa714c09b6f7c22908aeca251ca502dde90`。本次纯文档核验将能力引用绑定该已存在提交；以上未提交表述是此前验收时点的记录。用户已授权暂缓容量问题并构建本地测试安装候选，授权不包含合并、远端推送或发布；安装结果以对应候选审计及用户反馈为准。
 
+## 2026-12-19 Codex 目录同步修复（未提交）
+
+新导入使用伙伴当前授权 CWD，旧导入保留真实执行目录；当前对话更换目录后以同一原生 ID 恢复。普通发送与计划继续显式传入同一目录，按 Main 已授权绑定查询线程状态，不再要求当前目录列表命中该线程。未知状态不触发本地记录删除。相关源码为 `src/main/conversation/CodexThreadLifecycleService.ts`；合成验证覆盖 `tests/unit/codexThreadLifecycleService.test.ts`、`tests/unit/codexThreadImport.test.ts`、`tests/unit/nativeSessionIpc.test.ts` 及现有适配器与界面测试。实际结果见[本轮说明](../../conversation-workspace-and-memory-details.md)。
+
+本段为工作区修复范围，现有 `lastVerifiedCommit` 保留此前真实基线；不将未提交代码或合成测试标为真实模型及安装包已通过。CC 与 Antigravity 的接入不变。
+
 ## 2026-12-18 对话目录与记忆详情
 
 Codex、Claude Code 与直连伙伴的单聊可独立更换目录，保留原生线程及既有名称和说明；伙伴默认目录及其他对话保持原选择。原生登录、审批与工具接法不变。Antigravity 原会话跨目录恢复未通过真实连接核验，当前不开放更换入口；接回伙伴仍由宿主管理远端目录。

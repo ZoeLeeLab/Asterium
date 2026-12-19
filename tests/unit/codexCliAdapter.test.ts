@@ -7,8 +7,30 @@ import { changeCodexThreadLifecycle, CodexCliAdapter, codexTurnText, getCodexThr
 import { PLAN_EXECUTION_QUESTION_ID, PLAN_EXECUTION_START, PLAN_EXECUTION_STOP } from '../../src/main/adapters/planExecutionDecision';
 import type { CodexAppServerTransport, CodexRpcMessage, JsonRpcId } from '../../src/main/adapters/codexAppServerProtocol';
 import { AGENT_PROTOCOL_VERSION, CODEX_NATIVE_TOOL_PROTOCOL_VERSION, type PartnerEvent, type SendMessageCommand } from '../../src/shared/agentProtocol';
+import { getBoundCodexThreadLifecycles } from '../../src/main/adapters/CodexCliAdapter';
+import { isCodexPathWithin } from '../../src/main/adapters/codexSessionFile';
 
 const temporaryDirectories: string[] = [];
+
+it('checks bound IDs outside the execution CWD in one metadata connection, preserving unknown states', async () => {
+  expect(isCodexPathWithin('\\\\?\\K:\\fixture-home\\sessions\\fixture.jsonl', 'K:\\fixture-home\\sessions')).toBe(true);
+  expect(isCodexPathWithin('K:\\other-home\\sessions\\fixture.jsonl', 'K:\\fixture-home\\sessions')).toBe(false);
+  const transport = new FakeTransport();
+  const request = vi.spyOn(transport, 'request').mockImplementation(async <T>(method: string, params?: Record<string, unknown>): Promise<T> => {
+    expect(method).toBe('thread/read');
+    if (params?.threadId === 'missing') throw new Error('no rollout found for thread missing');
+    if (params?.threadId === 'deleted') throw new Error('thread not found');
+    if (params?.threadId === 'http-error') throw new Error('upstream HTTP 404');
+    if (params?.threadId === 'unknown') throw new Error('connection temporarily unavailable');
+    const id = String(params?.threadId);
+    return { thread: { id, cwd: 'K:\\old-project', path: id === 'archived' ? 'K:\\fixture-home\\archived_sessions\\fixture.jsonl'
+      : 'K:\\fixture-home\\sessions\\2026\\01\\01\\fixture.jsonl' } } as T;
+  });
+  const result = await getBoundCodexThreadLifecycles('fixture.exe', 'K:\\fixture-home', ['active', 'archived', 'missing', 'deleted', 'http-error', 'unknown'], () => transport);
+  expect(result.map(item => item.state)).toEqual(['active', 'archived', 'unavailable', 'deleted', 'unavailable', 'unavailable']);
+  expect(request).toHaveBeenCalledTimes(6);
+  expect(transport.connected).toBe(false);
+});
 
 it('resumes an existing thread in a different CWD without registering a new thread or replacing native tools', async () => {
   const oldTransport = new FakeTransport();
@@ -20,6 +42,7 @@ it('resumes an existing thread in a different CWD without registering a new thre
   const events = await collect(nextAdapter.sendMessage(command('thread-kept', 'fixture-after')));
   expect(events[0]).toMatchObject({ type: 'session.bound', sessionId: 'thread-kept', isNew: false });
   expect(nextTransport.requests[0]).toMatchObject({ method: 'thread/resume', params: { threadId: 'thread-kept', cwd: 'K:\\fixture-B' } });
+  expect(nextTransport.requests.find(r => r.method === 'turn/start')?.params).toMatchObject({ threadId: 'thread-kept', cwd: 'K:\\fixture-B', runtimeWorkspaceRoots: ['K:\\fixture-B'] });
   expect(nextTransport.requests.some(r => r.method === 'thread/start')).toBe(false);
   expect(nextTransport.requests[0].params).not.toHaveProperty('dynamicTools');
   expect(oldTransport.connected).toBe(false);
@@ -732,6 +755,7 @@ describe('CodexCliAdapter', () => {
       collaborationMode: { mode: 'plan', settings: { model: 'gpt-test' } },
     });
     expect(turns[1]?.params).toMatchObject({
+      cwd: 'K:\\qa',
       input: [{ type: 'text', text: '请按照刚才已经确认的计划开始执行。' }],
       approvalPolicy: 'on-request',
       sandboxPolicy: { type: 'workspaceWrite' },

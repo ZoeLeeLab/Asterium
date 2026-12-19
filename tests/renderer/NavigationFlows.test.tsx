@@ -538,7 +538,7 @@ describe('navigation shell interactions', () => {
     }
   });
 
-  it('cleans a stale Asterium archive after a confirmed native Codex archive disappears', async () => {
+  it('keeps an archived record when native ID is readable but absent from directory lists', async () => {
     const state = createTestState();
     const local = state.partners[0];
     const conversationId = state.conversations[0].id;
@@ -573,7 +573,8 @@ describe('navigation shell interactions', () => {
     } as typeof window.asteriumAgents;
     const view = withProvider(<NativeLifecycleHarness conversationId={conversationId} />, '/chat');
     try {
-      await waitFor(() => expect(screen.getByText('记录已清理')).toBeInTheDocument());
+      await waitFor(() => expect(window.asteriumAgents?.getLocalThreadLifecycles).toHaveBeenCalled());
+      expect(screen.getByText('仍有记录')).toBeInTheDocument();
     } finally {
       view.unmount();
       window.asteriumAgents = originalAgents;

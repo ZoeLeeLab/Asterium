@@ -76,6 +76,7 @@ import { registerMemoryBackupExportIpc, registerMemoryBackupImportIpc } from './
 import { registerMemoryFallbackModelListIpc, registerMemoryFallbackSettingsIpc } from './ipc/memoryFallbackIpc';
 import { registerMemoryImportIpc } from './ipc/memoryImportIpc';
 import { registerNativeSessionHistoryIpc, registerNativeSessionImportIpc, registerNativeSessionLifecycleIpc, registerNativeSingleBindingIpc } from './ipc/nativeSessionIpc';
+import { CodexThreadLifecycleService } from './conversation/CodexThreadLifecycleService';
 import { registerPartnerDiaryIpc } from './ipc/partnerDiaryIpc';
 import { registerFeatherBoxIpc } from './ipc/featherBoxIpc';
 import { FeatherBoxStore } from './featherBox/FeatherBoxStore';
@@ -740,7 +741,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   const cancelDelegation = async (id: string) => await delegationHandles.delivery?.cancelConversation(id) ?? false;
   registerAttachmentMaintenanceIpc(ipcMain, { messageAttachments, cancelDelegation, delegation }, requireSender);
   const conversationLifecycle = new ConversationLifecycleService({ cancelDelegation, writerLeases, conversationDeletions, delegation, diarySettings, diaryScheduler, memoryFallbackInventory });
-  registerConversationHistoryIpc(ipcMain, { onChannelConversationUnavailable: async id => { await qqHandles.service?.onConversationUnavailable(id); }, conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory, mail }, requireSender);
+  registerConversationHistoryIpc(ipcMain, { conversationWorkspaces, onChannelConversationUnavailable: async id => { await qqHandles.service?.onConversationUnavailable(id); }, conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory, mail }, requireSender);
 
   const delegationToolFor = createDelegationToolHandler({
     apiConnections,
@@ -944,7 +945,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   );
 
   registerNativeSessionImportIpc(ipcMain, {
-    conversationWorkspaces, workspaceGrants,
+    conversationWorkspaces, workspaceGrants, partnerWorkspaces,
     nativeBindings, singleChatHistory, conversationDeletions, studioRuntimeCatalog, partnerProfiles, writerLeases,
     resolveCodexDirectoryRuntime, availableImportedDirectory, importedCodexBinding,
   }, requireSender);
@@ -967,6 +968,15 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
 
   registerNativeSessionLifecycleIpc(ipcMain, {
     importedCodexBinding, resolveImportedCodexRuntime, resolveCodexLifecycleRuntime,
+    codexLifecycles: new CodexThreadLifecycleService({
+      bindings: nativeBindings, history: singleChatHistory, deletions: conversationDeletions,
+      importedRuntime: resolveImportedCodexRuntime,
+      runtime: async partnerId => {
+        const partner = studioRuntimeCatalog.partner(partnerId);
+        if (!partner?.available || partner.runtime.kind !== 'local' || partner.runtime.adapterType !== 'codex_cli') throw new Error('CODEX_RUNTIME_SELECTION_REQUIRED');
+        return resolveCodexDirectoryRuntime(partner.runtime.codexRuntimeId, partner.runtime.codexRuntimeEnvironment);
+      },
+    }),
   }, requireSender);
 
   registerWorkspaceGrantSelectionIpc(ipcMain, { workspaceGrants, grants, protectedRoots }, requireSender);

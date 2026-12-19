@@ -47,7 +47,7 @@ await runAutoTest(async () => {
       const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('asterium.prototype.v7')));
       if (persisted.partners.find(p => p.id === 'fixture-local-a').partnerRoot !== 'K:\\fixture-A') throw new Error('Partner default changed');
       if (persisted.conversations.find(c => c.id === 'conversation-a-2').partnerRoot !== 'K:\\fixture-A') throw new Error('Other conversation changed');
-      if (!(await page.locator('.partner-quick-card').innerText()).includes('仅可在伙伴设置中修改')) throw new Error('Existing explanation changed');
+      if ((await page.locator('.partner-quick-card').innerText()).includes('仅可在伙伴设置中修改')) throw new Error('Obsolete directory restriction is visible');
       await page.screenshot({ path: path.join(output, `workspace-${theme}.png`) });
       await page.goto(server.resolvedUrls.local[0] + '#/settings?section=memory&partner=fixture-local-a');
       await page.getByRole('button', { name: '查看记忆：合成记忆：一起确认项目需求，再开始实现。' }).click();
