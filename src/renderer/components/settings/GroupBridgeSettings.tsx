@@ -14,6 +14,7 @@ export function GroupBridgeSettings({ partners, onDirtyChange }: { partners: Par
   const [editing, setEditing] = useState<string>();
   const [issued, setIssued] = useState<{ connectionId: string; key: string }>();
   const [confirmation, setConfirmation] = useState<ConnectionAction>();
+  const [hostStates, setHostStates] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [copied, setCopied] = useState(false);
   const locked = useRef(false);
   const configurationDirty = Boolean(status && JSON.stringify(configuration) !== JSON.stringify(status.configuration));
@@ -40,12 +41,13 @@ export function GroupBridgeSettings({ partners, onDirtyChange }: { partners: Par
         : code.includes('DUPLICATE_ROOM') ? '此伙伴在该群已有连接，请编辑原连接。'
           : code.includes('PRIVATE_ORIGIN') ? '请填写没有路径的 Tailscale 私网 HTTPS 地址。'
             : code.includes('LISTEN_FAILED') ? '服务未能启动，请检查端口是否被占用；旧 MCP 与单聊工具不受影响。'
-              : '操作未完成，请刷新状态并检查配置。');
+              : code.includes('HOST_CONTROL_UNSUPPORTED') ? '宿主尚未提供连接恢复接口，请由宿主维护者升级适配；无需重置 Key。'
+                : '操作未完成，请刷新状态并检查配置。');
     } finally { locked.current = false; setBusy(false); }
   };
   return <section className="form-section group-bridge-settings" aria-label="群聊通用连接">
     <h3>群聊连接</h3>
-    <p>把接回伙伴加入所选群聊，每个群使用独立线程。连接程序收到任务后会启动宿主执行，结果自动回到原群；不改变日常单聊。</p>
+    <p>把接回伙伴加入所选群聊，每个群使用独立线程。结果自动回到原群；不改变日常单聊。宿主登记配套查询工具后，日常单聊也可用同一连接查阅授权群，无需旧群聊凭据。</p>
     <div className="group-bridge-field-grid">
       <label>本地服务端口<input aria-label="本地服务端口" type="number" min={1024} max={65535} value={configuration.port} disabled={busy} onChange={e => setConfiguration({ ...configuration, port: Number(e.target.value) })} /><small>通常保留默认值；私网转发需指向此端口。</small></label>
       <label>私网 HTTPS 地址<input aria-label="私网 HTTPS 地址" type="url" placeholder="https://设备名.网络名.ts.net" value={configuration.publicOrigin} disabled={busy} onChange={e => setConfiguration({ ...configuration, publicOrigin: e.target.value.trim().replace(/\/$/u, '') })} /><small>只填 HTTPS 域名，不加路径或端口；下方自动生成完整地址。</small></label>
@@ -87,10 +89,21 @@ export function GroupBridgeSettings({ partners, onDirtyChange }: { partners: Par
     <div className="group-bridge-connections">{status?.connections.map(connection => <article className="form-section" key={connection.connectionId}>
       <header className="group-bridge-room-choice"><strong>{partners.find(p => p.id === connection.partnerId)?.publicIdentity.displayName ?? '已移除伙伴'}</strong><span>{connection.revoked ? '已撤销' : !connection.enabled ? '已停用' : connection.connected ? '已连接' : '等待宿主连接'}</span></header>
       <small>已授权 {connection.scopes.length} 个群 · 此连接只用于群聊</small>
+      {hostStates[connection.connectionId] && <p role="status">宿主连接程序：{hostStates[connection.connectionId]}</p>}
       <details><summary>查看连接 ID</summary><code className="connection-identifier">{connection.connectionId}</code></details>
       {!connection.revoked && <label className="group-bridge-room-choice"><span>启用此连接</span><SwitchInput aria-label={`启用连接 ${connection.connectionId}`} checked={connection.enabled} disabled={busy || connectionDirty} onChange={e => void perform(async () => { setStatus(await api.update(connection.connectionId, connection.scopes.map(s => s.roomId), e.target.checked)); })} /></label>}
       {connection.recentJobs.map(job => <p key={job.jobId}>{status.rooms.find(room => room.roomId === job.roomId)?.name ?? '已删除群聊'} · {stateNames[job.state] ?? job.state}</p>)}
       <div className="studio-mcp-actions">
+        {!connection.revoked && window.asteriumPartnerTools?.groupBridge && <><button type="button" className="text-button" disabled={busy} onClick={() => void perform(async () => {
+          const value = await window.asteriumPartnerTools!.groupBridge(connection.partnerId, connection.connectionId);
+          const labels = { starting: '正在连接', connected: '已握手', disconnected: '断线重连中', unauthorized: '鉴权失败，已停止', unknown: '任务结果待确认', stopped: '已停止' };
+          setHostStates(current => ({ ...current, [connection.connectionId]: labels[value.state] }));
+          setStatus(await api.status());
+        })}>检查宿主连接</button><button type="button" className="text-button" disabled={busy} onClick={() => setConfirmation({ title: '恢复宿主的群聊连接？', description: '将请求宿主使用原配置重新连接，可能继续领取已排队的群消息。已经接收的任务不重新执行，不重置 Key，也不切换日常线程。', confirmLabel: '恢复群聊连接', run: async () => {
+          const value = await window.asteriumPartnerTools!.groupBridge(connection.partnerId, connection.connectionId, 'reconnect');
+          setHostStates(current => ({ ...current, [connection.connectionId]: value.state === 'connected' ? '已握手' : '已请求恢复，请稍后检查连接' }));
+          setStatus(await api.status());
+        } })}>恢复宿主连接</button></>}
         {!connection.revoked && <><button type="button" className="text-button" disabled={busy || connectionDirty} onClick={() => { setEditing(connection.connectionId); setPartnerId(connection.partnerId); setRoomIds(connection.scopes.map(s => s.roomId)); }}>编辑授权</button>
           <button type="button" className="text-button" disabled={busy} onClick={() => setConfirmation({ title: '重置这条群聊连接的 Key？', description: '旧 Key 会立即失效，活动任务将停止接收。需要复制新配置并更新对应宿主。单聊工具凭据不受影响。', confirmLabel: '确认重置群聊 Key', run: async () => { setIssued(await api.resetKey(connection.connectionId)); setStatus(await api.status()); } })}>重置 Key</button>
           <button type="button" className="text-button" disabled={busy} onClick={() => setConfirmation({ title: '撤销这条群聊连接？', description: '此连接的所有授权群将停止接收任务与回复，Key 立即失效。单聊工具和聊天记录不受影响；远端执行不一定同时停止。', confirmLabel: '确认撤销群聊连接', run: async () => { setStatus(await api.revoke(connection.connectionId)); if (issued?.connectionId === connection.connectionId) setIssued(undefined); } })}>撤销群聊连接</button></>}

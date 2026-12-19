@@ -20,6 +20,39 @@ function sseResponse(text: string) {
 }
 
 describe('CyberBossBridgeClient', () => {
+  it('uses existing authenticated transport for pairing and matching group recovery without following redirects', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const connectionId = '00000001-0000-4000-8000-000000000001';
+    const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input); calls.push({ url, init });
+      if (url.endsWith('/api/auth')) return authResponse();
+      if (url.includes('/api/asterium/partner-tools')) return Response.json({ version: 1, pairingSupported: true, fileRootConfigured: true, ...(init?.method === 'POST' ? { pairingId: connectionId, requiresToolReload: false } : {}) });
+      return Response.json({ version: 1, connectionId, state: 'starting' });
+    });
+    const client = new CyberBossBridgeClient({ serviceUrl, secret: 'synthetic-login', fetcher });
+    await client.partnerToolsPairing();
+    const pairing = { version: 1 as const, pairingId: connectionId, origin: 'https://computer.tail-test.ts.net', token: 'asterium_' + 'a'.repeat(43) };
+    expect((await client.partnerToolsPairing(pairing)).pairingId).toBe(connectionId);
+    await client.partnerToolsPairing(undefined, connectionId);
+    expect((await client.groupBridgeControl(connectionId, 'reconnect')).state).toBe('starting');
+    for (const call of calls.slice(1)) {
+      expect(call.init).toMatchObject({ redirect: 'error', cache: 'no-store', headers: { Origin: serviceUrl, Cookie: 'cyberboss_web_session=s' } });
+      expect(call.init?.signal).toBeInstanceOf(AbortSignal);
+    }
+    expect(JSON.parse(String(calls[2].init?.body))).toEqual(pairing);
+    expect(calls[3].url).toBe(serviceUrl + '/api/asterium/partner-tools/' + connectionId);
+    expect(JSON.parse(String(calls[4].init?.body))).toEqual({ action: 'reconnect', connectionId });
+  });
+
+  it('rejects unsupported, oversized and mismatched host control responses', async () => {
+    const connectionId = '00000001-0000-4000-8000-000000000001';
+    const responses = [new Response('{}', { status: 404 }), new Response('x'.repeat(16_385)), Response.json({ version: 1, connectionId: '00000002-0000-4000-8000-000000000002', state: 'stopped' })];
+    const client = new CyberBossBridgeClient({ serviceUrl, secret: 'synthetic-login', fetcher: vi.fn(async input => String(input).endsWith('/api/auth') ? authResponse() : responses.shift()!) });
+    await expect(client.partnerToolsPairing()).rejects.toThrow('PARTNER_TOOLS_PAIRING_UNSUPPORTED');
+    await expect(client.partnerToolsPairing()).rejects.toThrow('PARTNER_TOOLS_PAIRING_FAILED');
+    await expect(client.groupBridgeControl(connectionId)).rejects.toThrow('GROUP_BRIDGE_HOST_CONNECTION_MISMATCH');
+  });
+
   it('uses the fixed Origin, keeps the session cookie in memory, and sends stable message IDs', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {

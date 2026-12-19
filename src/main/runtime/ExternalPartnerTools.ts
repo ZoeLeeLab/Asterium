@@ -36,6 +36,7 @@ interface Dependencies {
   artifacts: Pick<ArtifactRegistry, 'register' | 'inspect'>;
   catalog: Pick<StudioRuntimeCatalog, 'allPartners'>;
   currentThread(partnerId: string): string | undefined;
+  withAuthority?<T>(operation: () => Promise<T>): Promise<T>;
   delegation: Pick<PartnerDelegation, 'list'>;
   toolsFor: ReturnType<typeof createDelegationToolHandler>;
   emit(event: ExistingThreadReplyEvent): void;
@@ -100,8 +101,17 @@ export class ExternalPartnerTools {
       const bytes = await readBody(request, MAX_MESSAGE_ATTACHMENT_BYTES);
       if (!bytes.length) throw new ExternalPartnerToolError(400, 'PARTNER_TOOLS_INVALID_FILE');
       await validateCredential();
-      await this.binding(identity);
-      return this.deliver(identity.partnerId, binding, id.data, name.data, bytes);
+      const finish = async () => {
+        await validateCredential();
+        const current = await this.binding(identity);
+        if (current.threadId !== binding.threadId) throw new ExternalPartnerToolError(409, 'PARTNER_TOOLS_BINDING_CHANGED');
+        return this.deliver(identity.partnerId, binding, id.data, name.data, bytes, async () => {
+          await validateCredential();
+          const latest = await this.binding(identity);
+          if (latest.threadId !== binding.threadId) throw new ExternalPartnerToolError(409, 'PARTNER_TOOLS_BINDING_CHANGED');
+        });
+      };
+      return this.deps.withAuthority ? this.deps.withAuthority(finish) : finish();
     }
     if (type !== 'application/json') throw new ExternalPartnerToolError(415, 'PARTNER_TOOLS_CONTENT_TYPE');
     const raw = await readBody(request, 128 * 1024);
@@ -148,14 +158,17 @@ export class ExternalPartnerTools {
   private async binding(identity: StudioMcpCredential) {
     const binding = identity.singleChat;
     const current = binding && await this.deps.history.readMetadata(binding.conversationId);
-    if (!binding || !current || current.partnerId !== identity.partnerId || current.sessionId !== binding.threadId
-      || current.isArchived || current.isDisabled || this.deps.currentThread(identity.partnerId) !== binding.threadId) {
+    // A credential identifies one partner and one desktop conversation. The
+    // original thread is a creation-time snapshot, not a permanent destination.
+    // Only follow a thread already agreed by the conversation and its live host.
+    if (!binding || !current || current.partnerId !== identity.partnerId || !current.sessionId
+      || current.isArchived || current.isDisabled || this.deps.currentThread(identity.partnerId) !== current.sessionId) {
       throw new ExternalPartnerToolError(409, 'PARTNER_TOOLS_BINDING_CHANGED');
     }
-    return binding;
+    return { conversationId: binding.conversationId, threadId: current.sessionId };
   }
 
-  private async deliver(partnerId: string, binding: NonNullable<StudioMcpCredential['singleChat']>, request: string, name: string, bytes: Buffer) {
+  private async deliver(partnerId: string, binding: NonNullable<StudioMcpCredential['singleChat']>, request: string, name: string, bytes: Buffer, validate: () => Promise<void>) {
     const { conversationId, threadId } = binding;
     const hash = createHash('sha256').update(JSON.stringify([partnerId, conversationId, threadId, request, name])).update(bytes).digest('hex');
     const id = 'partner-file-' + hash;
@@ -169,6 +182,7 @@ export class ExternalPartnerTools {
       type: 'existing_thread.reply', partnerId, conversationId, threadId, eventId: id,
       occurredAt: artifact.createdAt, text: '', file,
     };
+    await validate();
     const saved = await this.deps.history.upsertManagedMessage(conversationId, partnerId, {
       id: 'cyberboss-reply:' + threadId + ':' + id, authorId: partnerId, occurredAt: event.occurredAt,
       createdAt: new Date(event.occurredAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),

@@ -32,6 +32,7 @@ export class GroupBridgeService {
     private readonly rooms: StudioRoomStore,
     private readonly projects: { run<T>(operation: () => Promise<T>): Promise<T>; assertProjectActive(projectId: string): void },
     private readonly partner: (id: string) => { sourceMode: string; displayName?: string } | undefined,
+    private readonly partnersReady: () => boolean = () => true,
   ) {
     this.unsubscribeRooms = rooms.subscribe(snapshot => this.indexRoom(snapshot));
     this.unsubscribeRemoval = rooms.onRemoved(roomId => { this.authorities.delete(roomId); if (!this.bootstrapped) this.removedRooms.add(roomId); return jobs.purgeRoom(roomId).then(() => this.changed()); });
@@ -68,6 +69,13 @@ export class GroupBridgeService {
     return this.access.snapshot().connections.find(c => c.partnerId === partnerId && c.enabled && !c.revoked && c.scopes.some(s => s.roomId === roomId));
   }
   async configuration() { await this.ready; return this.access.snapshot().configuration; }
+  async connectionState(roomId: string, partnerId: string) {
+    await this.ready;
+    const connection = this.connectionFor(roomId, partnerId);
+    const session = connection && this.sessions.get(connection.connectionId);
+    const enabled = Boolean(this.access.snapshot().configuration.enabled && connection);
+    return { enabled, connected: Boolean(enabled && session && Date.now() - session.lastSeen < 60_000) };
+  }
   async configure(value: GroupBridgeConfiguration) { await this.ready; await this.projects.run(async () => { await this.access.configure(value); if (!value.enabled) for (const connection of this.access.snapshot().connections) await this.cancelConnection(connection.connectionId); this.changed(); }); }
   private async scopes(partnerId: string, roomIds: string[], existing?: GroupBridgeConnection): Promise<GroupBridgeScope[]> {
     if (this.partner(partnerId)?.sourceMode !== 'existing_thread') throw new Error('GROUP_BRIDGE_EXTERNAL_PARTNER_REQUIRED');
@@ -127,6 +135,9 @@ export class GroupBridgeService {
   }
   authenticate(connectionId: string, key: string) {
     const connection = this.access.authenticate(connectionId, key);
+    // Credential validation still runs first. Only a valid connection may see
+    // the retryable startup state; revoked keys remain permanently rejected.
+    if (!this.partnersReady()) throw new Error('GROUP_BRIDGE_PARTNERS_NOT_READY');
     if (this.partner(connection.partnerId)?.sourceMode !== 'existing_thread') throw new Error('GROUP_BRIDGE_UNAUTHORIZED');
     return connection;
   }

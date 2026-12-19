@@ -5,6 +5,7 @@ declare global {
     asteriumQQ?: DesktopBridge['asteriumQQ'];
     asteriumMail?: DesktopBridge['asteriumMail'];
     asteriumGroupBridge?: DesktopBridge['asteriumGroupBridge'];
+    asteriumPartnerTools?: DesktopBridge['asteriumPartnerTools'];
     asteriumNotificationCards?: import('../shared/notificationCards').AsteriumNotificationCardsApi;
     asteriumStartup?: import('../shared/startupWindow').AsteriumMainStartupApi;
     asteriumSplash?: import('../shared/startupWindow').AsteriumSplashApi;

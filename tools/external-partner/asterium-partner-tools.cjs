@@ -34,22 +34,24 @@ const toolDefinitions = [
   },
 ];
 
-function configuration() {
-  const token = process.env.ASTERIUM_PARTNER_TOOLS_TOKEN;
+async function configuration() {
+  const file = process.env.ASTERIUM_PARTNER_TOOLS_CONFIG;
+  const saved = file ? JSON.parse(await fs.readFile(file, 'utf8')) : {};
+  const token = saved.token ?? process.env.ASTERIUM_PARTNER_TOOLS_TOKEN;
   if (!/^asterium_[A-Za-z0-9_-]{43}$/.test(token ?? '')) throw new Error('PARTNER_TOOLS_TOKEN_REQUIRED');
   let url;
-  try { url = new URL(process.env.ASTERIUM_PARTNER_TOOLS_ORIGIN); }
+  try { url = new URL(saved.origin ?? process.env.ASTERIUM_PARTNER_TOOLS_ORIGIN); }
   catch { throw new Error('PARTNER_TOOLS_ORIGIN_REQUIRED'); }
   const local = url.protocol === 'http:' && url.hostname === '127.0.0.1';
   const privateHttps = url.protocol === 'https:' && url.hostname.endsWith('.ts.net') && !url.port;
   if ((!local && !privateHttps) || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
     throw new Error('PARTNER_TOOLS_PRIVATE_ORIGIN_REQUIRED');
   }
-  return { endpoint: new URL('/partner-tools', url), token };
+  return { endpoint: new URL('/partner-tools', url), token, fileRoot: saved.fileRoot ?? process.env.ASTERIUM_PARTNER_TOOLS_FILE_ROOT };
 }
 
-async function send(headers, body) {
-  const { endpoint, token } = configuration();
+async function send(headers, body, snapshot) {
+  const { endpoint, token } = snapshot ?? await configuration();
   const response = await fetch(endpoint, {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(20_000),
     headers: { ...headers, Authorization: 'Bearer ' + token }, body,
@@ -62,7 +64,8 @@ async function send(headers, body) {
 }
 
 async function deliver(input) {
-  const configuredRoot = process.env.ASTERIUM_PARTNER_TOOLS_FILE_ROOT;
+  const deliveryConfig = await configuration();
+  const configuredRoot = deliveryConfig.fileRoot;
   if (!configuredRoot || !path.isAbsolute(configuredRoot)) throw new Error('PARTNER_TOOLS_FILE_ROOT_REQUIRED');
   if (typeof input.path !== 'string' || !input.path.trim()) throw new Error('PARTNER_TOOLS_INVALID_FILE');
   const root = await fs.realpath(configuredRoot);
@@ -93,7 +96,7 @@ async function deliver(input) {
     'Content-Type': 'application/octet-stream',
     'X-Asterium-File-Name': Buffer.from(name, 'utf8').toString('base64url'),
     'X-Asterium-Request-Id': input.requestId ?? createHash('sha256').update(name).update('\0').update(bytes).digest('hex'),
-  }, bytes);
+  }, bytes, deliveryConfig);
 }
 
 function reply(id, result) {

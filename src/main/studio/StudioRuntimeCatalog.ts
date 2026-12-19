@@ -42,6 +42,8 @@ export interface StudioPartnerRecord {
 type UserProfile = { displayName: string; introduction: string; updatedAt: string };
 
 export class StudioRuntimeCatalog {
+  private initialized = false;
+  isInitialized() { return this.initialized; }
   private userProfile: UserProfile = { displayName: '用户', introduction: '', updatedAt: '' };
   private readonly partners = new Map<string, StudioPartnerRecord>();
 
@@ -49,6 +51,7 @@ export class StudioRuntimeCatalog {
     this.userProfile = { ...user };
     this.partners.clear();
     for (const seed of seeds) this.upsert(seed);
+    this.initialized = true;
   }
 
   applyProfiles(profiles: PartnerProfilesSyncResult) {

@@ -1,4 +1,6 @@
 import type { PartnerProfileSeed } from '../../src/shared/agentProtocol';
+import { createInterface } from 'node:readline';
+import { spawnTestProcess } from '../helpers/autoTest.mjs';
 // @vitest-environment node
 import { testRm as rm } from '../helpers/autoTest.mjs';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -36,7 +38,8 @@ async function fixture(skipHello = false) {
   const query = new GroupQueryService(rooms, projects, identity);
   const access = new GroupBridgeAccessStore(path.join(directory, 'access.json'), 0, true);
   const jobs = new GroupBridgeJobStore(path.join(directory, 'jobs.sqlite'));
-  const service = new GroupBridgeService(access, jobs, query, rooms, projects, identity);
+  let partnersReady = true;
+  const service = new GroupBridgeService(access, jobs, query, rooms, projects, identity, () => partnersReady);
   const host = new GroupBridgeHost(service);
   cleanup.push(() => host.dispose());
   await service.ready;
@@ -57,10 +60,62 @@ async function fixture(skipHello = false) {
     return offered.body.job as GroupBridgePublicJob;
   }
   async function accept(job: GroupBridgePublicJob) { return (await request(`/jobs/${job.jobId}/accept`, {})).body.job as GroupBridgePublicJob; }
-  return { directory, file, rooms, projects, query, access, jobs, service, host, issued, url, request, enqueue, accept };
+  return { directory, file, rooms, projects, query, access, jobs, service, host, issued, url, request, enqueue, accept, setPartnersReady: (ready: boolean) => { partnersReady = ready; } };
 }
 
 describe('group bridge real HTTP and durable state', () => {
+  it('registers daily query MCP tools using the same new bridge key with no extra consumer', async () => {
+    const f = await fixture(true);
+    const configFile = path.join(f.directory, 'query-config.json');
+    await writeFile(configFile, JSON.stringify({ url: f.url, ...f.issued }));
+    const child = spawnTestProcess(process.execPath, [path.resolve('tools/external-partner/asterium-group-query.cjs')], {
+      stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ASTERIUM_GROUP_BRIDGE_CONFIG: configFile },
+    });
+    const lines = createInterface({ input: child.stdout! })[Symbol.asyncIterator]();
+    let id = 0;
+    const rpc = async (method: string, params?: object) => { child.stdin!.write(JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }) + '\n'); return JSON.parse((await lines.next()).value!).result; };
+    try {
+      expect((await rpc('tools/list')).tools.map((t: { name: string }) => t.name)).toEqual(['asterium_list_rooms', 'asterium_read_history']);
+      const list = await rpc('tools/call', { name: 'asterium_list_rooms', arguments: {} });
+      expect(list.structuredContent.rooms).toHaveLength(2);
+      expect((await f.host.status()).connections[0].connected).toBe(false);
+      expect((await rpc('tools/call', { name: 'asterium_read_history', arguments: { roomId: 'fixture-private', membershipGeneration: 1 } })).isError).toBe(true);
+      await f.access.revoke(f.issued.connectionId);
+      expect((await rpc('tools/call', { name: 'asterium_list_rooms', arguments: {} })).isError).toBe(true);
+    } finally { child.stdin?.end(); await lines.return?.(); }
+  });
+  it('lets daily query tools reuse group scopes without a consumer handshake or claiming a task', async () => {
+    const f = await fixture(true);
+    const headers = { 'X-Asterium-Instance-Id': '' };
+    expect((await f.request('/query/rooms', undefined, headers)).body.rooms).toHaveLength(2);
+    expect((await f.request('/query/history', { roomId: 'fixture-private', membershipGeneration: 1 }, headers)).status).toBe(400);
+    expect((await f.host.status()).connections[0].connected).toBe(false);
+    expect((await f.request('/recover', undefined, headers)).status).not.toBe(200);
+    await f.access.revoke(f.issued.connectionId);
+    expect((await f.request('/query/rooms', undefined, headers)).status).toBe(401);
+  });
+
+  it('returns retryable startup status only for valid keys, and still rejects revoked keys', async () => {
+    const f = await fixture(true);
+    f.setPartnersReady(false);
+    expect(await f.request('/hello', { protocolVersion: 1, capabilities: { isolatedSessions: true } })).toMatchObject({ status: 503, body: { error: 'GROUP_BRIDGE_PARTNERS_NOT_READY' } });
+    expect((await f.request('/hello', { protocolVersion: 1, capabilities: { isolatedSessions: true } }, { Authorization: 'Bearer group_' + 'z'.repeat(43) })).status).toBe(401);
+    f.setPartnersReady(true);
+    expect((await f.request('/hello', { protocolVersion: 1, capabilities: { isolatedSessions: true } })).status).toBe(200);
+    await f.access.revoke(f.issued.connectionId);
+    expect((await f.request('/rooms')).status).toBe(401);
+  });
+
+  it('automatically handshakes once the valid connection partner catalog finishes loading', async () => {
+    const f = await fixture(true);
+    f.setPartnersReady(false);
+    const state = vi.fn((value: string) => { if (value === 'disconnected') f.setPartnersReady(true); });
+    const controller = new AbortController();
+    const connector = new GroupBridgeConnector({ url: f.url, ...f.issued, stateFile: path.join(f.directory, 'startup-connector.json'), onStatus: state }, { run: vi.fn() });
+    const loop = connector.run(controller.signal);
+    try { await vi.waitFor(() => expect(state).toHaveBeenCalledWith('connected'), { timeout: 4000 }); }
+    finally { controller.abort(); await loop; }
+  });
   it('publishes a queued task only after its room authority is bound', async () => {
     const f = await fixture();
     let release!: () => void;

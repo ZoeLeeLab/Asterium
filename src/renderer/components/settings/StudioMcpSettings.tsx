@@ -52,8 +52,8 @@ export function StudioMcpSettings({ partners, mode = 'single', onOpenService, on
   return <section className="form-section studio-mcp-settings connection-settings" aria-label={mode === 'service' ? 'MCP 工具服务设置' : single ? '单聊工具配置' : '旧群聊 MCP 凭据'}>
     <h3>{mode === 'service' ? 'MCP 工具服务' : single ? '接回伙伴的单聊工具' : '旧群聊 MCP 凭据'}</h3>
     <p>{mode === 'service' ? '此服务由单聊工具和旧群聊 MCP 共用。停用会同时影响这两项；新群聊连接使用独立服务。'
-      : single ? '让接回伙伴在当前单聊交付文件、图片和 ZIP，或委派任务。这里的凭据只用于绑定的单聊与原线程，与群聊连接分开。'
-        : '仅用于旧方式读取群消息与发言。已经使用新群聊连接的群无需这类凭据，单聊工具在能力中心单独管理。'}</p>
+      : single ? '让接回伙伴在当前单聊交付文件、图片和 ZIP，或委派任务。凭据绑定此伙伴和这条单聊，正常更换原生线程后自动跟随；与群聊连接分开。'
+        : '兼容旧群聊工具及外部自动化管理。新群聊与日常查群可改用同一份新桥配置；确认宿主已接入新查询适配后，再撤销旧凭据。单聊文件与委派不使用旧群聊凭据。'}</p>
     <div className="connection-service-status"><span>{status?.running ? 'MCP 工具服务已开启' : 'MCP 工具服务已关闭'}</span>
       {mode !== 'service' && <button className="text-button" type="button" onClick={onOpenService} disabled={!onOpenService || busy}>工具服务设置</button>}
     </div>
@@ -81,7 +81,7 @@ export function StudioMcpSettings({ partners, mode = 'single', onOpenService, on
       <label>{single ? '单聊工具绑定伙伴' : '旧群聊绑定伙伴'}<select disabled={busy || !candidates.length} value={selectedPartnerId} onChange={event => setPartnerId(event.target.value)}>
         {!candidates.length && <option value="">请先接回一个现有伙伴</option>}{candidates.map(partner => <option key={partner.id} value={partner.id}>{partner.publicIdentity.displayName}</option>)}
       </select></label>
-      {single && <small>先在星丛打开这位伙伴已连接的单聊，再生成凭据。原线程改变后需重新生成。</small>}
+      {single && <small>先在星丛打开这位伙伴已连接的单聊，再生成凭据。正常更换原生线程后，继续使用同一份凭据。</small>}
       <button className="secondary-button connection-primary-action" type="button" disabled={busy || !status || !selectedPartnerId} onClick={() => void perform(async () => {
         const value = single ? await api.issueCredential(selectedPartnerId, 'single') : await api.issueCredential(selectedPartnerId);
         setCopyResult(undefined); setIssued({ partnerId: value.credential.partnerId, credentialId: value.credential.credentialId, token: value.token }); setStatus(await api.status());

@@ -31,6 +31,7 @@ export interface GroupBridgeStatus {
   rooms: Array<{ roomId: string; name: string; memberIds: string[]; archived: boolean }>;
 }
 export interface GroupBridgeApi {
+  connectionState?(roomId: string, partnerId: string): Promise<{ connected: boolean; enabled: boolean }>;
   status(): Promise<GroupBridgeStatus>;
   configure(value: GroupBridgeConfiguration): Promise<GroupBridgeStatus>;
   create(partnerId: string, roomIds: string[]): Promise<{ connectionId: string; key: string }>;

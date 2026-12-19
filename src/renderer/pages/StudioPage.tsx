@@ -1,4 +1,5 @@
 import { feedbackToneForState } from '../app/feedbackPresentation';
+import { useGroupBridgeConnectionLabel } from '../components/studio/useGroupBridgeConnectionLabel';
 import { supportsContextHandoff } from '../app/singleChatRuntime';
 import { ContextHandoffDialog, ContextHandoffDraftCard } from '../components/chat/ContextHandoffDialog';
 import { useCollapsibleRails } from '../components/layout/useCollapsibleRails';
@@ -273,7 +274,8 @@ export function StudioPage() {
   const bridgeFailure = studioRoom?.activeRound?.members.find(member => member.bridgeState === 'failed')?.bridgeMessage;
   const bridgeStopped = studioRoom?.activeRound?.state === 'cancelled' && studioRoom.activeRound.members.some(member => member.bridgeJobId);
   const bridgeTurn = activeRound?.members.find(member => member.partnerId === activeRound.currentPartnerId && member.bridgeJobId);
-  const bridgeLabel = bridgeTurn?.bridgeMessage ?? (bridgeTurn?.bridgeState === 'queued' ? '等待外部宿主领取' : bridgeTurn?.bridgeState === 'accepted' ? '外部宿主已接收' : bridgeTurn?.bridgeState === 'unknown' ? '结果待确认，不会自动重跑' : undefined);
+  const connectionLabel = useGroupBridgeConnectionLabel(groupChat?.id, bridgeTurn?.partnerId, bridgeTurn?.bridgeState === 'queued');
+  const bridgeLabel = connectionLabel ?? bridgeTurn?.bridgeMessage ?? (bridgeTurn?.bridgeState === 'queued' ? '等待外部宿主领取' : bridgeTurn?.bridgeState === 'accepted' ? '外部宿主已接收' : bridgeTurn?.bridgeState === 'unknown' ? '结果待确认，不会自动重跑' : undefined);
   const currentSpeaker = members.find((partner) => partner.id === activeRound?.currentPartnerId);
   const studioInteraction = groupChat ? studioInteractions[groupChat.id] : undefined;
   const studioInteractionPartner = members.find((partner) => partner.id === studioInteraction?.partnerId) ?? currentSpeaker;

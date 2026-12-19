@@ -68,6 +68,8 @@ import { registerConversationHistoryIpc } from './ipc/conversationHistoryIpc';
 import { registerDelegationIpc } from './ipc/delegationIpc';
 import { registerDesktopNavigationIpc } from './ipc/desktopNavigationIpc';
 import { registerExistingThreadIpc } from './ipc/existingThreadIpc';
+import { registerPartnerToolsIpc } from './ipc/partnerToolsIpc';
+import { ExternalPartnerPairingService } from './runtime/ExternalPartnerPairingService';
 import { registerExternalThreadIpc } from './ipc/externalThreadIpc';
 import { createExternalThreadService } from './runtime/ExternalThreadService';
 import { registerExtensionsIpc } from './ipc/extensionsIpc';
@@ -284,6 +286,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     new GroupBridgeAccessStore(() => path.join(app.getPath('userData'), 'group-bridge-access.v1.json'), options.environment?.profile === 'dev' ? 17372 : 17371, options.environment?.profile === 'autotest'),
     new GroupBridgeJobStore(() => path.join(app.getPath('userData'), 'group-bridge-jobs.v1.sqlite')), groupQueries, studioRooms, projectCoordinator,
     id => { const partner = studioRuntimeCatalog.partner(id); return partner ? { sourceMode: partner.sourceMode, displayName: partner.publicIdentity.displayName } : undefined; },
+    () => studioRuntimeCatalog.isInitialized(),
   );
   const groupBridgeHost = new GroupBridgeHost(groupBridge);
   studioMcpService.queries = groupQueries;
@@ -771,6 +774,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     studioRuntimeCatalog,
   });
   const externalPartnerTools = new ExternalPartnerTools({
+    withAuthority: operation => projectCoordinator.run(operation),
     history: singleChatHistory,
     messages: singleChatMessages,
     artifacts,
@@ -781,6 +785,13 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     emit: sendEvent,
   });
   studioMcpHost.partnerTools = externalPartnerTools;
+  const externalPartnerPairing = new ExternalPartnerPairingService(() => path.join(app.getPath('userData'), 'external-partner-pairings.v1.json'), {
+    withAuthority: operation => projectCoordinator.run(operation),
+    access: studioMcpAccess, host: studioMcpHost, credentials,
+    connection: id => diaryCatalog.current(id)?.existing,
+    bind: id => externalPartnerTools.bind(id),
+  });
+  registerPartnerToolsIpc(ipcMain, externalPartnerPairing, requireSender);
   const runtimeToolsFor = createRuntimeToolBindings({
     conversationWorkspaces,
     mail,

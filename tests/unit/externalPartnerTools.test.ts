@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
+import { request as httpRequest } from 'node:http';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { autoTestOutput, spawnTestProcess } from '../helpers/autoTest.mjs';
@@ -118,6 +119,16 @@ it('delivers a PNG and a ZIP from the two-tool helper, persists the cards, and c
     expect(wrongToken.status).toBe(401);
     s.changeThread();
     expect((await deliver('合成资料.zip', 'stale')).content[0].text).toBe('PARTNER_TOOLS_BINDING_CHANGED');
+    const snapshot = (await s.history.open())!;
+    const { messages: previousMessages, ...metadata } = snapshot.conversations[0];
+    void previousMessages;
+    await s.history.write({ generation: snapshot.generation, changes: [{ conversationId: s.conversationId,
+      metadata: { ...metadata, sessionId: 'another-thread' }, upsert: [], remove: [] }] });
+    // Same credential, same desktop chat, now an agreed new native thread.
+    expect((await deliver('合成图片.png', 'new-thread-image')).structuredContent.name).toBe('合成图片.png');
+    const listed = await fetch(s.origin + '/partner-tools', { method: 'POST', headers: { Authorization: 'Bearer ' + s.single.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'list' }) });
+    expect(listed.status).toBe(200);
+    expect((await listed.json()).partners).toHaveLength(1);
     await s.access.revoke(s.single.credential.credentialId);
     expect((await deliver('合成资料.zip', 'revoked')).content[0].text).toBe('STUDIO_MCP_UNAUTHORIZED');
   } finally {
@@ -125,6 +136,54 @@ it('delivers a PNG and a ZIP from the two-tool helper, persists the cards, and c
     await replies.return?.();
     await s.close();
   }
+});
+
+it.each(['rollover', 'revoke'] as const)('rejects an in-flight upload when authority changes: %s', async change => {
+  const s = await setup();
+  let entered!: () => void;
+  const bindingRead = new Promise<void>(resolve => { entered = resolve; });
+  const original = s.history.readMetadata.bind(s.history);
+  vi.spyOn(s.history, 'readMetadata').mockImplementation(async id => { const value = await original(id); entered(); return value; });
+  let upload!: ReturnType<typeof httpRequest>;
+  const response = new Promise<{ status: number; error: string }>((resolve, reject) => {
+    upload = httpRequest(s.origin + '/partner-tools', { method: 'POST', headers: { Authorization: 'Bearer ' + s.single.token, 'Content-Type': 'application/octet-stream', 'Content-Length': png.length, 'X-Asterium-File-Name': Buffer.from('fixture.png').toString('base64url'), 'X-Asterium-Request-Id': 'fixture-upload-race' } }, reply => {
+      const parts: Buffer[] = []; reply.on('data', part => parts.push(Buffer.from(part))); reply.on('end', () => resolve({ status: reply.statusCode!, error: JSON.parse(Buffer.concat(parts).toString()).error }));
+    });
+    upload.on('error', reject); upload.write(png.subarray(0, 8));
+  });
+  try {
+    await bindingRead;
+    if (change === 'revoke') await s.access.revoke(s.single.credential.credentialId);
+    else {
+      s.changeThread();
+      const snapshot = (await s.history.open())!;
+      const { messages, ...metadata } = snapshot.conversations[0]; void messages;
+      await s.history.write({ generation: snapshot.generation, changes: [{ conversationId: s.conversationId, metadata: { ...metadata, sessionId: 'another-thread' }, upsert: [], remove: [] }] });
+    }
+    upload.end(png.subarray(8));
+    expect(await response).toMatchObject(change === 'revoke' ? { status: 401, error: 'STUDIO_MCP_UNAUTHORIZED' } : { status: 409, error: 'PARTNER_TOOLS_BINDING_CHANGED' });
+    expect(s.emit).not.toHaveBeenCalled();
+  } finally { upload.destroy(); await s.close(); }
+});
+
+it.each(['rollover', 'revoke'] as const)('rechecks authority after asynchronous artifact registration: %s', async change => {
+  const s = await setup();
+  const register = s.artifacts.register.bind(s.artifacts);
+  vi.spyOn(s.artifacts, 'register').mockImplementation(async (...args) => {
+    const artifact = await register(...args);
+    if (change === 'revoke') await s.access.revoke(s.single.credential.credentialId);
+    else s.changeThread();
+    return artifact;
+  });
+  try {
+    const response = await fetch(s.origin + '/partner-tools', { method: 'POST', headers: {
+      Authorization: 'Bearer ' + s.single.token, 'Content-Type': 'application/octet-stream',
+      'X-Asterium-File-Name': Buffer.from('fixture.png').toString('base64url'), 'X-Asterium-Request-Id': 'register-race',
+    }, body: png });
+    expect(response.status).toBe(change === 'revoke' ? 401 : 409);
+    expect(s.emit).not.toHaveBeenCalled();
+    expect((await s.history.readConversation(s.conversationId))?.conversation.messages).toHaveLength(1);
+  } finally { await s.close(); }
 });
 
 it('uses the bound user turn and existing queue to return scoped task results', async () => {
@@ -154,6 +213,15 @@ it('uses the bound user turn and existing queue to return scoped task results', 
     });
     expect(s.execute).toHaveBeenCalledOnce();
     expect((await s.delegation.list(s.conversationId))[0]).toMatchObject({ messageId: 'user-message', partnerId: s.partnerId });
+    s.changeThread();
+    const snapshot = (await s.history.open())!;
+    const { messages, ...metadata } = snapshot.conversations[0]; void messages;
+    await s.history.write({ generation: snapshot.generation, changes: [{ conversationId: s.conversationId, metadata: { ...metadata, sessionId: 'another-thread' },
+      upsert: [{ id: 'new-user-message', authorId: ASTERIUM_USER_ID, content: '请再次测试委派', createdAt: '00:01', occurredAt: now }], remove: [] }] });
+    const next = { ...command, commandId: 'next-turn', clientMessageId: 'next-turn', sessionId: 'another-thread', sourceMessage: { ...command.sourceMessage!, messageId: 'new-user-message' } };
+    s.partnerTools.observeUserTurn(next, 'another-thread', 'accepted');
+    expect((await call({ ...submit, requestId: 'after-rollover' })).status).toBe(200);
+    expect((await (await call({ action: 'result', batchId: started.id })).json()).tasks[0].status).toBe('succeeded');
   } finally {
     await s.close();
   }

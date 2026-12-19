@@ -26,7 +26,7 @@
 
 [下载 v1.2.0-beta.4](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.2.0-beta.4) · [本次更新](docs/releases/1.2.0-beta.4.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
 
-`v1.2.0-beta.4` 完善每条对话的目录选择、本地伙伴导入和原生重答，整理记忆详情、Runtime 操作与提示颜色。范围与验证边界见[本轮说明](docs/releases/1.2.0-beta.4.md)。
+当前源码为 `v1.3.0-beta.1`，新增接回伙伴单聊工具连续使用、可选自动配对、新群桥日常查询与连接恢复接口，正在进行本地候选验收，尚未发布到 GitHub。说明见[本轮更新](docs/releases/1.3.0-beta.1.md)。上方公开下载仍为 `v1.2.0-beta.4`，其范围与验证边界见[已发布说明](docs/releases/1.2.0-beta.4.md)。
 
 星丛是一款面向长期 AI 伙伴与多 Agent 协作的 Windows 桌面应用。
 

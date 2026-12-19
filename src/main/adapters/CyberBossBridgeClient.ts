@@ -2,6 +2,7 @@ import { cyberBossChatFileCapabilitiesSchema, cyberBossChatFileSchema } from '..
 import { CyberBossSseParser, type CyberBossSseEvent } from './cyberBossSseParser';
 import { studioWakeControlReplySchema, studioWakeControlRequestSchema, type StudioWakeControlRequest } from '../../shared/studioWakeAdapter';
 import { EXISTING_PARTNER_REVIEW_PATH, reviewCapabilitySchema, reviewReceiptSchema, reviewRequestSchema, type ExistingPartnerReviewRequest } from '../../shared/existingPartnerReview';
+import { PARTNER_TOOLS_PAIRING_PATH, partnerToolsHostStatusSchema, groupBridgeHostStateSchema } from '../../shared/partnerTools';
 
 type Fetcher = typeof fetch;
 const INITIAL_RECONNECT_MS = 2_000;
@@ -73,6 +74,32 @@ export class CyberBossBridgeClient {
     } catch {
       return {} satisfies CyberBossSession;
     }
+  }
+
+  async partnerToolsPairing(value?: { version: 1; pairingId: string; origin: string; token: string }, removeId?: string) {
+    const response = await this.authorizedFetch(PARTNER_TOOLS_PAIRING_PATH + (removeId ? '/' + encodeURIComponent(removeId) : ''), {
+      method: removeId ? 'DELETE' : value ? 'POST' : 'GET', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(12_000),
+      ...(value ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) } : {}),
+    });
+    try {
+      if (response.status === 404 || response.status === 405) throw new Error('PARTNER_TOOLS_PAIRING_UNSUPPORTED');
+      if (!response.ok) throw new Error(response.status === 409 ? 'PARTNER_TOOLS_HOST_ALREADY_PAIRED' : 'PARTNER_TOOLS_PAIRING_FAILED');
+      return partnerToolsHostStatusSchema.parse(await readBoundedJson(response, 16_384, 'PARTNER_TOOLS_PAIRING_FAILED'));
+    } finally { await response.body?.cancel().catch(() => undefined); }
+  }
+
+  async groupBridgeControl(connectionId: string, action?: 'reconnect') {
+    const response = await this.authorizedFetch('/api/asterium/group-bridge?connectionId=' + encodeURIComponent(connectionId), {
+      method: action ? 'POST' : 'GET', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(12_000),
+      ...(action ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, connectionId }) } : {}),
+    });
+    try {
+      if (response.status === 404 || response.status === 405) throw new Error('GROUP_BRIDGE_HOST_CONTROL_UNSUPPORTED');
+      if (!response.ok) throw new Error('GROUP_BRIDGE_HOST_CONTROL_FAILED');
+      const state = groupBridgeHostStateSchema.parse(await readBoundedJson(response, 16_384, 'GROUP_BRIDGE_HOST_CONTROL_FAILED'));
+      if (state.connectionId !== connectionId) throw new Error('GROUP_BRIDGE_HOST_CONNECTION_MISMATCH');
+      return state;
+    } finally { await response.body?.cancel().catch(() => undefined); }
   }
 
   async uploadChatImage(image: { name: string; mediaType: string }, bytes: Uint8Array, mixed = false, signal?: AbortSignal) {

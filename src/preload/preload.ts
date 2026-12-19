@@ -80,7 +80,15 @@ contextBridge.exposeInMainWorld('asteriumMail', {
   onChanged: listener => { const handler = () => listener(); ipcRenderer.on(AGENT_IPC.mailChanged, handler); return () => ipcRenderer.removeListener(AGENT_IPC.mailChanged, handler); },
 } satisfies import('../shared/mail').AsteriumMailApi);
 
+contextBridge.exposeInMainWorld('asteriumPartnerTools', {
+  groupBridge: (partnerId: string, connectionId: string, action?: 'reconnect') => ipcRenderer.invoke(AGENT_IPC.partnerToolsGroupBridge, partnerId, connectionId, action),
+  status: (partnerId: string) => ipcRenderer.invoke(AGENT_IPC.partnerToolsStatus, partnerId),
+  pair: (partnerId: string) => ipcRenderer.invoke(AGENT_IPC.partnerToolsPair, partnerId),
+  disconnect: (partnerId: string) => ipcRenderer.invoke(AGENT_IPC.partnerToolsDisconnect, partnerId),
+} satisfies import('../shared/partnerTools').PartnerToolsApi);
+
 contextBridge.exposeInMainWorld('asteriumGroupBridge', {
+  connectionState: (roomId: string, partnerId: string) => ipcRenderer.invoke(AGENT_IPC.groupBridgeConnectionState, roomId, partnerId),
   status: () => ipcRenderer.invoke(AGENT_IPC.groupBridgeStatus),
   configure: configuration => ipcRenderer.invoke(AGENT_IPC.groupBridgeConfigure, configuration),
   create: (partnerId, roomIds) => ipcRenderer.invoke(AGENT_IPC.groupBridgeCreate, partnerId, roomIds),

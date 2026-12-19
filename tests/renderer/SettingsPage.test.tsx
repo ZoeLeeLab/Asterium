@@ -46,6 +46,7 @@ describe('SettingsPage partner workflows', () => {
     window.asteriumExtensions = undefined;
     window.asteriumStudioMcp = undefined;
     window.asteriumStudioWake = undefined;
+    window.asteriumPartnerTools = undefined;
   });
   it('previews a same-name partner bundle, restores a disconnected partner, and exports only selected skills', async () => {
     const identity = { displayName: '测试伙伴 C', mentionName: '合成读者', introduction: '资料包简介', expertise: '整理资料' };
@@ -527,6 +528,8 @@ describe('SettingsPage partner workflows', () => {
   });
 
   it('connects an existing CyberBoss thread through the secure bridge without persisting the secret', async () => {
+    const pair = vi.fn(async () => ({ state: 'paired' as const, requiresToolReload: false }));
+    window.asteriumPartnerTools = { status: vi.fn(async () => ({ state: 'unpaired' as const })), pair, disconnect: vi.fn(async () => ({ state: 'unpaired' as const })), groupBridge: vi.fn() };
     window.asteriumAgents = {
       detectClaude: vi.fn(), selectWorkspace: vi.fn(), sendClaudeMessage: vi.fn(), cancelRun: vi.fn(), resumeSession: vi.fn(),
       saveBridgeCredential: vi.fn(async () => ({ credentialRef: 'bridge-credential-test', configured: true, masked: '••••••••' })),
@@ -547,8 +550,11 @@ describe('SettingsPage partner workflows', () => {
     fireEvent.change(screen.getByLabelText('称呼或 @ 名称'), { target: { value: '接回伙伴' } });
     fireEvent.click(screen.getByRole('button', { name: '测试真实连接' }));
     expect(await screen.findByText(/星丛会动态跟随 CyberBoss 当前活跃线程/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: /保存后连接单聊工具/ }));
     fireEvent.click(screen.getByRole('button', { name: '接回伙伴' }));
     expect(await screen.findByText('接回伙伴 已加入星丛')).toBeInTheDocument();
+    expect(await screen.findByText('工具已配对')).toBeInTheDocument();
+    expect(pair).toHaveBeenCalledOnce();
     expect(localStorage.getItem(STATE_KEY)).not.toContain('credential-must-not-persist');
     expect(localStorage.getItem(STATE_KEY)).toContain('bridge-credential-test');
     expect(window.asteriumAgents?.testExistingThread).toHaveBeenCalledWith({

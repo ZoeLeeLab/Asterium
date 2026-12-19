@@ -59,9 +59,21 @@ export class GroupBridgeHost {
       const key = /^Bearer (group_[A-Za-z0-9_-]{43})$/.exec(header(request, 'authorization'))?.[1] ?? '';
       let connection;
       try { connection = this.service.authenticate(connectionId, key); }
-      catch { if (!this.consume('unauthenticated')) return reply(response, 429, { error: 'GROUP_BRIDGE_RATE_LIMITED' }); return reply(response, 401, { error: 'GROUP_BRIDGE_UNAUTHORIZED' }); }
+      catch (cause) {
+        if (cause instanceof Error && cause.message === 'GROUP_BRIDGE_PARTNERS_NOT_READY') return reply(response, 503, { error: cause.message });
+        if (!this.consume('unauthenticated')) return reply(response, 429, { error: 'GROUP_BRIDGE_RATE_LIMITED' });
+        return reply(response, 401, { error: 'GROUP_BRIDGE_UNAUTHORIZED' });
+      }
       if (!this.consume(connectionId)) return reply(response, 429, { error: 'GROUP_BRIDGE_RATE_LIMITED' });
       const instanceId = header(request, 'x-asterium-instance-id');
+      // Read-only tools reuse the connection's scopes without joining or
+      // replacing its queue consumer. They cannot acknowledge or claim jobs.
+      if ((request.method === 'GET' && url.pathname === prefix + '/query/rooms') || (request.method === 'POST' && url.pathname === prefix + '/query/history')) {
+        if (this.active >= 8) return reply(response, 429, { error: 'GROUP_BRIDGE_BUSY' });
+        this.active++; shortSlot = true;
+        return reply(response, 200, url.pathname.endsWith('/rooms') ? await this.service.listRooms(connection)
+          : await this.service.readHistory(connection, groupHistoryQuerySchema.parse(await body(request))));
+      }
       if (!/^[A-Za-z0-9_-]{8,120}$/.test(instanceId)) throw new Error('GROUP_BRIDGE_INSTANCE_REQUIRED');
       const path = url.pathname.slice(prefix.length);
       if (!(request.method === 'GET' && path === '/jobs')) {
