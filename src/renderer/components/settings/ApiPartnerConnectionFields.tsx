@@ -1,3 +1,4 @@
+import { useFeedbackState } from '../../app/useFeedbackState';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pencil, RefreshCw } from 'lucide-react';
 import { apiProviderForProtocol, type ApiConfiguration, type ApiService } from '../../../shared/apiConnections';
@@ -23,7 +24,7 @@ export function ApiPartnerConnectionFields({ value, onChange, onDirty, onSiteEdi
   const [modelsOpen, setModelsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [activeProbe, setActiveProbe] = useState<string>(), [probeNotice, setProbeNotice] = useState('');
+  const [activeProbe, setActiveProbe] = useState<string>(), [probeNotice, setProbeNotice, probeTone, setProbeFeedback] = useFeedbackState('info');
   const [editor, setEditor] = useState<{ service?: ApiService }>();
   const [editingKey, setEditingKey] = useState(false);
   const sequence = useRef(0);
@@ -96,8 +97,8 @@ export function ApiPartnerConnectionFields({ value, onChange, onDirty, onSiteEdi
     setActiveProbe(model.id); setProbeNotice('');
     try {
       const result = await window.asteriumAgents!.apiConnectionsProbe!(model.id, tools);
-      setProbeNotice(tools ? result.toolCall ? '测试工具调用通过；未执行文件或命令。' : '未返回预期工具调用。' : `测试回复：${result.text || '无文字回复'}`);
-    } catch { setProbeNotice('测试未完成，请检查配置或取消状态。'); } finally { setActiveProbe(undefined); }
+      setProbeFeedback(tools ? result.toolCall ? '测试工具调用通过；未执行文件或命令。' : '未返回预期工具调用。' : `测试回复：${result.text || '无文字回复'}`, tools && !result.toolCall ? 'warning' : 'success');
+    } catch { setProbeFeedback('测试未完成，请检查配置或取消状态。', 'warning'); } finally { setActiveProbe(undefined); }
   };
   const connectionFields = (usageAction?: ReactNode) => <>
         <div className="api-config-grid api-connection-basics">
@@ -115,14 +116,14 @@ export function ApiPartnerConnectionFields({ value, onChange, onDirty, onSiteEdi
             {modelsOpen && models.length > 0 && <div className="api-model-options" id="api-site-model-options" role="listbox" aria-label="可用模型">{models.map(item => <button type="button" role="option" aria-selected={item.id === value.model} key={item.id} onMouseDown={event => event.preventDefault()} onClick={() => chooseModel(item.id)}><strong>{item.id}</strong>{item.ownedBy && <small>{item.ownedBy}</small>}</button>)}</div>}
           </div></label><div className="api-model-actions"><button className="secondary-button" type="button" disabled={busy || (isOAuth && !oauth.accounts.some(a => a.id === service.id && a.connected))} onClick={() => void loadModels()}><RefreshCw size={15} className={busy ? 'is-spinning' : undefined} />{busy ? '正在拉取…' : '拉取模型'}</button>{usageAction}</div></div>
         </div>
-        <small role="status">{error || (models.length ? `已读取 ${models.length} 个模型，点击模型框选择。` : !needsKey || hasSavedKey || value.apiKey ? '可拉取模型，或手动填写模型 ID。' : '填写 Key 后拉取模型，也可以手动填写模型 ID。')}</small>
+        <small data-feedback={error ? 'error' : 'info'} role="status">{error || (models.length ? `已读取 ${models.length} 个模型，点击模型框选择。` : !needsKey || hasSavedKey || value.apiKey ? '可拉取模型，或手动填写模型 ID。' : '填写 Key 后拉取模型，也可以手动填写模型 ID。')}</small>
         {value.model && <p className="appearance-hint">{model.tools ? '工具调用已启用；实际操作仍遵循会话权限与审批。' : '工具调用未启用：伙伴只能文字聊天，不能创建自动化或调用文件、记忆等工具。如需使用，请在“高级模型设置”打开“启用工具调用”并保存伙伴，下一轮生效。'}</p>}
         {value.apiKey && data.bindings.some(binding => data.models.some(item => item.id === binding.modelId && item.serviceId === service.id)) && <small>此站点由多个伙伴共用，保存新 Key 将同时更新使用该站点的伙伴。</small>}
         <ApiModelAdvanced chatGptPlan={isOAuth} key={`${service.id}:${value.model}:${model.id}`} value={model} onChange={next => onChange({ modelConfig: next })} onError={advancedError => onChange({ advancedError })}>
           <div className="studio-mcp-actions"><button type="button" className="secondary-button" disabled={!model.id || Boolean(activeProbe) || Boolean(value.apiKey)} onClick={() => void probe(false)}>发送测试对话（会调用 API）</button><button type="button" className="secondary-button" disabled={!model.id || Boolean(activeProbe) || Boolean(value.apiKey)} onClick={() => void probe(true)}>测试工具调用（会调用 API）</button>{activeProbe && <button type="button" className="secondary-button" onClick={() => void window.asteriumAgents?.apiConnectionsCancelProbe?.(activeProbe)}>取消测试</button>}</div>
-          <small>测试使用已保存的模型配置；修改后请先保存伙伴，再进入编辑测试。</small>{probeNotice && <p role="status">{probeNotice}</p>}
+          <small>测试使用已保存的模型配置；修改后请先保存伙伴，再进入编辑测试。</small>{probeNotice && <p data-feedback={probeTone} role="status">{probeNotice}</p>}
         </ApiModelAdvanced>
-        {value.advancedError && <p role="alert">{value.advancedError}</p>}
+        {value.advancedError && <p data-feedback="error" role="alert">{value.advancedError}</p>}
   </>;
   return <fieldset className="form-section api-partner-connection"><legend>模型连接</legend>
     <div className="api-site-layout">

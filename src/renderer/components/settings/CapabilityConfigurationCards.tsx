@@ -36,7 +36,7 @@ export function CapabilityConfigurationCards({ onOpen }: { onOpen: (configuratio
   const searchOrder = braveConfigured ? 'Brave Search → DuckDuckGo Lite → Bing RSS' : 'DuckDuckGo Lite → Bing RSS';
   return <section className="capability-configuration" aria-labelledby="partner-configurable-heading">
     <div className="capability-section-header"><h2 id="partner-configurable-heading">可配置能力</h2></div>
-    {readFailed && <p className="form-error" role="status">暂时无法读取已保存的 MCP 和 Skills。重新打开能力中心可重试。</p>}
+    {readFailed && <p data-feedback="error" className="form-error" role="status">暂时无法读取已保存的 MCP 和 Skills。重新打开能力中心可重试。</p>}
     <section className="capability-card-group" aria-labelledby="mcp-capability-heading">
       <header className="capability-card-group-heading">
         <h3 id="mcp-capability-heading">MCP</h3>

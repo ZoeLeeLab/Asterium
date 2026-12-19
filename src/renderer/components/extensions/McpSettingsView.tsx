@@ -112,8 +112,8 @@ export function McpSettingsView({ partners, onDirtyChange, initialSelection }: {
       {!initialSelection && <>
         <p className="mcp-intro">下方 MCP 服务供 API 伙伴绑定。管理测试与伙伴会话分别建立连接，本地测试使用全局沙箱设置和单独授权的工作区。</p>
       </>}
-      {error && <p className="form-error" role="alert">{error}</p>}
-      {readFailed && snapshot && <p className="form-error" role="alert">配置暂时无法刷新，当前显示上次读取结果。请刷新后重新核对信任状态。</p>}
+      {error && <p data-feedback="error" className="form-error" role="alert">{error}</p>}
+      {readFailed && snapshot && <p data-feedback="error" className="form-error" role="alert">配置暂时无法刷新，当前显示上次读取结果。请刷新后重新核对信任状态。</p>}
       {notice && <p className="form-success" role="status"><Check size={15} />{notice}</p>}
       {!api ? <p className="mcp-empty">请在桌面应用中管理 MCP。</p> : !snapshot ? <p className="mcp-empty">正在读取 MCP 配置…</p> : <div className={initialSelection ? undefined : 'mcp-columns'}>
         {!initialSelection && <aside className="mcp-service-list" aria-label="MCP 服务列表">
@@ -203,7 +203,7 @@ function McpEditor({ draft, existing, busy, stale, onChange, onSubmit, onCancel,
   };
   return <form className="mcp-editor" onSubmit={onSubmit} autoComplete="off">
     {!usingBaiduTemplate && <h2>{draft.id ? '编辑 MCP 配置' : '添加 MCP'}</h2>}
-    {stale && <div className="mcp-conflict" role="alert"><p>{draft.id && !existing ? '此服务已被删除，请取消编辑后重新添加。' : '服务列表已更新。请核对已保存配置，再选择是否基于当前版本保留你的编辑。'}</p>
+    {stale && <div data-feedback="warning" className="mcp-conflict" role="alert"><p>{draft.id && !existing ? '此服务已被删除，请取消编辑后重新添加。' : '服务列表已更新。请核对已保存配置，再选择是否基于当前版本保留你的编辑。'}</p>
       {existing && <details><summary>查看当前已保存配置</summary><strong>{existing.name} · {existing.enabled ? '已启用' : '已停用'} · {trustLabels[existing.trust]}</strong><p>{existing.configuration.type === 'mcp_stdio' ? `${existing.configuration.command}\n${JSON.stringify(existing.configuration.args)}\n工作目录：${existing.configuration.cwd || '用户主目录'}` : existing.configuration.type === 'mcp_http' ? existing.configuration.url : ''}</p><small>凭据：{existing.secretNames.join('、') || '未配置'}</small></details>}
       <button className="secondary-button" type="button" disabled={busy || (Boolean(draft.id) && !existing)} onClick={onRebase}>已核对，使用当前版本</button></div>}
     <fieldset className="form-section" disabled={busy}><legend>连接配置</legend>

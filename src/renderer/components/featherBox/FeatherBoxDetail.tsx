@@ -49,7 +49,7 @@ export function FeatherBoxRemove({ busy, onRemove }: { busy: boolean; onRemove: 
     </button>
     {confirming && <div className="feather-box-remove-confirmation" role="group" aria-label="确认删除收藏">
       <p>删除这张纸笺及其标注？</p>
-      {failed && <p className="feather-box-note-error" role="alert">删除未完成，请重试。</p>}
+      {failed && <p data-feedback="error" className="feather-box-note-error" role="alert">删除未完成，请重试。</p>}
       <div>
         <button type="button" autoFocus disabled={busy} onClick={cancelRemove}>取消</button>
         <button className="feather-box-remove" type="button" disabled={busy} onClick={() => void confirmRemove()}>{busy ? '正在删除…' : '确认删除'}</button>

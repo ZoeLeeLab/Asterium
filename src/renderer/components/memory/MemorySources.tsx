@@ -57,7 +57,7 @@ export function MemorySources({ record, conversations, groupChats, projects }: {
         {snippet && <p className="memory-source-preview">{snippet.length > 320 ? snippet.slice(0, 320) + '…' : snippet}</p>}
         <button className="text-button" type="button" onClick={() => void read(index)}>{selected === index && busy ? '正在读取…' : '查看上下文'}</button>
         <details><summary>来源详情</summary><code>{source.messageId}</code></details>
-        {selected === index && error && <p className="form-error" role="alert">{error}</p>}
+        {selected === index && error && <p data-feedback="error" className="form-error" role="alert">{error}</p>}
         {selected === index && result && <div className="memory-source-evidence">
           <header><strong>{evidenceLabel(result)}</strong>{result.state === 'live' && canOpen(source) && <button className="secondary-button" type="button" onClick={() => open(source)}>打开原消息</button>}</header>
           {result.source.kind === 'imported_text' ? <blockquote>{result.source.excerpt}</blockquote> : result.messages.length ? <ol>{result.messages.map(m => <li key={`${m.offset}-${m.messageId}`} className={m.offset === 0 ? 'is-target' : ''}>

@@ -67,7 +67,7 @@ export function SkillSettingsView({ partners, onDirtyChange, initialSelection }:
     <header className="settings-heading"><div><span><BookOpen size={24} /></span><div><h3>Skills 管理</h3><p>为 API 伙伴绑定本地技能包，按需读取说明和参考文件。</p></div></div><button className="secondary-button" disabled={busy || !api} onClick={() => void refresh()}><RefreshCw size={14} />刷新</button></header>
     <section className="mcp-settings-view">
       <p className="mcp-intro">选择含 SKILL.md 的文件夹。文件需有 name、description 的 YAML 头部；本地和接回伙伴继续使用原有 Skills。</p>
-      {error && <p className="form-error" role="alert">{error}</p>}{readFailed && <p className="form-error" role="alert">配置暂时无法读取；已有显示可能过期，请刷新后核对。</p>}{notice && <p className="form-success" role="status">{notice}</p>}
+      {error && <p data-feedback="error" className="form-error" role="alert">{error}</p>}{readFailed && <p data-feedback="error" className="form-error" role="alert">配置暂时无法读取；已有显示可能过期，请刷新后核对。</p>}{notice && <p className="form-success" role="status">{notice}</p>}
       {!api ? <p>请在桌面应用中管理 Skills。</p> : !snapshot ? <p>正在读取 Skills…</p> : <div className={initialSelection ? undefined : 'mcp-columns'}>{!initialSelection && <aside className="mcp-service-list" aria-label="Skills 列表">
         <button className="primary-button" disabled={busy} onClick={() => edit()}>添加 Skill</button>
         {!entries.length && <p className="mcp-empty">暂无 Skill。添加后为 API 伙伴开启绑定。</p>}
@@ -76,7 +76,7 @@ export function SkillSettingsView({ partners, onDirtyChange, initialSelection }:
         <h2>{draft.id ? '编辑 Skill' : '添加 Skill'}</h2>
         <label>显示名称<input aria-label="Skill 名称" disabled={busy} value={draft.name} maxLength={120} onChange={(event) => { setDraft({ ...draft, name: event.target.value }); setDirty(true); }} /></label>
         <label>文件夹绝对路径<input aria-label="Skill 文件夹" disabled={busy} value={draft.directory} onChange={(event) => { setDraft({ ...draft, directory: event.target.value }); setDirty(true); }} /></label>
-        {draft.expectedVersion !== snapshot.version && <div className="form-error" role="alert"><p>配置已更新。请核对当前配置再重新编辑；未保存输入已保留，不能覆盖新版本。</p><pre>{JSON.stringify(entries.find((entry) => entry.id === draft.id)?.configuration ?? null, null, 2)}</pre></div>}
+        {draft.expectedVersion !== snapshot.version && <div data-feedback="warning" className="form-error" role="alert"><p>配置已更新。请核对当前配置再重新编辑；未保存输入已保留，不能覆盖新版本。</p><pre>{JSON.stringify(entries.find((entry) => entry.id === draft.id)?.configuration ?? null, null, 2)}</pre></div>}
         <p>文件夹只授予本技能包的读取能力；说明不会增加工作区或授予命令、MCP 权限。更改目录或包内容会使脚本信任需要重新确认。</p>
         <footer className="mcp-actions"><button className="secondary-button" type="button" disabled={busy} onClick={() => guard(() => { setDraft(undefined); setDirty(false); })}>取消编辑</button><button className="primary-button" disabled={busy || draft.expectedVersion !== snapshot.version}>保存 Skill</button></footer>
       </form> : selected ? <>

@@ -4,6 +4,7 @@ import { codexHistoryMessageId, visibleNativeUserText, type CodexHistoryHit, typ
 import { normalizeHistoryQuery, searchableHistoryText } from '../../shared/historySearchText';
 import { SINGLE_CHAT_SEARCH_SIZE } from '../../shared/singleChatHistory';
 import { visibleNativeHistoryTurns, type NativeHistoryHiddenInputs } from '../conversation/NativeHistoryVisibility';
+import { codexRegenerationInput } from './CodexRegenerationNative';
 import { visibleAssistantText } from '../../shared/visibleAssistantText';
 import { isCodexEffort, isCodexModelId, type CodexModelOption } from '../../shared/codexModels';
 import type { CodexQuotaResult, CodexQuotaWindow } from '../../shared/codexQuota';
@@ -855,7 +856,7 @@ export class CodexCliAdapter implements PartnerAdapter {
       const turnParams = {
         threadId: sessionId,
         cwd: this.workingDirectory,
-        input: [{ type: 'text', text: codexTurnText(command, attachmentPrompt(resolvedAttachments)) }],
+        input: codexRegenerationInput(command) ?? [{ type: 'text', text: codexTurnText(command, attachmentPrompt(resolvedAttachments)) }],
         clientUserMessageId: command.clientMessageId,
         ...(await this.turnExecutionSettings(client, command, thread.model, runtimeWorkspaceDirectories)),
         ...this.runtimeWorkspaceRoots(runtimeWorkspaceDirectories, resolvedAttachments.map((item) => path.dirname(item.path))),

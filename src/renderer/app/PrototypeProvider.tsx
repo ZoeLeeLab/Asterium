@@ -1,3 +1,4 @@
+import type { FeedbackTone } from './feedbackPresentation';
 import { isAntigravitySessionState } from '../../shared/antigravityModels';
 import { isExternalThreadProvider } from '../../shared/externalThreads';
 import type { ContextHandoff } from '../../shared/contextHandoff';
@@ -1256,6 +1257,7 @@ interface PrototypeContextValue {
   compactChatContext: (conversationId: string) => Promise<void>;
   appearance: AppearanceSettings;
   appearanceError: string | null;
+  appearanceFeedbackTone: FeedbackTone;
   updateAppearance: (patch: AppearanceUpdate) => void;
   theme: ThemeMode;
   setTheme: (theme: ThemeMode) => void;
@@ -1313,7 +1315,7 @@ interface PrototypeContextValue {
   refreshConversationArtifacts: (conversationId: string, inspections: ReadonlyMap<string, ArtifactInfo | null>) => void;
   replaceConversationArtifacts: (conversationId: string, previous: ConversationArtifact[] | undefined, latest: ArtifactInfo[]) => void;
   removeConversationArtifact: (conversationId: string, artifactId: string) => void;
-  regenerateChatTurn: (conversationId: string, content?: string) => void;
+  regenerateChatTurn: (conversationId: string, content?: string, nativeView?: Conversation) => void;
   cancelChatRun: (conversationId: string) => void;
   resolveChatAuthorization: (conversationId: string, decision: 'allow_once' | 'deny', persistExtensionTrust?: boolean, nativeOptionId?: string) => void;
   resolveChatUserInput: (conversationId: string, answers: Record<string, string[]>, customAnswers?: Record<string, string>, requestId?: string) => Promise<void>;
@@ -1427,7 +1429,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
   const replaceConversationArtifacts = useCallback((conversationId: string, previous: ConversationArtifact[] | undefined, latest: ArtifactInfo[]) => {
     dispatch({ type: 'replaceConversationArtifacts', conversationId, previous, latest });
   }, [dispatch]);
-  const { appearanceError, appearance, updateAppearance, theme, setTheme, toggleTheme } = useAppearance();
+  const { appearanceError, appearanceFeedbackTone, appearance, updateAppearance, theme, setTheme, toggleTheme } = useAppearance();
   const [studioRooms, setStudioRooms] = useState<Record<string, StudioRoomSnapshot>>({});
   const [studioInteractions, setStudioInteractions] = useState<Record<string, StudioInteraction>>({});
   const [projectAuthority, setProjectAuthority] = useState({
@@ -2031,7 +2033,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
     studioRooms,
     studioInteractions,
     theme,
-    appearanceError, appearance, updateAppearance, setTheme, toggleTheme,
+    appearanceError, appearanceFeedbackTone, appearance, updateAppearance, setTheme, toggleTheme,
     selectPartner: (partnerId) => dispatch({ type: 'selectPartner', partnerId }),
     selectConversation: (conversationId) => dispatch({ type: 'selectConversation', conversationId }),
     chatHistoryPage: chatHistory.selectedPage,
@@ -2440,7 +2442,8 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
         sessionId: conversation.sessionId,
       });
     },
-    regenerateChatTurn: (conversationId, editedContent) => compactingRef.current.has(conversationId) ? undefined : regenerateSingleChatTurn({
+    regenerateChatTurn: (conversationId, editedContent, nativeView) => compactingRef.current.has(conversationId) ? undefined : regenerateSingleChatTurn({
+      nativeView,
       state,
       dispatch,
       bridge: { agents: window.asteriumAgents, attachments: window.asteriumAttachments },
@@ -2620,11 +2623,11 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
       });
     },
     addProjectMember: (projectId, partnerId) => dispatch({ type: 'addProjectMember', projectId, partnerId }),
-  }), [saveBeforeSend, chatHistory.ready, chatHistory.writeFailed, chatHistory.needsRecent, chatHistory.selectedPage, historyPending, submitChatMessage, confirmProjectLocation, contextHandoffDraft, changeConversationLifecycle, dispatch, refreshProfiles, refreshConversationArtifacts, replaceConversationArtifacts, dismissChatCommandResult, dismissChatCompaction, chatMaintenanceRunning, chatCommandResults, chatCompactions, state, studioInteractions, studioRooms, theme, appearanceError, appearance, updateAppearance, setTheme, toggleTheme]);
+  }), [saveBeforeSend, chatHistory.ready, chatHistory.writeFailed, chatHistory.needsRecent, chatHistory.selectedPage, historyPending, submitChatMessage, confirmProjectLocation, contextHandoffDraft, changeConversationLifecycle, dispatch, refreshProfiles, refreshConversationArtifacts, replaceConversationArtifacts, dismissChatCommandResult, dismissChatCompaction, chatMaintenanceRunning, chatCommandResults, chatCompactions, state, studioInteractions, studioRooms, theme, appearanceError, appearanceFeedbackTone, appearance, updateAppearance, setTheme, toggleTheme]);
 
   return <PrototypeContext.Provider value={value}>
     {conversationAuthorityReady ? children : window.asteriumStartup ? null : <StartupStatus failed={chatHistory.startupFailed} onRetry={chatHistory.retryStartup} />}
-    {(chatHistory.writeFailed || chatHistory.sendSaveFailed) && <div className="run-notice single-chat-storage-notice" role="alert">
+    {(chatHistory.writeFailed || chatHistory.sendSaveFailed) && <div data-feedback="error" className="run-notice single-chat-storage-notice" role="alert">
       <span>{chatHistory.writeFailed ? '单聊暂时无法保存。请检查磁盘，再切回星丛重试。' : '消息保存失败，草稿还在输入框里。请检查磁盘后重新发送。'}</span>
     </div>}
     {projectConfirmation && createPortal(<Modal title="确认项目保存位置" description={`「${projectConfirmation.name}」的项目文件将保存在以下目录。`}

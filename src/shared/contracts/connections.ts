@@ -148,6 +148,7 @@ export interface WorkspaceGrant {
 }
 
 export interface ClaudeSessionImport {
+  selectionId: string;
   sessionId: string;
   sessionFilePath: string;
   workspaceGrant: WorkspaceGrant;

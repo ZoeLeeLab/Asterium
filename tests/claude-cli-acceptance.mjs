@@ -46,7 +46,7 @@ loaded.require = name => name === 'electron' ? { app: { isPackaged: false } } : 
     settings.hooks = { PreToolUse: [{ hooks: [{ type: 'command', onFailure: 'block', ...hook }] }] };
     fs.writeFileSync(file, JSON.stringify(settings));
   }
-  const child = spawnTestProcess(...args), instance = { child, executable: args[0], arguments: args[1], autoUpdaterDisabled: args[2]?.env?.DISABLE_AUTOUPDATER === '1', diagnostics: '' };
+  const child = spawnTestProcess(...args), instance = { child, executable: args[0], arguments: args[1], cwd: args[2]?.cwd, autoUpdaterDisabled: args[2]?.env?.DISABLE_AUTOUPDATER === '1', diagnostics: '' };
   if (String(args[0]).endsWith('AsteriumClaudePipeHost.exe')) child.stdout.on('data', bytes => { instance.diagnostics += bytes; });
   activeChildren.push(instance); return child;
 } } : requireOriginal(name);
@@ -70,9 +70,11 @@ async function testCase(spec) {
   const directory = path.join(run, spec.id), workspace = path.join(directory, 'workspace'), home = path.join(directory, 'home');
   for (const p of [workspace, home, path.join(home, '.claude'), path.join(home, 'AppData/Roaming'), path.join(home, 'AppData/Local')]) fs.mkdirSync(p, { recursive: true });
   const canary = path.join(workspace, 'fixture.txt'), target = path.join(workspace, 'result.txt');
+  const resumeWorkspace = spec.resumeCwd ? path.join(directory, 'workspace-resumed') : workspace;
+  if (spec.resumeCwd) { fs.mkdirSync(resumeWorkspace); fs.writeFileSync(path.join(resumeWorkspace, 'cwd-canary.txt'), 'ASTERIUM_RESUMED_CWD_CANARY'); }
   fs.writeFileSync(canary, 'ASTERIUM_SYNTHETIC_CANARY');
   const env = { ...baseEnv, HOME: home, USERPROFILE: home, APPDATA: path.join(home, 'AppData/Roaming'), LOCALAPPDATA: path.join(home, 'AppData/Local'), CLAUDE_CONFIG_DIR: path.join(home, '.claude'), TEMP: directory, TMP: directory, ANTHROPIC_API_KEY: syntheticKey, DISABLE_AUTOUPDATER: '1', DISABLE_TELEMETRY: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', CLAUDE_CODE_USE_POWERSHELL_TOOL: '1', MCP_TIMEOUT: '5000' };
-  const modelRequests = [], hostRequests = [], events = []; let statusCalls = 0, wrongProcessRejected = false, resumed = false;
+  const modelRequests = [], hostRequests = [], events = []; let statusCalls = 0, wrongProcessRejected = false, resumed = false, resuming = false, resumedCwdVerified = false;
   const sessionId = crypto.randomUUID();
   const toolName = spec.tool ?? 'Write';
   const toolInput = toolName === 'Read' ? { file_path: canary } : toolName === 'ExitPlanMode' ? { plan: 'Synthetic plan. No file changes.' } : toolName === 'Bash' ? { command: `echo ASTERIUM_SYNTHETIC > '${target.replaceAll('\\', '/')}'` } : toolName === 'PowerShell' ? { command: `[IO.File]::WriteAllText('${target.replaceAll("'", "''")}','ASTERIUM_SYNTHETIC')` } : toolName === 'AskUserQuestion' ? { questions: [{ question: 'Choose fixture', header: 'Fixture', options: [{ label: 'A', description: 'Synthetic A' }, { label: 'B', description: 'Synthetic B' }], multiSelect: false }] } : toolName.startsWith('mcp__') ? { key: 'time' } : { file_path: target, content: 'ASTERIUM_SYNTHETIC_WRITE' };
@@ -84,8 +86,10 @@ async function testCase(spec) {
       if (req.method !== 'POST' || !req.url.startsWith('/v1/messages')) { res.writeHead(404); res.end('{}'); return; }
       assert.equal(req.headers['x-api-key'], syntheticKey);
       modelRequests.push({ messages: data.messages, toolNames: (data.tools ?? []).map(t => t.name) });
-      const completed = (data.messages ?? []).some(m => Array.isArray(m.content) && m.content.some(b => b.type === 'tool_result'));
-      send(res, completed ? undefined : toolName, toolInput);
+      const marker = spec.resumeCwd && resuming ? (data.messages ?? []).findLastIndex(m => JSON.stringify(m.content).includes('ASTERIUM_SYNTHETIC_RESUME_CHECK')) : -1;
+      const messages = marker >= 0 ? data.messages.slice(marker + 1) : data.messages ?? [];
+      const completed = messages.some(m => Array.isArray(m.content) && m.content.some(b => b.type === 'tool_result'));
+      send(res, completed ? undefined : toolName, spec.resumeCwd && resuming ? { file_path: 'cwd-canary.txt' } : toolInput);
     } catch { res.writeHead(500, { 'Content-Type': 'application/json' }); res.end('{"type":"error","error":{"type":"api_error","message":"Synthetic fixture rejected request"}}'); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -127,9 +131,16 @@ async function testCase(spec) {
     for await (const event of query) events.push(event);
     if (spec.resume) {
       const before = modelRequests.length;
+      resuming = true;
+      if (spec.renameCwd) {
+        const renamed = workspace + '-renamed';
+        assert.ok(path.resolve(workspace).startsWith(path.resolve(directory) + path.sep));
+        assert.ok(path.resolve(renamed).startsWith(path.resolve(directory) + path.sep));
+        fs.renameSync(workspace, renamed);
+      }
       const { sessionId: _initialSession, ...resumeOptions } = options;
       void _initialSession;
-      const resumedQuery = transport.query({ prompt: 'ASTERIUM_SYNTHETIC_RESUME_CHECK', options: { ...resumeOptions, resume: sessionId } });
+      const resumedQuery = transport.query({ prompt: 'ASTERIUM_SYNTHETIC_RESUME_CHECK', options: { ...resumeOptions, cwd: resumeWorkspace, resume: sessionId } });
       try {
         const resumedEvents = [];
         for await (const event of resumedQuery) { events.push(event); resumedEvents.push(event); }
@@ -137,6 +148,7 @@ async function testCase(spec) {
         resumed = resumedEvents.some(e => e.type === 'result' && e.session_id === sessionId)
           && JSON.stringify(messages).includes('ASTERIUM_FIXTURE_COMPLETE')
           && JSON.stringify(messages).includes('ASTERIUM_SYNTHETIC_RESUME_CHECK');
+        resumedCwdVerified = !spec.resumeCwd || JSON.stringify(messages).includes('ASTERIUM_RESUMED_CWD_CANARY');
       } finally { resumedQuery.close(); }
     }
   }
@@ -162,6 +174,7 @@ async function testCase(spec) {
     if (spec.wrongProcess) check(wrongProcessRejected && statusCalls === 0, 'same-account client outside the bound CLI process tree cannot invoke a tool');
     if (spec.timeout) check(timedOut && !result.writeOccurred, 'expired approval never executed');
     if (spec.resume) check(resumed, 'official CLI restored the explicit session and retained earlier conversation');
+    if (spec.resumeCwd) check(resumedCwdVerified && activeChildren.some(c => c.executable === cli && c.cwd === resumeWorkspace), 'same native session read a relative file from the replacement CWD');
     if (spec.resume) check(events.some(e => e.type === 'stream_event'), 'partial streaming events reached the adapter transport');
     if (!spec.disconnect && !spec.cancel && !spec.timeout) check(!timedOut && !error && result.resultReceived, 'turn completed without timeout or transport error');
   }
@@ -176,13 +189,15 @@ const missingScript = path.join(run, 'intentionally-missing-hook.ps1');
 const exitProbe = cp.spawnSync('powershell.exe', ['-NoProfile', '-File', missingScript], { env: baseEnv, encoding: 'utf8', timeout: 10000, windowsHide: true });
 report.windowsMissingScriptExit = { status: exitProbe.status, nonzeroObserved: exitProbe.status !== null && exitProbe.status !== 0 };
 fs.writeFileSync(path.join(run, 'windows-exit-probe.txt'), String(exitProbe.stdout ?? '') + String(exitProbe.stderr ?? ''));
-for (const spec of [
+const specs = [
   { id: 'read-denied', tool: 'Read' }, { id: 'read-allowed', tool: 'Read', allow: true },
   { id: 'write-denied' }, { id: 'write-allowed', allow: true },
   { id: 'bash-denied', tool: 'Bash' }, { id: 'powershell-denied', tool: 'PowerShell' },
   { id: 'managed-tool', tool: 'mcp__asterium__fixture_status' }, { id: 'question', tool: 'AskUserQuestion' },
   { id: 'plan-approved', tool: 'ExitPlanMode', plan: true, allow: true },
   { id: 'session-resumed', tool: 'Read', allow: true, resume: true },
+  { id: 'session-resumed-new-cwd', tool: 'Read', allow: true, resume: true, resumeCwd: true },
+  { id: 'session-resumed-original-cwd-renamed', tool: 'Read', allow: true, resume: true, resumeCwd: true, renameCwd: true },
   { id: 'approval-disconnected', disconnect: true }, { id: 'approval-cancelled', cancel: true },
   { id: 'approval-expired', timeout: true }, { id: 'wrong-process-tree', wrongProcess: true },
   { id: 'hooks-active-primary-deny', hooksActive: true },
@@ -190,7 +205,10 @@ for (const spec of [
   { id: 'hook-missing-executable-primary-deny', hookFault: 'missing-executable' },
   { id: 'hook-timeout-primary-deny', hookFault: 'timeout' },
   { id: 'missing-executable', missingExecutable: true },
-]) { const result = await testCase(spec); report.cases.push(result); console.log(JSON.stringify(result)); }
+];
+const selectedCase = argument('--case');
+if (selectedCase && !specs.some(spec => spec.id === selectedCase)) throw Error('Unknown acceptance case');
+for (const spec of specs.filter(spec => !selectedCase || spec.id === selectedCase)) { const result = await testCase(spec); report.cases.push(result); console.log(JSON.stringify(result)); }
 report.failed = report.cases.filter(c => !c.passed).length;
 fs.writeFileSync(path.join(run, 'result.json'), JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify({ evidence: path.join(run, 'result.json'), cases: report.cases.length, failed: report.failed }));

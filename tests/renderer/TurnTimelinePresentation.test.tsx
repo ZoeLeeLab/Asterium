@@ -330,15 +330,15 @@ describe('user-facing runtime presentation', () => {
     ];
     render(<TurnTimeline message={{ ...baseMessage, timeline }} partnerName="测试伙伴"
       onResolveAuthorization={vi.fn()} onResolveUserInput={vi.fn()} onOpenArtifact={vi.fn()} />);
-    const summary = screen.getByText('电脑操作 3 次').closest('summary')!;
+    const summary = screen.getByText('运行命令 3 次').closest('summary')!;
     expect(summary.parentElement).not.toHaveAttribute('open');
-    expect(within(summary.parentElement!).queryByText('测试伙伴从电脑里忙完回来了')).not.toBeInTheDocument();
+    expect(within(summary.parentElement!).queryByText('测试伙伴运行完命令了')).not.toBeInTheDocument();
     expect(screen.getByText('测试伙伴看完 文件 了')).toBeVisible();
     expect(screen.getByText('测试伙伴冲浪回来了')).toBeVisible();
     expect(screen.getByText('测试伙伴把图片画好了')).toBeVisible();
     fireEvent.click(summary);
     expect(summary.parentElement).toHaveAttribute('open');
-    expect(await within(summary.parentElement!).findAllByText('测试伙伴从电脑里忙完回来了')).toHaveLength(3);
+    expect(await within(summary.parentElement!).findAllByText('测试伙伴运行完命令了')).toHaveLength(3);
   });
 
   it('keeps a long mixed segment collapsed through progress while exposing failures and file deliveries', async () => {
@@ -351,7 +351,7 @@ describe('user-facing runtime presentation', () => {
     ];
     const props = { partnerName: '测试伙伴', onResolveAuthorization: vi.fn(), onResolveUserInput: vi.fn(), onOpenArtifact: vi.fn() };
     const view = render(<TurnTimeline {...props} message={{ ...baseMessage, timeline }} />);
-    const summary = screen.getByText('读取文件 1 次 · 查资料 1 次 · 电脑操作 1 次 · 画图 1 次').closest('summary')!;
+    const summary = screen.getByText('读取文件 1 次 · 查资料 1 次 · 运行命令 1 次 · 画图 1 次').closest('summary')!;
     const details = summary.parentElement!;
     expect(details).not.toHaveAttribute('open');
     expect(within(summary).getByText(/正在执行 1 条/)).toBeVisible();
@@ -476,7 +476,7 @@ describe('user-facing runtime presentation', () => {
       onOpenArtifact={vi.fn()}
     />);
 
-    expect(screen.getByText('本地伙伴从电脑里忙完回来了')).toBeInTheDocument();
+    expect(screen.getByText('本地伙伴运行完命令了')).toBeInTheDocument();
     expect(screen.getByText('已允许 · 运行脚本或命令')).toBeInTheDocument();
     expect(screen.getByText('本地伙伴连接中断')).toBeInTheDocument();
     expect(screen.queryByText(/very-long-command|permission-prompts|technical stack trace/)).not.toBeInTheDocument();

@@ -288,17 +288,27 @@ export class SingleChatHistoryStore {
   }
 
   createImportedCodexConversation(metadata: SingleChatMetadata) {
+    return this.createImportedConversation(metadata, 'codex');
+  }
+
+  createImportedNativeConversation(metadata: SingleChatMetadata) {
+    if (!metadata.importedNativeSession || !metadata.sessionId) throw new Error('SINGLE_CHAT_HISTORY_IMPORT_CONFLICT');
+    return this.createImportedConversation(metadata, 'native');
+  }
+
+  private createImportedConversation(metadata: SingleChatMetadata, kind: 'codex' | 'native') {
     return this.exclusive(async () => {
       const manifest = await this.readManifest();
       if (!manifest || manifest.deleted.includes(metadata.id)) throw new Error('SINGLE_CHAT_HISTORY_IMPORT_UNAVAILABLE');
       if (manifest.chats.includes(metadata.id)) {
         const existing = (await this.readTip(metadata.id)).metadata;
-        if (existing.partnerId !== metadata.partnerId || existing.sessionId !== metadata.sessionId || !existing.importedCodexThread) {
+        if (existing.partnerId !== metadata.partnerId || existing.sessionId !== metadata.sessionId
+          || (kind === 'codex' ? !existing.importedCodexThread : existing.importedNativeSession?.adapterType !== metadata.importedNativeSession?.adapterType)) {
           throw new Error('SINGLE_CHAT_HISTORY_IMPORT_CONFLICT');
         }
         return existing;
       }
-      await this.applyChange(manifest, { conversationId: metadata.id, metadata, upsert: [], remove: [] }, metadata.workspaceBinding);
+      await this.applyChange(manifest, { conversationId: metadata.id, metadata, upsert: [], remove: [] }, metadata.workspaceBinding, kind === 'native' ? metadata.importedNativeSession : undefined);
       return metadata;
     });
   }
@@ -328,6 +338,47 @@ export class SingleChatHistoryStore {
       await this.append(conversationId, log, { type: 'checkpoint', upsert: [], remove: [],
         metadata: { ...log.metadata, sessionId } });
       return true;
+    });
+  }
+
+  /** Native regeneration is the only Main path that changes an imported Codex ID. */
+  setImportedCodexSession(partnerId: string, conversationId: string, expectedIds: string[], sessionId: string,
+    completed?: { turnId: string; source?: import('../../shared/singleChatMessages').SingleChatIndexedMessage; clientMessageId: string }, allowUnavailable = false) {
+    return this.exclusive(async () => {
+      const manifest = await this.readManifest();
+      if (!manifest?.chats.includes(conversationId) || manifest.deleted.includes(conversationId)) throw new Error('CODEX_REGENERATION_UNAVAILABLE');
+      const log = await this.readTip(conversationId);
+      if (log.metadata.partnerId !== partnerId || !log.metadata.importedCodexThread || !log.metadata.sessionId
+        || !expectedIds.includes(log.metadata.sessionId) || (!allowUnavailable && (log.metadata.isArchived || log.metadata.isDisabled))) throw new Error('CODEX_REGENERATION_BINDING_CHANGED');
+      const upsert: Message[] = [];
+      if (completed?.source) {
+        const source = completed.source;
+        const previous = await this.withIndex(manifest.generation, async index => { await this.ensureIndexed(index, conversationId); return index.message(conversationId, source.messageId); });
+        upsert.push({ ...previous, id: source.messageId, authorId: source.authorId, content: source.content, createdAt: source.createdAt,
+          occurredAt: source.occurredAt, status: 'delivered', clientMessageId: completed.clientMessageId });
+      }
+      await this.append(conversationId, log, { type: 'checkpoint', metadata: { ...log.metadata, sessionId, nativeThreadState: 'active' },
+        upsert, remove: completed ? [`assistant-${completed.turnId}`, `codex-history:${completed.turnId}:assistant`] : [] });
+    });
+  }
+
+  setClaudeRegenerationSession(partnerId: string, conversationId: string, expectedIds: string[], sessionId: string,
+    completed?: Pick<NonNullable<import('../../shared/studioRuntime').NativeThreadBinding['claudeRegeneration']>, 'assistantMessageIds' | 'source' | 'clientMessageId'>, allowUnavailable = false) {
+    return this.exclusive(async () => {
+      const manifest = await this.readManifest();
+      if (!manifest?.chats.includes(conversationId) || manifest.deleted.includes(conversationId)) throw new Error('CLAUDE_REGENERATION_UNAVAILABLE');
+      const log = await this.readTip(conversationId);
+      if (log.metadata.partnerId !== partnerId || log.metadata.importedCodexThread || !log.metadata.sessionId
+        || (log.metadata.importedNativeSession && log.metadata.importedNativeSession.adapterType !== 'claude_code')
+        || !expectedIds.includes(log.metadata.sessionId) || (!allowUnavailable && (log.metadata.isArchived || log.metadata.isDisabled))) throw new Error('CLAUDE_REGENERATION_BINDING_CHANGED');
+      const source = completed?.source, upsert: Message[] = [];
+      if (source) {
+        const previous = await this.withIndex(manifest.generation, async index => { await this.ensureIndexed(index, conversationId); return index.message(conversationId, source.messageId); });
+        upsert.push({ ...previous, id: source.messageId, authorId: source.authorId, content: source.content, createdAt: source.createdAt,
+          occurredAt: source.occurredAt, status: 'delivered', clientMessageId: completed!.clientMessageId });
+      }
+      await this.append(conversationId, log, { type: 'checkpoint', metadata: { ...log.metadata, sessionId, claudeNativeThread: true, nativeThreadState: 'active' },
+        upsert, remove: completed?.assistantMessageIds ?? [] });
     });
   }
 
@@ -441,7 +492,8 @@ export class SingleChatHistoryStore {
     return this.profileCache;
   }
 
-  private async applyChange(manifest: HistoryManifest, change: SingleChatHistoryChange, importedWorkspace?: import('../../shared/conversationWorkspace').ConversationWorkspaceBinding) {
+  private async applyChange(manifest: HistoryManifest, change: SingleChatHistoryChange, importedWorkspace?: import('../../shared/conversationWorkspace').ConversationWorkspaceBinding,
+    nativeOrigin?: import('../../shared/nativeSessionImport').NativeSessionOrigin) {
     const { conversationId, metadataOnCreateOnly, upsert, remove, busy, order } = change;
     let metadata = change.metadata;
     if (manifest.deleted.includes(conversationId)) {
@@ -450,6 +502,10 @@ export class SingleChatHistoryStore {
     }
     if (!manifest.chats.includes(conversationId)) {
       if (!metadata) throw new Error('SINGLE_CHAT_HISTORY_UNKNOWN_CONVERSATION');
+      metadata = { ...metadata };
+      delete metadata.importedNativeSession;
+      delete metadata.claudeNativeThread;
+      if (nativeOrigin) metadata.importedNativeSession = { ...nativeOrigin };
       // Only the Main-owned import entry point can supply an imported selection.
       metadata = withWorkspaceBinding(metadata, importedWorkspace ?? (metadata.importedCodexThread ? undefined
         : { version: 0, cwdGrantId: metadata.partnerRootGrantId, directory: metadata.partnerRoot }));
@@ -469,7 +525,17 @@ export class SingleChatHistoryStore {
     const log = await this.readTip(conversationId);
     if (metadata && metadata.partnerId !== log.metadata.partnerId) throw new Error('SINGLE_CHAT_HISTORY_WRONG_PARTNER');
     // Renderer checkpoints cannot forge or roll back the Main-owned selection.
-    if (metadata) metadata = withWorkspaceBinding(metadata, log.metadata.workspaceBinding);
+    if (metadata) {
+      metadata = withWorkspaceBinding(metadata, log.metadata.workspaceBinding);
+      delete metadata.importedNativeSession;
+      if (log.metadata.importedNativeSession) {
+        metadata.importedNativeSession = { ...log.metadata.importedNativeSession };
+        metadata.sessionId = log.metadata.sessionId;
+      }
+      if (log.metadata.importedCodexThread) { metadata.importedCodexThread = true; metadata.sessionId = log.metadata.sessionId; }
+      delete metadata.claudeNativeThread;
+      if (log.metadata.claudeNativeThread) { metadata.claudeNativeThread = true; metadata.sessionId = log.metadata.sessionId; }
+    }
     // A metadata refresh must not append identical checkpoints or fsync/index
     // every conversation. Real message, ordering, busy and recovery writes remain.
     if (!log.tail.length && !upsert.length && !remove.length && order === undefined

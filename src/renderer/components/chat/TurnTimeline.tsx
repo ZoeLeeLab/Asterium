@@ -79,7 +79,7 @@ export function TurnTimeline({ message, delegationReceipts, partnerName, pending
     {receipts.map(receipt => <Fragment key={receipt.id}>{receipt.card}</Fragment>)}
     {visibleAssistantText(message.content) && <SelectableMessageText className="assistant-quote-source" onSelection={onQuoteSelection}><MarkdownContent cacheParse={cacheParse} streaming={message.isStreaming} onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{visibleAssistantText(message.content)}</MarkdownContent></SelectableMessageText>}
     {message.toolNote && <details className="timeline-entry state-success"><summary><Check size={15} /><span>{message.toolNote}</span></summary></details>}
-    {message.error && <div className="timeline-entry timeline-entry--error state-failure"><CircleAlert size={15} /><span>{friendlyErrorLabel(message.error.message, partnerName, message.error)}</span></div>}
+    {message.error && <div data-feedback="error" className="timeline-entry timeline-entry--error state-failure"><CircleAlert size={15} /><span>{friendlyErrorLabel(message.error.message, partnerName, message.error)}</span></div>}
   </div>;
 
   return <div className="turn-timeline" onContextMenu={onArtifactContextMenu && ((event) => {
@@ -145,7 +145,7 @@ const actionGroupLabels: Record<ToolSemantic, string> = {
   directory_list: '查看目录',
   local_search: '搜索文件',
   delete: '删除内容',
-  command: '电脑操作',
+  command: '运行命令',
   web: '查资料',
   computer: '电脑操作',
   image_generation: '画图',
@@ -162,6 +162,10 @@ const actionGroupLabels: Record<ToolSemantic, string> = {
   skill_run: '运行脚本',
   group_directory: '群聊成员',
   group_history: '群聊记录',
+  mail_accounts: '邮箱列表',
+  mail_search: '搜索邮件',
+  mail_read: '阅读邮件',
+  search: '搜索资料',
   workspace: '工作区设置',
 };
 
@@ -198,7 +202,7 @@ function TimelineRow({ row, partnerName = '伙伴', messageError, pendingAuthori
   if (row.kind === 'plan') return <details className={`timeline-entry timeline-entry--plan state-${row.state}`} open={row.state === 'running'}><summary><ListTodo size={15} /><span>{row.summary}</span>{row.detail && <ChevronDown size={13} />}</summary>{row.detail && <pre>{row.detail}</pre>}</details>;
   if (row.kind === 'reasoning') return <ReasoningRow row={row} partnerName={partnerName} />;
   if (row.kind === 'tool' || row.kind === 'computer') return <OperationRow row={row} partnerName={partnerName} onOpenArtifact={onOpenArtifact} />;
-  if (row.kind === 'error') return <div className="timeline-entry timeline-entry--error state-failure"><CircleAlert size={15} /><span>{friendlyErrorLabel(row.summary, partnerName, messageError)}</span></div>;
+  if (row.kind === 'error') return <div data-feedback="error" className="timeline-entry timeline-entry--error state-failure"><CircleAlert size={15} /><span>{friendlyErrorLabel(row.summary, partnerName, messageError)}</span></div>;
   return <div className={`timeline-entry timeline-entry--status state-${row.state}`}><OutcomeIcon state={row.state} /><span>{friendlyStatusLabel(row.summary, row.state, partnerName)}</span></div>;
 }
 
@@ -273,7 +277,7 @@ function OperationRow({ row, partnerName, onOpenArtifact }: { row: ActionRow; pa
   const Icon = meta.icon;
   const fileNames = operationFileNames(row);
   const fileWriteKind = category === 'file_write' ? operationFileWriteKind(row) : undefined;
-  const label = runtimeOperationLabel(category, presentation.semantic, row.state, partnerName, fileNames, fileWriteKind, operationDetailValue(row.detail, 'action'));
+  const label = runtimeOperationLabel(category, presentation.semantic, row.state, partnerName, fileNames, fileWriteKind, operationDetailValue(row.detail, 'action'), presentation.failureLabel);
   const previewFile = row.files.length === 1 ? row.files[0] : undefined;
   return <div className={`timeline-operation timeline-operation--plain timeline-operation--${category} state-${row.state}`}>
     <Icon size={13} />

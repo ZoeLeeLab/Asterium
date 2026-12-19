@@ -41,7 +41,7 @@ export function ProjectFileTree({ projectId, refresh, active = true, label = '�
     {entry.directory && expanded.has(entry.path) && renderDirectory(entry.path)}
   </li>)}</ul>;
   return <>
-    {error && <p role="alert">{error}</p>}
+    {error && <p data-feedback="error" role="alert">{error}</p>}
     {loading && <p className="browser-hint">正在读取…</p>}
     <div className="project-tree" role="tree" aria-label={label}>{renderDirectory('')}</div>
     {!loading && !error && directories['']?.length === 0 && <p className="browser-hint">这个文件夹是空的</p>}

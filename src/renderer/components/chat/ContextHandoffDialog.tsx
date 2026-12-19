@@ -49,7 +49,7 @@ export function ContextHandoffDialog({ source, targets, messages, partners, onCl
         </button>)}
       </div>
       {recent.length === 0 && <p>这段聊天暂无可交接的已完成文本消息。</p>}
-      {tooLong && <p className="form-error" role="alert">选中的原话超过 {HANDOFF_MAX_TEXT} 字符，请减少勾选。</p>}
+      {tooLong && <p data-feedback="error" className="form-error" role="alert">选中的原话超过 {HANDOFF_MAX_TEXT} 字符，请减少勾选。</p>}
     </div>
     <footer className="modal-footer">
       <button type="button" className="secondary-button" onClick={onClose}>取消</button>

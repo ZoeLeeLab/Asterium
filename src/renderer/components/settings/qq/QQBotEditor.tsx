@@ -1,3 +1,4 @@
+import { useFeedbackState } from '../../../app/useFeedbackState';
 import { useEffect, useState } from 'react';
 import type { QQBotAccount, QQInput, QQView } from '../../../../shared/qq';
 import { qqInputSchema } from '../../../../shared/qq';
@@ -30,7 +31,7 @@ export function QQBotEditor({
 }) {
   const [form, setForm] = useState(() => initial(account)),
     [base, setBase] = useState(() => initial(account)),
-    [error, setError] = useState('');
+    [error, setError, errorTone, setErrorFeedback] = useFeedbackState();
   const dirty = JSON.stringify(form) !== JSON.stringify(base);
   useEffect(() => {
     onDirtyChange(dirty);
@@ -55,11 +56,11 @@ export function QQBotEditor({
       target: chosen?.target,
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? '请检查连接设置。');
+      setErrorFeedback(parsed.error.issues[0]?.message ?? '请检查连接设置。', 'warning');
       return;
     }
     if (!account && !secret.trim()) {
-      setError('请填写机器人 AppSecret。');
+      setErrorFeedback('请填写机器人 AppSecret。', 'warning');
       return;
     }
     setError('');
@@ -150,7 +151,7 @@ export function QQBotEditor({
         </label>
       </section>
       {error && (
-        <p className="form-error" role="alert">
+        <p data-feedback={errorTone} className="form-error" role={errorTone === 'error' ? 'alert' : 'status'}>
           {error}
         </p>
       )}

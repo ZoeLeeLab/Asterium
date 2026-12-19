@@ -22,7 +22,7 @@ export function GeneralSettingsView() {
     <header className="settings-heading general-settings-heading"><div><span><Settings2 size={24} /></span><div><h1>通用</h1><p>设置星丛的启动、消息发送与通知方式。修改会自动保存。</p></div></div><small role="status">{loading ? '正在读取…' : saving ? '正在保存…' : available && !error ? '已保存' : ''}</small></header>
     <div className="general-settings">
       <StorageSettingsView />
-      {error && <div role="alert">{error}<button type="button" className="secondary-button" onClick={() => void reload()}>重新读取</button></div>}
+      {error && <div data-feedback="error" role="alert">{error}<button type="button" className="secondary-button" onClick={() => void reload()}>重新读取</button></div>}
       {!loading && !available && !error && <p role="status">桌面设置暂不可用，请在星丛桌面应用中打开。</p>}
       <section className="general-settings-card"><h2>启动与关闭</h2>
         <label className="general-settings-row"><span><strong>开启自启动</strong><small>{startupSupported ? '登录 Windows 时自动打开星丛。' : '自启动仅在支持的 Windows 打包应用中可用。'}</small></span><SwitchInput checked={settings.launchAtLogin} disabled={disabled || !startupSupported} onChange={e => void update({ launchAtLogin: e.target.checked })} /></label>
@@ -42,7 +42,7 @@ export function GeneralSettingsView() {
           <SegmentedControl label="提醒方式" value={settings.notificationPresentation} options={[{ value: 'card', label: '桌面卡片' }, { value: 'system', label: '系统通知' }]} disabled={disabled} onChange={notificationPresentation => void update({ notificationPresentation })} />
         </div>
         {([{ key: 'completed', label: '任务完成' }, { key: 'approval', label: '等待审批' }, { key: 'automationFailed', label: '自动化失败' }] as const).map(({ key, label }) => <label className="general-settings-row" key={key}><span><strong>{label}</strong></span><SwitchInput checked={settings.notifications[key]} disabled={disabled} onChange={e => void update({ notifications: { [key]: e.target.checked } })} /></label>)}
-        <div className="general-settings-preview"><button className="secondary-button" type="button" disabled={disabled || previewBusy || !window.asteriumGeneralSettings?.previewNotification} onClick={() => void preview()}>{previewBusy ? '正在预览…' : '预览提醒'}</button>{previewError && <span role="alert">{previewError}</span>}</div>
+        <div className="general-settings-preview"><button className="secondary-button" type="button" disabled={disabled || previewBusy || !window.asteriumGeneralSettings?.previewNotification} onClick={() => void preview()}>{previewBusy ? '正在预览…' : '预览提醒'}</button>{previewError && <span data-feedback="error" role="alert">{previewError}</span>}</div>
       </section>
       <section className="general-settings-card"><h2>本地工具沙箱</h2><p>作用于 API 伙伴的命令、Skill 脚本、MCP stdio，以及 MCP 管理页的本地测试连接。切换会结束受影响的本地任务与连接，需重新发起操作。</p>
         <label className="general-settings-row"><span><strong>启用沙箱</strong><small>Full 始终使用 Native。管理员启动的星丛无法使用沙箱；不可用时会明确报错。</small></span><SwitchInput checked={settings.sandboxEnabled} disabled={disabled} onChange={e => void update({ sandboxEnabled: e.target.checked })} /></label>

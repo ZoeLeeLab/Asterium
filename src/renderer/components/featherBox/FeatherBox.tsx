@@ -136,8 +136,8 @@ export function FeatherBoxModal({ bridge, revision, onClose }: { bridge: Asteriu
             if (!busy && !event.nativeEvent.isComposing) closePaper();
           }
         }}>
-          {categoryError && <p className="feather-box-category-error" role="alert">{categoryError}</p>}
-          {readFailed ? <p className="feather-box-empty" role="alert">片羽匣暂时打不开，请关闭后重试。</p>
+          {categoryError && <p data-feedback="error" className="feather-box-category-error" role="alert">{categoryError}</p>}
+          {readFailed ? <p data-feedback="error" className="feather-box-empty" role="alert">片羽匣暂时打不开，请关闭后重试。</p>
             : !snapshot || !visibleEntries ? <p className="feather-box-empty" role="status">正在打开片羽匣…</p>
             : openEntry ? <FeatherBoxDetail key={openEntry.id} busy={busy} onBack={closePaper}>
               <FeatherBoxPaper entry={openEntry} avatar={openEntry.author && avatars.get(openEntry.author.id)}

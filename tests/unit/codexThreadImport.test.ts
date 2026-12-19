@@ -15,6 +15,7 @@ import { createInitialState } from '../../src/renderer/data/initialState';
 import { prepareSingleChatProfile } from '../../src/renderer/app/persistence';
 import { NativeThreadBindingStore } from '../../src/main/studio/NativeThreadBindingStore';
 import { CODEX_THREAD_IN_USE } from '../../src/shared/codexThreadInUse';
+import { ASTERIUM_USER_ID } from '../../src/shared/identity';
 
 const state = vi.hoisted(() => ({
   root: '',
@@ -31,6 +32,8 @@ const state = vi.hoisted(() => ({
   runtimeId: 'test-codex-runtime',
   writerInUse: false,
   closeCount: 0,
+  forkThreadId: 'fixture-regenerated-thread',
+  forkCwd: '',
 }));
 
 vi.mock('electron', () => ({
@@ -81,6 +84,11 @@ vi.mock('../../src/main/adapters/CodexCliAdapter', async (importOriginal) => {
   };
 });
 
+vi.mock('../../src/main/adapters/CodexRegenerationNative', async original => {
+  const actual = await original<typeof import('../../src/main/adapters/CodexRegenerationNative')>();
+  return { ...actual, forkCodexForRegeneration: (request: import('../../src/main/adapters/CodexRegenerationNative').CodexForkRequest) => actual.forkCodexForRegeneration(request, (_exe, cwd) => transport(cwd)) };
+});
+
 function transport(cwd: string): CodexAppServerTransport {
   const events = new EventEmitter();
   return {
@@ -96,6 +104,7 @@ function transport(cwd: string): CodexAppServerTransport {
     async request<T>(method: string, params?: Record<string, unknown>) {
       state.requests.push({ cwd, method, params });
       if (method === 'thread/read') {
+        if (params?.threadId === state.forkThreadId) return { thread: { id: state.forkThreadId, cwd: state.forkCwd, path: state.file, name: '合成重答分支' } } as T;
         if (params?.threadId === state.thirdThreadId) {
           return { thread: { id: state.thirdThreadId, cwd: state.cwd, path: state.thirdFile, name: '同年另一条线程' } } as T;
         }
@@ -105,8 +114,10 @@ function transport(cwd: string): CodexAppServerTransport {
         return { thread: { id: state.threadId, cwd: state.cwd, path: state.file, name: '合成历史', updatedAt: 1_800_000_000 } } as T;
       }
       if (method === 'thread/turns/list') {
+        if (params?.threadId === state.forkThreadId) return { data: [{ id: 'older-turn', items: [] }] } as T;
         return { data: [{ id: params?.cursor ? 'older-turn' : 'history-turn', items: [{ type: 'userMessage', id: 'history-message', content: [{ type: 'text', text: params?.cursor ? '更早的历史' : '测试历史' }] }] }], nextCursor: params?.cursor ? null : 'older-cursor' } as T;
       }
+      if (method === 'thread/fork') { state.forkCwd = String(params?.cwd); return { thread: { id: state.forkThreadId } } as T; }
       if (method === 'thread/resume') {
         if (state.writerInUse && params?.threadId === state.threadId) throw new Error(CODEX_THREAD_IN_USE);
         return { thread: { id: params?.threadId }, model: 'gpt-test' } as T;
@@ -324,6 +335,44 @@ it('imports with the native CWD, preserves a different partner default, and rest
     expect(state.requests.filter(request => request.method === 'thread/start' || request.method === 'thread/fork')).toEqual([]);
     expect(state.requests.filter(request => request.method === 'turn/start').at(-1)?.params?.cwd).toBe(await realpath(moved));
     expect(await readFile(state.file, 'utf8')).toContain('invalid body is not parsed');
+
+    // The real IPC/runtime/store path accepts regeneration only after Main
+    // resolves native history, and keeps the moved CWD and original import source.
+    const beforeSnapshot = await invoke<import('../../src/shared/singleChatHistory').SingleChatHistorySnapshot>(AGENT_IPC.conversationOpenHistory, true);
+    await invoke(AGENT_IPC.conversationWriteHistory, { generation: beforeSnapshot.generation, changes: [{ conversationId, upsert: [
+      { id: 'fixture-source-user', authorId: ASTERIUM_USER_ID, content: '测试历史', createdAt: '00:00' },
+      { id: 'assistant-history-turn', authorId: partnerId, content: '原来的回复', runId: 'history-turn', createdAt: '00:00' },
+    ], remove: [] }] });
+    const regen = { adapterType: 'codex_cli', partnerId, partnerRootGrantId: grant.grantId, workspaceGrantIds: [], codexRuntimeId: state.runtimeId,
+      command: { protocolVersion: AGENT_PROTOCOL_VERSION, type: 'message.send', commandId: 'fixture-regen', clientMessageId: 'fixture-regen',
+        partnerId, conversationId, sessionId: state.threadId, connectionSource: 'local_cli', content: { type: 'text', text: '界面文字不能代替原生输入' }, codexRegenerate: { turnId: 'history-turn' },
+        messageId: 'fixture-source-user', sourceMessage: { messageId: 'fixture-source-user', authorType: 'user', authorId: ASTERIUM_USER_ID, content: '测试历史', createdAt: '00:00' } } };
+    const stale = structuredClone(regen); stale.command.clientMessageId = 'fixture-stale-regen'; stale.command.commandId = 'fixture-stale-regen';
+    stale.command.codexRegenerate.turnId = 'stale-turn'; stale.command.sourceMessage.content = '失败重答不能覆盖旧问题';
+    await expect(invoke(AGENT_IPC.sendMessage, stale)).rejects.toThrow('TURN_CHANGED');
+    const afterFailure = await invoke<import('../../src/shared/singleChatHistory').SingleChatHistoryPage>(AGENT_IPC.conversationReadHistoryPage, { conversationId });
+    expect(afterFailure.messages.map(message => message.content)).toEqual(['测试历史', '原来的回复']);
+    const beforeRegeneration = state.requests.filter(item => item.method === 'turn/start').length;
+    const receipt = await invoke<{ sessionId: string }>(AGENT_IPC.sendMessage, structuredClone(regen));
+    await waitForRun(4);
+    expect(receipt.sessionId).toBe(state.forkThreadId);
+    expect(await invoke(AGENT_IPC.sendMessage, structuredClone(regen))).toEqual(receipt);
+    expect(state.requests.filter(item => item.method === 'turn/start')).toHaveLength(beforeRegeneration + 1);
+    expect(state.requests.filter(item => item.method === 'turn/start').at(-1)?.params?.input).toEqual([{ type: 'text', text: '测试历史' }]);
+    expect(state.requests.find(item => item.method === 'thread/fork')).toMatchObject({ cwd: await realpath(moved), params: { threadId: state.threadId, lastTurnId: 'older-turn', cwd: await realpath(moved) } });
+    const after = await invoke<import('../../src/shared/singleChatHistory').SingleChatHistorySnapshot>(AGENT_IPC.conversationOpenHistory, true);
+    expect(after.conversations.find(item => item.id === conversationId)).toMatchObject({ sessionId: state.forkThreadId, importedCodexThread: true });
+    state.selections.push(year);
+    const newSelection = await choose();
+    await savePartner();
+    const reopenedOriginal = await invoke<import('../../src/shared/codexThreadImport').CodexThreadImportResult>(AGENT_IPC.confirmCodexThreadImport, {
+      partnerId, permissionMode: 'manual', selectionId: newSelection?.threads.find(thread => thread.threadId === state.threadId)?.selectionId,
+    });
+    expect(reopenedOriginal).toMatchObject({ kind: 'conversation', conversation: { id: conversationId, sessionId: state.forkThreadId } });
+    await dispose(); dispose = create();
+    const restarted = await invoke<import('../../src/shared/singleChatHistory').SingleChatHistorySnapshot>(AGENT_IPC.conversationOpenHistory, true);
+    expect(restarted.conversations.find(item => item.id === conversationId)).toMatchObject({ sessionId: state.forkThreadId, importedCodexThread: true });
+    await expect(invoke(AGENT_IPC.getLocalThreadLifecycles, { ...status, adapterType: 'codex_cli', threadIds: [state.forkThreadId] })).resolves.toMatchObject([{ state: 'active' }]);
   } finally {
     await dispose();
     await testRm(root, { recursive: true, force: true });

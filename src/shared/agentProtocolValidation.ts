@@ -61,6 +61,14 @@ export function isAgentCommand(value: unknown): value is AgentCommand {
         && (value.messageId === undefined || hasString(value, 'messageId'))
         && isSingleChatSourceMessage(value.sourceMessage)
         && (value.sessionId === undefined || typeof value.sessionId === 'string')
+        && (value.codexRegenerate === undefined || (value.connectionSource === 'local_cli' && value.route === undefined
+          && isRecord(value.codexRegenerate) && hasString(value.codexRegenerate, 'turnId')
+          && String(value.codexRegenerate.turnId).length <= 512
+          && (value.codexRegenerate.replacementText === undefined || (typeof value.codexRegenerate.replacementText === 'string' && value.codexRegenerate.replacementText.trim().length > 0 && value.codexRegenerate.replacementText.length <= 100_000))))
+        && (value.claudeRegenerate === undefined || (value.connectionSource === 'local_cli' && value.route === undefined && value.codexRegenerate === undefined
+          && isRecord(value.claudeRegenerate) && hasString(value.claudeRegenerate, 'runId') && String(value.claudeRegenerate.runId).length <= 512
+          && (value.claudeRegenerate.replacementText === undefined || (typeof value.claudeRegenerate.replacementText === 'string'
+            && value.claudeRegenerate.replacementText.trim().length > 0 && value.claudeRegenerate.replacementText.length <= 100_000))))
         && isRecord(content)
         && content.type === 'text'
         && typeof content.text === 'string'

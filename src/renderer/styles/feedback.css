@@ -1,0 +1,25 @@
+/* Semantic feedback changes color only; existing elements keep their layout and copy. */
+[data-feedback] {
+  --feedback-color: var(--muted);
+  color: var(--feedback-color);
+}
+[data-feedback='info'] { --feedback-color: var(--muted); }
+[data-feedback='success'] { --feedback-color: color-mix(in srgb, var(--success) 48%, var(--text-strong)); }
+[data-feedback='warning'] { --feedback-color: color-mix(in srgb, var(--warning) 42%, var(--text-strong)); }
+[data-feedback='error'] { --feedback-color: var(--danger); }
+
+:is(.form-error, .modal-error, .appearance-notice, .quick-card-notice, .mail-hint, .qq-hint,
+  .composer-attachment-error, .artifact-action-error, .memory-export-result,
+  .feather-box-note-error, .feather-box-category-error, .diary-export-notice)[data-feedback] {
+  color: var(--feedback-color);
+}
+.run-notice[data-feedback] {
+  color: var(--feedback-color);
+  border-color: color-mix(in srgb, var(--feedback-color) 28%, var(--border));
+  background: color-mix(in srgb, var(--feedback-color) 7%, var(--surface));
+}
+.workflow-generation__status[data-feedback] > span,
+.file-deletion-references header[data-feedback] { color: var(--feedback-color); }
+
+/* Feather Box keeps a light paper surface in dark mode as well. */
+.feather-box-modal [data-feedback='error'] { --feedback-color: #9a344a; }

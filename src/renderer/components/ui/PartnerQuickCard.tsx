@@ -1,3 +1,4 @@
+import { useFeedbackState } from '../../app/useFeedbackState';
 import { Check, ChevronDown, ChevronRight, FolderPlus, LoaderCircle, Trash2 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import type { WorkspaceGrant } from '../../../shared/agentProtocol';
@@ -25,7 +26,7 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
   const [modelsBusy, setModelsBusy] = useState(false);
   const [modelSaving, setModelSaving] = useState(false);
   const modelSavePending = useRef(false);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice, noticeTone, setNoticeFeedback] = useFeedbackState('info');
   const [expandedDirectories, setExpandedDirectories] = useState({ subdirectories: false, projects: false });
 
   if (!partner) return null;
@@ -46,14 +47,14 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
 
   const loadModels = async () => {
     if (partner.sourceMode !== 'api_partner' || models.length || modelsBusy) return;
-    if (!partner.credentialRef || !window.asteriumAgents?.listApiModels) return setNotice('请先在伙伴管理中配置模型连接');
+    if (!partner.credentialRef || !window.asteriumAgents?.listApiModels) return setNoticeFeedback('请先在伙伴管理中配置模型连接', 'warning');
     setModelsBusy(true);
     setNotice('');
     try {
       const available = await window.asteriumAgents.listApiModels(partner.provider, partner.endpoint ?? '', partner.credentialRef);
       setModels(available.map((model) => model.id));
     } catch {
-      setNotice('暂时无法读取模型列表');
+      setNoticeFeedback('暂时无法读取模型列表', 'error');
     } finally {
       setModelsBusy(false);
     }
@@ -78,11 +79,11 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
         modelId = nextModel.id;
       }
       await onUpdatePartner({ ...partner, model, ...(modelId ? { modelId } : {}) });
-      setNotice('模型已保存，将用于下一轮。');
+      setNoticeFeedback('模型已保存，将用于下一轮。', 'success');
     } catch (error) {
-      setNotice(error instanceof Error && error.message.includes('PROFILE_VERSION_CONFLICT')
+      setNoticeFeedback(error instanceof Error && error.message.includes('PROFILE_VERSION_CONFLICT')
         ? '伙伴资料已变化，模型未切换。请刷新资料后重试。'
-        : '模型保存失败，仍使用原选择。请重试。');
+        : '模型保存失败，仍使用原选择。请重试。', 'error');
     } finally { modelSavePending.current = false; setModelSaving(false); }
   };
 
@@ -108,7 +109,7 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
         ? '子目录已添加；伙伴配置来源不变，该伙伴所有对话都会共享此目录'
         : '子目录已添加；直连伙伴主工作目录保持不变');
     } catch {
-      setNotice('工作区授权没有完成');
+      setNoticeFeedback('工作区授权没有完成', 'error');
     }
   };
 
@@ -131,7 +132,7 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
       onUpdateWorkspaceGrants(partner.id, next, partner.activeWorkspaceGrantId === grantId ? next[0]?.grantId : partner.activeWorkspaceGrantId);
       setNotice('已从伙伴工作区移除；该伙伴所有对话都会使用更新后的工作区');
     } catch {
-      setNotice('工作区授权移除失败');
+      setNoticeFeedback('工作区授权移除失败', 'error');
     }
   };
   const subdirectories: DirectoryEntry[] = partner.sourceMode === 'local_cli'
@@ -205,7 +206,7 @@ export function PartnerQuickCard({ partner, conversation, projects = [], codexMo
             </span>
             <small>选择会用于下一轮；上方继续显示当前对话实际报告的模型。</small>
           </label> : codexModelPicker}
-          {notice && <small className="quick-card-notice">{notice}</small>}
+          {notice && <small data-feedback={noticeTone} className="quick-card-notice">{notice}</small>}
         </div>
       )}
     </section>

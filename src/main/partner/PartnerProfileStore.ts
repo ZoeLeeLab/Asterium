@@ -211,6 +211,15 @@ export class PartnerProfileStore {
     return { publicIdentity: { ...publicIdentity, ...(avatarDataUrl ? { avatarDataUrl } : {}) }, management: metadata.management, ...settings };
   }
 
+  /** Read only the saved adapter identity; never expose connection credentials. */
+  async localAdapter(partnerId: string) {
+    const directory = await this.resolvePartnerDirectory(partnerId, '', false);
+    if (!directory || (await this.readMetadata(directory))?.sourceMode !== 'local_cli') return undefined;
+    const value = await readFile(path.join(directory, 'connection.json'), 'utf8').then(text => JSON.parse(text) as Record<string, unknown>);
+    if (value.partnerId !== partnerId || value.sourceMode !== 'local_cli') return undefined;
+    return value.adapterType === 'claude_code' || value.adapterType === 'codex_cli' || value.adapterType === 'antigravity_acp' ? value.adapterType : undefined;
+  }
+
   async managedPersonaState(partnerId: string): Promise<ManagedPersonaState> {
     const directory = await this.resolvePartnerDirectory(partnerId, '', false);
     if (!directory) return { enabled: false, personaFileExists: false };

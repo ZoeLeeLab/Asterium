@@ -343,10 +343,10 @@ export function ChatPage() {
   const retryableCodexMessage = !historyDetached && !chatHistoryLoading && !compacting
     && canRetryCodexMessage(activePartner, storedConversation, lastStoredMessage) ? lastStoredMessage : undefined;
   const nativeThreadUnavailable = activeConversation?.nativeThreadState === 'unavailable' || activeConversation?.nativeThreadState === 'deleted';
-  const canRegenerate = !activeConversation?.importedCodexThread && !historyDetached && !chatHistoryLoading && activePartner?.sourceMode !== 'existing_thread'
+  const canRegenerate = activeConversation?.importedNativeSession?.adapterType !== 'antigravity_acp' && !historyDetached && !chatHistoryLoading && activePartner?.sourceMode !== 'existing_thread'
     && !(activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'antigravity_acp')
     && !compacting && !retryableCodexMessage
-    && !activeConversation?.activeRun && !activeConversation?.isDisabled && !workspaceMismatch && !latestUserMessage?.isGuidance;
+    && !activeConversation?.activeRun && !activeConversation?.awaitingFirstResponse && !activeConversation?.isDisabled && !workspaceMismatch && !latestUserMessage?.isGuidance;
   const cyberBossChat = activePartner?.sourceMode === 'existing_thread' && !isExternalThreadProvider(activePartner.serviceType);
   const cyberBossConnected = cyberBossChat && !activePartner.isPrototype && activePartner.configured && activePartner.connectionStatus === 'connected';
   const cyberBossPartnerId = cyberBossConnected ? activePartner.id : undefined;
@@ -1353,7 +1353,7 @@ export function ChatPage() {
                           {editingMessageId === message.id ? <div className="message-editor">
                             {message.quote && <MessageQuoteCard quote={message.quote} className="message-quote-card--sent" />}
                             <textarea value={editingText} onChange={(event) => setEditingText(event.target.value)} autoFocus />
-                            <div><button type="button" onClick={() => { setEditingMessageId(''); setEditingText(''); }}><X size={14} />取消</button><button type="button" disabled={!editingText.trim() && !message.attachments?.length} onClick={() => { regenerateChatTurn(activeConversation.id, editingText); setEditingMessageId(''); setEditingText(''); }}><Check size={14} />重新生成</button></div>
+                            <div><button type="button" onClick={() => { setEditingMessageId(''); setEditingText(''); }}><X size={14} />取消</button><button type="button" disabled={!editingText.trim() && !message.attachments?.length} onClick={() => { regenerateChatTurn(activeConversation.id, editingText, activeConversation); setEditingMessageId(''); setEditingText(''); }}><Check size={14} />重新生成</button></div>
                           </div> : mine ? <>
                             {message.quote && <MessageQuoteCard quote={message.quote} className="message-quote-card--sent" />}
                             {message.content && <SelectableMessageText onSelection={favoriteAuthor ? (text, x, y) => openTextSelectionMenu(text, x, y, favoriteAuthor) : undefined}>
@@ -1364,7 +1364,7 @@ export function ChatPage() {
                           </> : <TurnTimeline message={message} delegationReceipts={delegationReceipts} partnerName={author?.publicIdentity.displayName ?? '伙伴'} pendingAuthorization={activeConversation.pendingAuthorization} pendingUserInput={activeConversation.pendingUserInput} onResolveAuthorization={(decision, persist, nativeOptionId) => resolveChatAuthorization(activeConversation.id, decision, persist, nativeOptionId)} onResolveUserInput={(answers, custom, requestId) => resolveChatUserInput(activeConversation.id, answers, custom, requestId)} onOpenArtifact={openArtifact} onLocalArtifactLink={openLocalArtifactLink} onArtifactContextMenu={openArtifactMenu} onLocalArtifactContextMenu={openLocalArtifactMenu} onQuoteSelection={canQuote || favoriteAuthor ? (text, x, y) => openTextSelectionMenu(text, x, y, favoriteAuthor, canQuote ? message : undefined) : undefined} />}
                         </div>
                       </div>
-                      {retryableCodexMessage?.id === message.id && <div className="run-notice message-retry">
+                      {retryableCodexMessage?.id === message.id && <div data-feedback="error" className="run-notice message-retry">
                         <CircleAlert size={14} aria-hidden="true" />
                         <span role="status">{message.error?.message}</span>
                         <button className="text-button" type="button" disabled={chatHistorySaving} onClick={() => void retryCodexMessage(activeConversation.id, message.id)}>重试</button>
@@ -1375,7 +1375,7 @@ export function ChatPage() {
                         {favoriteAuthor && <button type="button" onClick={() => void featherBox.save({ text: favoriteText, author: favoriteAuthor })} title="收藏到片羽匣"><Feather size={14} /><span>收藏</span></button>}
                         {canQuote && <button type="button" onClick={() => quoteWholeMessage(message)} title="引用这段回复"><Quote size={14} /><span>引用</span></button>}
                         {canRegenerate && mine && isLatestUser && <button type="button" onClick={() => { setEditingMessageId(message.id); setEditingText(message.content); }} title="编辑并重新生成"><Pencil size={14} /><span>编辑并重新生成</span></button>}
-                        {canRegenerate && !mine && isLatestAssistant && <button type="button" onClick={() => regenerateChatTurn(activeConversation.id)} title="重新生成"><RotateCcw size={14} /><span>重新生成</span></button>}
+                        {canRegenerate && !mine && isLatestAssistant && <button type="button" onClick={() => regenerateChatTurn(activeConversation.id, undefined, activeConversation)} title="重新生成"><RotateCcw size={14} /><span>重新生成</span></button>}
                       </div>}
                     </div>
                     {mine && <Avatar name={userProfile.displayName} src={userAvatar} accent="#91a9cf" size="md" />}
@@ -1388,7 +1388,7 @@ export function ChatPage() {
                 <Avatar partnerId={activePartner.id} name={activePartner.publicIdentity.displayName} src={activePartner.publicIdentity.avatarDataUrl} accent={activePartner.accent} size="md" source={activePartner.sourceMode} />
                 <div className="first-response-wait__content"><strong>{activeConversation.workStatus ? partnerStatusLabel(activeConversation.workStatus, activePartner.publicIdentity.displayName) : `${activePartner.publicIdentity.displayName} 正在整理思路`}</strong><span className="breathing-dots" aria-hidden="true"><i /><i /><i /></span></div>
               </div>}
-              {activeConversation.runNotice?.restored && <div className={`run-notice run-notice--${activeConversation.runNotice.state}`} role="status"><CircleAlert size={15} /><span>{activeConversation.runNotice.message}，已恢复原回复。</span></div>}
+              {activeConversation.runNotice?.restored && <div data-feedback={activeConversation.runNotice.state === 'cancelled' ? 'info' : 'error'} className={`run-notice run-notice--${activeConversation.runNotice.state}`} role="status"><CircleAlert size={15} /><span>{activeConversation.runNotice.message}，已恢复原回复。</span></div>}
               <div ref={messageEndRef} />
             </div>
             <JumpToLatest key={activeConversation.id} scrollRef={messageListRef} streaming={Boolean(activeConversation.activeRun)}
@@ -1410,7 +1410,7 @@ export function ChatPage() {
               {!partnerRemoved && activePartner && activePartner.sourceMode !== 'existing_thread' && <button className="primary-button" type="button" onClick={() => activePartner && ensureConversation(activePartner.id)}>新建对话</button>}
             </div>
           )}
-        {importedDirectoryUnavailable && <div className="run-notice run-notice--failed" role="status">
+        {importedDirectoryUnavailable && <div data-feedback="warning" className="run-notice run-notice--failed" role="status">
           <CircleAlert size={15} /><span>工作目录不可访问：{importedWorkspace.workspace?.directory}</span>
           <button className="text-button" type="button" disabled={importedWorkspace.choosing} onClick={() => void importedWorkspace.choose()}>重新选择目录</button>
           {importedWorkspace.error && <span>{importedWorkspace.error}</span>}
@@ -1418,8 +1418,8 @@ export function ChatPage() {
         {activePartner?.sourceMode === 'local_cli' && activePartner.adapterType === 'antigravity_acp'
           && activeConversation?.runNotice?.state === 'failed' && !activeConversation.runNotice.restored
           && isAsteriumUser(activeConversation.messages.at(-1)?.authorId ?? '')
-          && <div className="run-notice run-notice--failed" role="status"><CircleAlert size={15} /><span>{activeConversation.runNotice.message}</span></div>}
-        {activeConversation?.nativeThreadNotice && <div className={`run-notice run-notice--${activeConversation.nativeThreadNotice.state === 'error' ? 'failed' : 'cancelled'}`} role="status"><CircleAlert size={15} /><span>{activeConversation.nativeThreadNotice.message}</span></div>}
+          && <div data-feedback="error" className="run-notice run-notice--failed" role="status"><CircleAlert size={15} /><span>{activeConversation.runNotice.message}</span></div>}
+        {activeConversation?.nativeThreadNotice && <div data-feedback={activeConversation.nativeThreadState === 'unavailable' ? 'warning' : activeConversation.nativeThreadNotice.state} className={`run-notice run-notice--${activeConversation.nativeThreadNotice.state === 'error' ? 'failed' : 'cancelled'}`} role="status"><CircleAlert size={15} /><span>{activeConversation.nativeThreadNotice.message}</span></div>}
         {commandResult && <SessionCommandNotice result={commandResult} onDismiss={dismissCommandResult} />}
         {compaction && <SessionCommandNotice result={compaction} onDismiss={dismissCompaction} label="会话压缩状态" />}
         {activeConversation?.planMode === 'plan' && <div className="plan-mode-banner"><ListTodo size={14} /><span><strong>Plan 模式</strong>{activeConversation.planStatus === 'waiting_user' ? ' · 等待你的回答' : activeConversation.planStatus === 'ready' ? ' · 计划已就绪' : antigravityPermissionControls ? ' · 官方规划，操作遵循当前权限' : ' · 仅规划，不修改'}</span></div>}
@@ -1605,7 +1605,7 @@ export function ChatPage() {
           {artifactMenu.fromList && <><hr /><button className="danger" type="button" onClick={() => void beginArtifactDeletion(file.id)}><Trash2 size={14} />删除文件</button></>}
         </div>;
       })()}
-      {artifactActionError && artifactActionError.conversationId === activeConversationId && <div className="session-command-notice session-command-notice-header artifact-action-error" role="alert">
+      {artifactActionError && artifactActionError.conversationId === activeConversationId && <div data-feedback="error" className="session-command-notice session-command-notice-header artifact-action-error" role="alert">
         <span>{artifactActionError.message}</span><button type="button" aria-label="关闭文件操作提示" onClick={() => setArtifactActionError(undefined)}><X size={14} /></button>
       </div>}
       {attachmentMenu && (() => {
@@ -1625,7 +1625,7 @@ export function ChatPage() {
 
       {fileDeletionInspection && <FileDeletionModal inspection={fileDeletionInspection} busy={fileDeletionBusy} error={fileDeletionError} onClose={() => { if (!fileDeletionBusy) { setArtifactDeletionTarget(undefined); setFileDeletionInspection(undefined); setFileDeletionError(''); } }} onConfirm={() => void confirmArtifactDeletion()} />}
 
-      {overlay === 'save-artifact' && <Modal title="保存到项目" description="文件会保存到项目文件夹，并显示在「项目文件交付」。" onClose={() => { if (!artifactProjectBusy) { setArtifactProjectTarget(null); setOverlay(null); } }}><div className="modal-body"><label className="modal-field">选择项目<select value={artifactProjectId} onChange={(event) => { setArtifactProjectId(event.target.value); setArtifactProjectError(''); }}><option value="">新建项目…</option>{state.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>{!artifactProjectId && <label className="modal-field">新项目名称<input value={newArtifactProjectName} onChange={(event) => { setNewArtifactProjectName(event.target.value); setArtifactProjectError(''); }} autoFocus /></label>}{artifactProjectError && <p className="modal-error">{artifactProjectError}</p>}</div><footer className="modal-footer"><button className="secondary-button" type="button" disabled={artifactProjectBusy} onClick={() => { setArtifactProjectTarget(null); setOverlay(null); }}>取消</button><button className="primary-button" type="button" disabled={artifactProjectBusy || (!artifactProjectId && !newArtifactProjectName.trim())} onClick={() => void saveArtifactToProject()}>{artifactProjectBusy ? '正在保存…' : '保存到项目'}</button></footer></Modal>}
+      {overlay === 'save-artifact' && <Modal title="保存到项目" description="文件会保存到项目文件夹，并显示在「项目文件交付」。" onClose={() => { if (!artifactProjectBusy) { setArtifactProjectTarget(null); setOverlay(null); } }}><div className="modal-body"><label className="modal-field">选择项目<select value={artifactProjectId} onChange={(event) => { setArtifactProjectId(event.target.value); setArtifactProjectError(''); }}><option value="">新建项目…</option>{state.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>{!artifactProjectId && <label className="modal-field">新项目名称<input value={newArtifactProjectName} onChange={(event) => { setNewArtifactProjectName(event.target.value); setArtifactProjectError(''); }} autoFocus /></label>}{artifactProjectError && <p data-feedback="error" className="modal-error">{artifactProjectError}</p>}</div><footer className="modal-footer"><button className="secondary-button" type="button" disabled={artifactProjectBusy} onClick={() => { setArtifactProjectTarget(null); setOverlay(null); }}>取消</button><button className="primary-button" type="button" disabled={artifactProjectBusy || (!artifactProjectId && !newArtifactProjectName.trim())} onClick={() => void saveArtifactToProject()}>{artifactProjectBusy ? '正在保存…' : '保存到项目'}</button></footer></Modal>}
 
       {workspaceSendRequest && workspaceSendRequest.conversationId === activeConversationId && (
         <Modal title="这条对话绑定了另一个工作区" description="请选择继续使用旧原生线程，或在当前 cwd 下为这条可见对话建立独立线程。" onClose={closeWorkspaceDecision}>
@@ -1671,7 +1671,7 @@ export function ChatPage() {
       {overlay === 'archive-chat' && (
         <Modal title="归档这段对话？" description="归档后会从单聊页隐藏，可在设置的“归档管理 · 单聊”中恢复或永久删除；不会改变 Codex、Claude Code 或其他上游线程。" onClose={() => !lifecycleBusy && setOverlay(null)}>
           <div className="modal-body"><p>将归档「{conversationTitle}」。</p></div>
-          {lifecycleError && <p className="form-error">{lifecycleError}</p>}
+          {lifecycleError && <p data-feedback="error" className="form-error">{lifecycleError}</p>}
           <footer className="modal-footer"><button className="secondary-button" type="button" disabled={lifecycleBusy} onClick={() => setOverlay(null)}>取消</button><button className="primary-button" type="button" disabled={lifecycleBusy} onClick={() => void confirmArchive()}>{lifecycleBusy ? '正在归档…' : '确认归档'}</button></footer>
         </Modal>
       )}

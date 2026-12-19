@@ -1,3 +1,4 @@
+import { feedbackToneForState } from '../../../app/feedbackPresentation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Mail, Plus } from 'lucide-react';
@@ -119,7 +120,7 @@ export function MailSettingsView({
   return (
     <div className="mail-settings">
       {error && (
-        <p role="alert" className="form-error">
+        <p data-feedback="error" role="alert" className="form-error">
           {error}
           <button className="text-button" onClick={() => void refresh()}>
             刷新状态
@@ -127,7 +128,7 @@ export function MailSettingsView({
         </p>
       )}
       {notice && (
-        <p role="status" className="mail-hint">
+        <p data-feedback="success" role="status" className="mail-hint">
           {notice}
         </p>
       )}
@@ -241,7 +242,7 @@ export function MailSettingsView({
                       {new Date(job.createdAt).toLocaleString()} · {job.count} 封
                       {job.remaining ? ` · 另有 ${job.remaining} 封待整理` : ''}
                     </small>
-                    {job.error && <p>{job.error}</p>}
+                    {job.error && <p data-feedback={feedbackToneForState(job.state, 'error')}>{job.error}</p>}
                   </div>
                   <div className="mail-actions">
                     {job.canRestore && (

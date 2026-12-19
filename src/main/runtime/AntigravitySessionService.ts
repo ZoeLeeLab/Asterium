@@ -13,28 +13,46 @@ const sameDirectory = (left: string, right: string) => {
   return normalize(left) === normalize(right);
 };
 
+function sessionDirectory(value: string) {
+  try {
+    if (value.startsWith('file:')) value = fileURLToPath(value);
+    else if (process.platform === 'win32' && /^\/[a-z]:\//i.test(value)) value = fileURLToPath(`file://${value}`);
+    return path.isAbsolute(value) ? path.resolve(value) : undefined;
+  } catch { return undefined; }
+}
+
 /** Public ACP metadata only, with an independent connection and authorized cwd. */
 export class AntigravitySessionService {
   private readonly clients = new Set<AntigravityAcpClient>();
   private disposed = false;
   async list(executable: string, cwd: string, proxy?: string, cursor?: string, dataDirectory?: string): Promise<AntigravitySessionList> {
+    const result = await this.read(executable, cwd, cwd, proxy, cursor, dataDirectory);
+    return { ...result, sessions: result.sessions.map(({ cwd: _cwd, ...session }) => { void _cwd; return session; }) };
+  }
+  /** Explicit user-requested discovery; does not load, create, prompt or grant a session. */
+  async discover(executable: string, launchDirectory: string, proxy?: string, cursor?: string) {
+    return this.read(executable, launchDirectory, undefined, proxy, cursor);
+  }
+  private async read(executable: string, launchDirectory: string, filterDirectory?: string, proxy?: string, cursor?: string, dataDirectory?: string) {
     if (this.disposed) throw new Error('ANTIGRAVITY_ACP_CLOSED');
     if (this.clients.size >= 4) throw new Error('ANTIGRAVITY_SESSION_LIST_BUSY');
-    const client = new AntigravityAcpClient(executable, cwd, dataDirectory, proxy);
+    const client = new AntigravityAcpClient(executable, launchDirectory, dataDirectory, proxy);
     this.clients.add(client);
     try {
       const init = await client.request('initialize', { protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: 'Asterium', version: '1.0.0' } });
       if (init.protocolVersion !== 1 || !/antigravity/i.test(String(record(init.agentInfo)?.name))
         || !record(record(record(init.agentCapabilities)?.sessionCapabilities)?.list)) throw new Error('ANTIGRAVITY_SESSION_LIST_UNAVAILABLE');
-      const result = await client.request('session/list', { cwd, ...(cursor ? { cursor } : {}) }, 60_000);
+      const result = await client.request('session/list', { ...(filterDirectory ? { cwd: filterDirectory } : {}), ...(cursor ? { cursor } : {}) }, 60_000);
       const seen = new Set<string>();
       const sessions = (Array.isArray(result.sessions) ? result.sessions : []).slice(0, 500).flatMap(value => {
         const session = record(value);
         // The installed server may ignore cwd filtering: do not expose or bind other roots.
         if (typeof session?.sessionId !== 'string' || !session.sessionId || session.sessionId.length > 300 || seen.has(session.sessionId)
-          || typeof session.cwd !== 'string' || !sameDirectory(session.cwd, cwd)) return [];
+          || typeof session.cwd !== 'string' || (filterDirectory && !sameDirectory(session.cwd, filterDirectory))) return [];
+        const cwd = sessionDirectory(session.cwd);
+        if (!cwd) return [];
         seen.add(session.sessionId);
-        return [{ sessionId: session.sessionId, title: typeof session.title === 'string' ? session.title.slice(0, 200) : 'Antigravity 会话',
+        return [{ sessionId: session.sessionId, cwd, title: typeof session.title === 'string' ? session.title.slice(0, 200) : 'Antigravity 会话',
           ...(typeof session.updatedAt === 'string' ? { updatedAt: session.updatedAt.slice(0, 64) } : {}) }];
       });
       return { sessions, ...(typeof result.nextCursor === 'string' && result.nextCursor.length <= 2048 ? { nextCursor: result.nextCursor } : {}) };

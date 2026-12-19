@@ -13,8 +13,8 @@ export function SessionCommandNotice({ result, onDismiss, label = '会话指令�
     return () => window.clearTimeout(timer);
   }, [result, session, onDismiss]);
   return <section className={`session-command-notice compaction-notice--${result.state}`} role="status" aria-label={label}>
-    <div className="session-command-notice-header"><strong>{result.message}</strong>{result.state !== 'running' && <button type="button" onClick={onDismiss} aria-label={`收起${label}`} title="收起"><X size={15} /></button>}</div>
-    {session?.profileRecoveryRequired && session.state !== 'maintenance' && <p>上次资料重读需要恢复，普通续聊已暂停。请重试资料重读，或新建对话。</p>}
+    <div className="session-command-notice-header"><strong data-feedback={result.state === 'error' ? 'error' : result.state === 'success' ? 'success' : 'info'}>{result.message}</strong>{result.state !== 'running' && <button type="button" onClick={onDismiss} aria-label={`收起${label}`} title="收起"><X size={15} /></button>}</div>
+    {session?.profileRecoveryRequired && session.state !== 'maintenance' && <p data-feedback="warning">上次资料重读需要恢复，普通续聊已暂停。请重试资料重读，或新建对话。</p>}
     {session && <dl>
       <div><dt>对话 ID</dt><dd>{session.conversationId}</dd></div>
       <div><dt>线程／会话 ID</dt><dd>{session.sessionId ?? '尚未建立'}</dd></div>

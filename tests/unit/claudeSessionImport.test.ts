@@ -43,4 +43,34 @@ describe('Claude session import', () => {
     await writeFile(outside, '{}');
     await expect(readClaudeSessionFile(outside, projects)).rejects.toThrow('INVALID_CLAUDE_SESSION_FILE');
   });
+
+  it('imports the latest native CWD even when its original directory no longer exists', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'asterium-claude-session-cwd-'));
+    directories.push(root);
+    const projects = path.join(root, 'projects'), workspace = path.join(root, 'current');
+    await mkdir(projects); await mkdir(workspace);
+    const sessionId = '00000001-0000-4000-8000-000000000001';
+    const sessionFile = path.join(projects, `${sessionId}.jsonl`);
+    await writeFile(sessionFile, [
+      JSON.stringify({ sessionId, cwd: path.join(root, 'missing-original') }),
+      JSON.stringify({ sessionId, content: 'synthetic long history '.repeat(80_000) }),
+      JSON.stringify({ sessionId, cwd: workspace }),
+      JSON.stringify({ type: 'summary', summary: '合成摘要', content: 'x'.repeat(70_000) }),
+    ].join('\n'));
+    await expect(readClaudeSessionFile(sessionFile, projects)).resolves.toMatchObject({ sessionId, workingDirectory: await realpath(workspace) });
+    await writeFile(sessionFile, '\n{"sessionId":', { flag: 'a' });
+    await expect(readClaudeSessionFile(sessionFile, projects)).rejects.toThrow('CLAUDE_SESSION_CHANGED');
+  });
+
+  it.each(['other-session', 'relative-cwd', 'oversized-record'])('does not silently fall back to an old CWD for %s', async kind => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'asterium-claude-session-invalid-')); directories.push(root);
+    const projects = path.join(root, 'projects'); await mkdir(projects);
+    const sessionId = '00000001-0000-4000-8000-000000000001', sessionFile = path.join(projects, `${sessionId}.jsonl`);
+    await writeFile(sessionFile, JSON.stringify({ sessionId, cwd: root }) + '\n' + JSON.stringify({
+      sessionId: kind === 'other-session' ? '00000002-0000-4000-8000-000000000002' : sessionId,
+      cwd: kind === 'relative-cwd' ? './relative' : projects,
+      ...(kind === 'oversized-record' ? { text: 'x'.repeat(4 * 1024 * 1024) } : {}),
+    }));
+    await expect(readClaudeSessionFile(sessionFile, projects)).rejects.toThrow(kind === 'oversized-record' ? 'TOO_LARGE' : 'INVALID_CLAUDE_SESSION_FILE');
+  });
 });

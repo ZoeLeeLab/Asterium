@@ -23,8 +23,8 @@ export function FileDeletionModal({ inspection, busy, error, onClose, onConfirm 
   return <Modal size="md" title={title} description={description} onClose={() => !busy && onClose()}>
     <div className="modal-body file-deletion-detail">
       <div className="file-deletion-target"><FileText size={18} /><span><strong>{inspection.name}</strong>{inspection.absolutePath && <small title={inspection.absolutePath}>{inspection.absolutePath}</small>}</span></div>
-      {blocked && <div className="file-deletion-references"><header><AlertTriangle size={15} /><strong>引用位置</strong></header><ul>{inspection.references.map((reference, index) => <li key={`${reference.kind}-${reference.projectId ?? ''}-${reference.taskId ?? ''}-${reference.fileId ?? ''}-${index}`}>{reference.label}</li>)}</ul></div>}
-      {error && <p className="modal-error">{error}</p>}
+      {blocked && <div className="file-deletion-references"><header data-feedback="warning"><AlertTriangle size={15} /><strong>引用位置</strong></header><ul>{inspection.references.map((reference, index) => <li key={`${reference.kind}-${reference.projectId ?? ''}-${reference.taskId ?? ''}-${reference.fileId ?? ''}-${index}`}>{reference.label}</li>)}</ul></div>}
+      {error && <p data-feedback="error" className="modal-error">{error}</p>}
     </div>
     <footer className="modal-footer">
       <button className="secondary-button" type="button" disabled={busy} onClick={onClose}>{blocked ? '关闭' : '取消'}</button>

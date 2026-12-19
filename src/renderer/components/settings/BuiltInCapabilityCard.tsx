@@ -24,7 +24,7 @@ function runtimeExamples(toolName: string) {
   if (presentation.mode === 'hidden') return [{ label: '后台', text: '后台处理' }];
   return runtimeStages.map(({ state, label }) => presentation.mode === 'approval' && state === 'running'
     ? { label: '待确认', text: '需要授权时显示审批卡片' }
-    : { label, text: runtimeOperationLabel(presentation.category, presentation.semantic, state, '伙伴', [], undefined, action) });
+    : { label, text: runtimeOperationLabel(presentation.category, presentation.semantic, state, '伙伴', [], undefined, action, presentation.failureLabel) });
 }
 
 function RuntimeExamples({ toolName }: { toolName: string }) {

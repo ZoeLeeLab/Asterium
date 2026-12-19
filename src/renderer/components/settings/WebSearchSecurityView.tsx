@@ -70,7 +70,7 @@ export function WebSearchSecurityView({ onDirtyChange }: { onDirtyChange: (dirty
     <small>从 Brave Search API 控制台获取 Key。启用后优先搜索 Brave，失败时回退到 DuckDuckGo Lite 和 Bing RSS。Key 保存在系统安全凭据库，搜索词会发送给实际使用的搜索服务。</small>
     {!api?.saveWebSearchCredential && <small role="status">请在星丛桌面应用中配置 Key。</small>}
     {notice && <small role="status">{notice}</small>}
-    {error && <p className="form-error" role="alert">{error}</p>}
+    {error && <p data-feedback="error" className="form-error" role="alert">{error}</p>}
     <footer>
       {showKeyInput
         ? <button className="primary-button" type="submit" disabled={busy || !api?.saveWebSearchCredential || !apiKey.trim()}>{busy ? '处理中…' : configured ? '更新 Brave Key' : '保存 Brave Key'}</button>

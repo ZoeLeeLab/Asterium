@@ -148,6 +148,9 @@ export interface AsteriumAgentsApi {
   getLocalThreadLifecycles?: (request: LocalThreadLifecycleRequest) => Promise<NativeThreadLifecycleResult[]>;
   changeLocalThreadLifecycle?: (request: ChangeLocalThreadLifecycleRequest) => Promise<NativeThreadLifecycleResult>;
   importClaudeSession?: () => Promise<ClaudeSessionImport | null>;
+  discoverAntigravitySessions?: (cursor?: string) => Promise<import('./nativeSessionImport').NativeSessionDiscovery>;
+  prepareNativeSessionImport?: (selectionId: string) => Promise<import('./nativeSessionImport').NativeSessionImportPreview>;
+  confirmNativeSessionImport?: (selectionId: string, partnerId: string, permissionMode: PermissionMode) => Promise<import('./nativeSessionImport').NativeSessionImportResult>;
   selectWorkspace: (purpose?: 'partner_root' | 'workspace' | 'mcp_workspace') => Promise<WorkspaceGrant | null>;
   revokeWorkspaceGrants?: (grantIds: string[]) => Promise<void>;
   syncPartnerWorkspace?: (partnerId: string, cwdGrantId: string | undefined, workspaceGrantIds: string[], expectedVersion?: number) => Promise<PartnerWorkspaceState>;

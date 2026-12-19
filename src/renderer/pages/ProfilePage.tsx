@@ -118,7 +118,7 @@ export function ProfilePage() {
                   <button className="secondary-button" type="button" onClick={() => avatarInput.current?.click()}>选择图片</button>
                   {draft.avatarDataUrl && <button className="text-button" type="button" onClick={() => { setDraft((current) => ({ ...current, avatarDataUrl: undefined })); setSaved(false); }}>恢复默认</button>}
                 </div>
-                {avatarError && <small className="form-error">{avatarError}</small>}
+                {avatarError && <small data-feedback="error" className="form-error">{avatarError}</small>}
               </div>
             </section>
 
@@ -142,7 +142,7 @@ export function ProfilePage() {
 
           <footer className="form-footer profile-form-footer">
             <p>{saved ? <><Check size={15} />已保存；已有对话需显式重读</> : '修改仅保存在你的星丛本机'}</p>
-            <div>{saveError && <span className="form-error">{saveError}</span>}<button className="secondary-button" type="button" disabled={saving} onClick={() => void reload()}>{draft.displayName !== state.userProfile.displayName || draft.introduction !== state.userProfile.introduction || draft.avatarDataUrl !== state.userProfile.avatarDataUrl ? '重新载入并放弃草稿' : '刷新资料'}</button><button className="secondary-button" type="button" onClick={() => navigate(returnPath)}>返回</button><button className="primary-button" type="submit" disabled={saving || !draft.displayName.trim()}>{saving ? '保存中…' : '保存资料'}</button></div>
+            <div>{saveError && <span data-feedback="error" className="form-error">{saveError}</span>}<button className="secondary-button" type="button" disabled={saving} onClick={() => void reload()}>{draft.displayName !== state.userProfile.displayName || draft.introduction !== state.userProfile.introduction || draft.avatarDataUrl !== state.userProfile.avatarDataUrl ? '重新载入并放弃草稿' : '刷新资料'}</button><button className="secondary-button" type="button" onClick={() => navigate(returnPath)}>返回</button><button className="primary-button" type="submit" disabled={saving || !draft.displayName.trim()}>{saving ? '保存中…' : '保存资料'}</button></div>
           </footer>
         </form>
       </section>

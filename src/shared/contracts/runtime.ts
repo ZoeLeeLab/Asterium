@@ -141,6 +141,10 @@ export interface SendMessageCommand extends CommandBase {
   sessionId?: SessionId;
   /** Codex-only: fork the current thread through this completed turn before sending. */
   forkFromTurnId?: string;
+  /** Imported Codex: Main resolves and forks the latest native user turn. */
+  codexRegenerate?: { turnId: string; replacementText?: string };
+  /** Single-chat Claude: Main validates the displayed turn against its native transcript. */
+  claudeRegenerate?: { runId: string; replacementText?: string };
   content: { type: 'text'; text: string };
   attachments?: MessageAttachment[];
   contextHandoff?: import('../contextHandoff').ContextHandoff | import('../contextHandoff').ResolvedContextHandoff;

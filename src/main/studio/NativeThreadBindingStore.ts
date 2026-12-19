@@ -68,9 +68,18 @@ export class NativeThreadBindingStore {
   }
 
   async reserveCodexImport(partnerId: string, nativeThreadId: string, workspace: NonNullable<NativeThreadBinding['importedCodexWorkspace']>) {
+    return this.reserveImport(partnerId, nativeThreadId, { importedCodexWorkspace: workspace });
+  }
+
+  async reserveLocalImport(partnerId: string, nativeThreadId: string, origin: NonNullable<NativeThreadBinding['importedLocalSession']>) {
+    return this.reserveImport(partnerId, nativeThreadId, { importedLocalSession: origin });
+  }
+
+  private async reserveImport(partnerId: string, nativeThreadId: string, origin: Pick<NativeThreadBinding, 'importedCodexWorkspace' | 'importedLocalSession'>) {
     return this.mutate(async () => {
       const data = await this.readUnlocked();
-      const existing = data.bindings.find((item) => item.nativeThreadId === nativeThreadId
+      const existing = data.bindings.find((item) => (item.nativeThreadId === nativeThreadId || (origin.importedCodexWorkspace && item.importedCodexSourceThreadId === nativeThreadId)
+        || (origin.importedLocalSession?.adapterType === 'claude_code' && item.importedClaudeSourceThreadId === nativeThreadId))
         && (item.scope !== 'single' || item.state !== 'invalid'));
       if (existing) return existing;
       const now = new Date().toISOString();
@@ -78,7 +87,7 @@ export class NativeThreadBindingStore {
         bindingId: randomUUID(), partnerId, nativeThreadId, source: 'local_cli',
         scope: 'single', conversationId: `conversation-${randomUUID()}`,
         generation: 1, state: 'pending', createdAt: now, updatedAt: now,
-        importedCodexWorkspace: workspace,
+        ...origin,
       };
       data.bindings.push(binding);
       await this.writeUnlocked(data);
@@ -88,6 +97,91 @@ export class NativeThreadBindingStore {
 
   async pendingCodexImports() {
     return (await this.storage.read()).bindings.filter(binding => binding.state === 'pending' && binding.importedCodexWorkspace);
+  }
+
+  async pendingLocalImports() {
+    return (await this.storage.read()).bindings.filter(binding => binding.state === 'pending' && binding.importedLocalSession);
+  }
+
+  async pendingCodexRegenerations() {
+    return (await this.storage.read()).bindings.filter(binding => binding.state === 'active' && binding.codexRegeneration);
+  }
+
+  async pendingClaudeRegenerations() {
+    return (await this.storage.read()).bindings.filter(binding => binding.state === 'active' && binding.claudeRegeneration);
+  }
+
+  async beginClaudeRegeneration(bindingId: string, expectedThreadId: string, nextThreadId: string,
+    intent: Pick<NonNullable<NativeThreadBinding['claudeRegeneration']>, 'clientMessageId' | 'turnId' | 'assistantMessageIds' | 'source'>) {
+    return this.changeClaudeRegeneration(bindingId, intent.clientMessageId, 'begin', { ...intent, fromThreadId: expectedThreadId, toThreadId: nextThreadId, phase: 'forward' });
+  }
+  rollbackClaudeRegeneration(bindingId: string, owner: string) { return this.changeClaudeRegeneration(bindingId, owner, 'rollback'); }
+  completeClaudeRegeneration(bindingId: string, owner: string) { return this.changeClaudeRegeneration(bindingId, owner, 'completed'); }
+  finishClaudeRegeneration(bindingId: string, owner: string) { return this.changeClaudeRegeneration(bindingId, owner, 'finish'); }
+
+  private changeClaudeRegeneration(bindingId: string, owner: string, action: 'begin' | 'rollback' | 'completed' | 'finish', next?: NativeThreadBinding['claudeRegeneration']) {
+    return this.mutate(async () => {
+      const data = await this.readUnlocked(), binding = data.bindings.find(item => item.bindingId === bindingId);
+      if (action === 'finish' && (!binding || !binding.claudeRegeneration)) return binding;
+      if (action === 'finish' && binding?.claudeRegeneration?.clientMessageId === owner) {
+        delete binding.claudeRegeneration; binding.updatedAt = new Date().toISOString(); await this.writeUnlocked(data); return binding;
+      }
+      if (!binding || binding.state !== 'active' || binding.scope !== 'single' || binding.source !== 'local_cli' || binding.importedCodexWorkspace
+        || (binding.importedLocalSession && binding.importedLocalSession.adapterType !== 'claude_code')) throw new Error('CLAUDE_REGENERATION_BINDING_CHANGED');
+      if (action === 'begin') {
+        if (!next || binding.nativeThreadId !== next.fromThreadId || binding.claudeRegeneration || binding.codexRegeneration
+          || next.toThreadId === next.fromThreadId || data.bindings.some(item => item.nativeThreadId === next.toThreadId && item.state !== 'invalid')) throw new Error('CLAUDE_REGENERATION_BINDING_CHANGED');
+        if (binding.importedLocalSession) binding.importedClaudeSourceThreadId ??= next.fromThreadId;
+        binding.claudeRegeneration = next; binding.nativeThreadId = next.toThreadId;
+      } else {
+        const pending = binding.claudeRegeneration;
+        if (!pending || pending.clientMessageId !== owner || (action === 'completed' && pending.phase !== 'forward')) throw new Error('CLAUDE_REGENERATION_BINDING_CHANGED');
+        if (action === 'finish') delete binding.claudeRegeneration;
+        else { pending.phase = action; if (action === 'rollback') binding.nativeThreadId = pending.fromThreadId; }
+      }
+      binding.updatedAt = new Date().toISOString(); await this.writeUnlocked(data); return binding;
+    });
+  }
+
+  async beginCodexRegeneration(bindingId: string, expectedThreadId: string, nextThreadId: string,
+    intent: { clientMessageId: string; turnId: string; sourceMessageId?: string; source?: import('../../shared/singleChatMessages').SingleChatIndexedMessage }) {
+    return this.mutate(async () => {
+      const data = await this.readUnlocked(), binding = data.bindings.find(item => item.bindingId === bindingId);
+      if (!binding?.importedCodexWorkspace || binding.scope !== 'single' || binding.state !== 'active'
+        || binding.nativeThreadId !== expectedThreadId || binding.codexRegeneration || nextThreadId === expectedThreadId) throw new Error('CODEX_REGENERATION_BINDING_CHANGED');
+      if (data.bindings.some(item => item.nativeThreadId === nextThreadId && item.state !== 'invalid')) throw new Error('NATIVE_THREAD_ALREADY_BOUND');
+      binding.importedCodexSourceThreadId ??= expectedThreadId;
+      binding.codexRegeneration = { ...intent, fromThreadId: expectedThreadId, toThreadId: nextThreadId, phase: 'forward' };
+      binding.nativeThreadId = nextThreadId; binding.updatedAt = new Date().toISOString();
+      await this.writeUnlocked(data); return binding;
+    });
+  }
+
+  async rollbackCodexRegeneration(bindingId: string, clientMessageId: string) {
+    return this.mutate(async () => {
+      const data = await this.readUnlocked(), binding = data.bindings.find(item => item.bindingId === bindingId);
+      if (!binding?.codexRegeneration || binding.codexRegeneration.clientMessageId !== clientMessageId || binding.state !== 'active') throw new Error('CODEX_REGENERATION_BINDING_CHANGED');
+      binding.nativeThreadId = binding.codexRegeneration.fromThreadId;
+      binding.codexRegeneration.phase = 'rollback'; binding.updatedAt = new Date().toISOString();
+      await this.writeUnlocked(data); return binding;
+    });
+  }
+
+  async finishCodexRegeneration(bindingId: string, clientMessageId: string) {
+    return this.mutate(async () => {
+      const data = await this.readUnlocked(), binding = data.bindings.find(item => item.bindingId === bindingId);
+      if (!binding?.codexRegeneration || binding.codexRegeneration.clientMessageId !== clientMessageId) return;
+      delete binding.codexRegeneration; binding.updatedAt = new Date().toISOString(); await this.writeUnlocked(data);
+    });
+  }
+
+  async completeCodexRegeneration(bindingId: string, clientMessageId: string) {
+    return this.mutate(async () => {
+      const data = await this.readUnlocked(), binding = data.bindings.find(item => item.bindingId === bindingId);
+      if (!binding?.codexRegeneration || binding.codexRegeneration.clientMessageId !== clientMessageId
+        || binding.codexRegeneration.phase !== 'forward' || binding.state !== 'active') throw new Error('CODEX_REGENERATION_BINDING_CHANGED');
+      binding.codexRegeneration.phase = 'completed'; await this.writeUnlocked(data); return binding;
+    });
   }
 
   async updateImportedCodexDirectory(bindingId: string, expectedDirectory: string, directory: string, canonicalDirectory: string) {
@@ -108,7 +202,7 @@ export class NativeThreadBindingStore {
       const current = data.bindings.find((item) => item.partnerId === input.partnerId && item.scope === 'single'
         && item.conversationId === input.conversationId && item.state !== 'invalid');
       if (current?.state === 'active' && current.nativeThreadId === input.nativeThreadId) return current;
-      if (current?.importedCodexWorkspace) {
+      if (current?.importedCodexWorkspace || current?.importedLocalSession) {
         if (current.nativeThreadId !== input.nativeThreadId) throw new Error('CODEX_IMPORTED_THREAD_MISMATCH');
         current.state = 'active';
         current.updatedAt = new Date().toISOString();

@@ -1,4 +1,6 @@
 import { conversationWorkspaceFailure } from '../../shared/conversationWorkspace';
+import { regenerateImportedCodex } from './importedCodexRegeneration';
+import { regenerateClaude } from './claudeRegeneration';
 import type { ContextHandoff } from '../../shared/contextHandoff';
 import { CODEX_THREAD_IN_USE, codexThreadInUseFailure } from '../../shared/codexThreadInUse';
 import type { AsteriumAgentsApi, AsteriumAttachmentsApi } from '../../shared/desktopBridge';
@@ -55,6 +57,7 @@ export interface SendSingleChatMessageRequest extends SingleChatRuntimeContext {
 }
 
 export interface RegenerateSingleChatTurnRequest extends SingleChatRuntimeContext {
+  nativeView?: Conversation;
   conversationId: string;
   editedContent?: string;
   readEarlierHistory?: (request: import('../../shared/singleChatHistory').SingleChatPageRequest) => Promise<import('../../shared/singleChatHistory').SingleChatHistoryPage | undefined>;
@@ -408,10 +411,20 @@ export async function sendSingleChatMessage({
   return true;
 }
 
-export function regenerateSingleChatTurn({ state, dispatch, bridge, conversationId, editedContent, readEarlierHistory }: RegenerateSingleChatTurnRequest) {
+export function regenerateSingleChatTurn({ state, dispatch, bridge, conversationId, editedContent, readEarlierHistory, nativeView }: RegenerateSingleChatTurnRequest) {
   const conversation = state.conversations.find((item) => item.id === conversationId);
   const partner = state.partners.find((item) => item.id === conversation?.partnerId);
-  if (!conversation || !partner || conversation.importedCodexThread || conversation.activeRun || conversation.isDisabled || conversationWorkspaceMismatch(partner, conversation) || partner.sourceMode === 'existing_thread') return;
+  if (!conversation || !partner || conversation.importedNativeSession?.adapterType === 'antigravity_acp' || conversation.activeRun || conversation.isDisabled || conversationWorkspaceMismatch(partner, conversation) || partner.sourceMode === 'existing_thread') return;
+  if (partner.sourceMode === 'local_cli' && partner.adapterType === 'claude_code' && !partner.isPrototype) {
+    regenerateClaude({ conversation, partner, editedContent, dispatch, agents: bridge.agents,
+      runtimeContext: runtimeContext(partner, conversation, state.userProfile, state.partners) });
+    return;
+  }
+  if (conversation.importedCodexThread) {
+    if (partner.sourceMode === 'local_cli' && partner.adapterType === 'codex_cli') regenerateImportedCodex({ conversation, view: nativeView ?? conversation, partner, editedContent, dispatch, agents: bridge.agents,
+      runtimeContext: runtimeContext(partner, conversation, state.userProfile, state.partners) });
+    return;
+  }
   if (partner.sourceMode === 'local_cli' && partner.adapterType === 'antigravity_acp') return;
   let userIndex = -1;
   for (let index = conversation.messages.length - 1; index >= 0; index -= 1) {

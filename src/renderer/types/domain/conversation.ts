@@ -102,6 +102,9 @@ export interface Conversation {
   unreadCompletedAt?: string;
   sessionId?: SessionId;
   importedCodexThread?: boolean;
+  /** Main owns the native ID after a Claude regeneration transition. */
+  claudeNativeThread?: boolean;
+  importedNativeSession?: import('../../../shared/nativeSessionImport').NativeSessionOrigin;
   runtimeModel?: RuntimeModelObservation;
   codexModel?: import('../../../shared/codexModels').CodexModelSelection;
   antigravityModel?: import('../../../shared/antigravityModels').AntigravityModelSelection;

@@ -95,7 +95,7 @@ export function StudioMcpSettings({ partners, mode = 'single', onOpenService, on
             try { await api.copyCredential(issued.token); setCopyResult('success'); } catch { setCopyResult('failure'); }
           })}>复制{single ? '单聊工具' : '旧群聊'}凭据</button>
           <button className="text-button" type="button" disabled={busy} onClick={() => setIssued(undefined)}>隐藏凭据</button>
-          {copyResult && <small role={copyResult === 'success' ? 'status' : 'alert'}>{copyResult === 'success' ? '已复制' : '复制失败，请重试'}</small>}
+          {copyResult && <small data-feedback={copyResult === 'success' ? 'success' : 'error'} role={copyResult === 'success' ? 'status' : 'alert'}>{copyResult === 'success' ? '已复制' : '复制失败，请重试'}</small>}
         </div>
       </div>}
       <StudioMcpCredentials credentials={status?.credentials ?? []} partners={partners} single={single} busy={busy} onRevoke={(credential, name) => setConfirmation({
@@ -105,8 +105,8 @@ export function StudioMcpSettings({ partners, mode = 'single', onOpenService, on
         run: async () => { setStatus(await api.revokeCredential(credential.credentialId)); if (issued?.credentialId === credential.credentialId) setIssued(undefined); },
       })} />
     </>}
-    {status?.error && <p role="alert" className="form-error">MCP 工具服务启动失败，请在工具服务设置中检查端口。</p>}
-    {error && !confirmation && <p role="alert" className="form-error">{error}</p>}
+    {status?.error && <p data-feedback="error" role="alert" className="form-error">MCP 工具服务启动失败，请在工具服务设置中检查端口。</p>}
+    {error && !confirmation && <p data-feedback="error" role="alert" className="form-error">{error}</p>}
     <ConnectionActionConfirmation action={confirmation} busy={busy} error={error} onCancel={() => setConfirmation(undefined)} onConfirm={() => void perform(async () => { await confirmation!.run(); setConfirmation(undefined); })} />
   </section>;
 }

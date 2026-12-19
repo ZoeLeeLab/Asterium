@@ -15,6 +15,11 @@ import { MailImapClient } from './mail/MailImapClient';
 import { MailParserWorker } from './mail/MailParserWorker';
 import { MailService } from './mail/MailService';
 import { AntigravitySessionService } from './runtime/AntigravitySessionService';
+import { NativeSessionImportService } from './conversation/NativeSessionImportService';
+import { CodexRegenerationService } from './conversation/CodexRegenerationService';
+import { ClaudeRegenerationService } from './conversation/ClaudeRegenerationService';
+import { registerNativeConversationImportIpc } from './ipc/nativeConversationImportIpc';
+import os from 'node:os';
 import { app, net, safeStorage, session, shell, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from 'electron';
 import { ChatGptOAuthService } from './oauth/ChatGptOAuthService';
 import { ChatGptOAuthStore } from './oauth/ChatGptOAuthStore';
@@ -400,6 +405,10 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     messages: singleChatMessages,
   });
   void conversationDeletions.recover().catch((error) => console.error('Failed to recover conversation deletion cleanup.', error));
+  const nativeSessionImports = new NativeSessionImportService({
+    bindings: nativeBindings, catalog: studioRuntimeCatalog, profiles: partnerProfiles, workspaces: partnerWorkspaces,
+    grants: workspaceGrants, conversations: conversationWorkspaces, history: singleChatHistory, deletions: conversationDeletions, leases: writerLeases,
+  });
   const antigravityProxy = async () => {
     const proxyRule = await session.defaultSession.resolveProxy('https://oauth2.googleapis.com/').catch(() => 'DIRECT');
     const proxyHost = /^PROXY ([\w.-]+:\d+)(?:;|$)/.exec(proxyRule)?.[1];
@@ -427,6 +436,11 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     },
     () => delegationHandles.delivery?.kick(),
   );
+  const codexRegeneration = new CodexRegenerationService({ bindings: nativeBindings, history: singleChatHistory, deletions: conversationDeletions,
+    hidden: command => delegation.hiddenHistoryInputs(command.conversationId, command.partnerId, command.sessionId!),
+  });
+  const claudeRegeneration = new ClaudeRegenerationService({ bindings: nativeBindings, history: singleChatHistory,
+    isDeleted: id => conversationDeletions.isDeleted(id), isClaude: async id => await partnerProfiles.localAdapter(id) === 'claude_code' });
   const unsubscribeDelegationLease = writerLeases.subscribeAvailable(scope => {
     if (scope.kind === 'conversation') delegationHandles.delivery?.kick();
   });
@@ -741,7 +755,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   const cancelDelegation = async (id: string) => await delegationHandles.delivery?.cancelConversation(id) ?? false;
   registerAttachmentMaintenanceIpc(ipcMain, { messageAttachments, cancelDelegation, delegation }, requireSender);
   const conversationLifecycle = new ConversationLifecycleService({ cancelDelegation, writerLeases, conversationDeletions, delegation, diarySettings, diaryScheduler, memoryFallbackInventory });
-  registerConversationHistoryIpc(ipcMain, { conversationWorkspaces, onChannelConversationUnavailable: async id => { await qqHandles.service?.onConversationUnavailable(id); }, conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory, mail }, requireSender);
+  registerConversationHistoryIpc(ipcMain, { recoverCodexRegeneration: async () => (await Promise.all([codexRegeneration.recover(), claudeRegeneration.recover()])).some(Boolean), conversationWorkspaces, onChannelConversationUnavailable: async id => { await qqHandles.service?.onConversationUnavailable(id); }, conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory, mail }, requireSender);
 
   const delegationToolFor = createDelegationToolHandler({
     apiConnections,
@@ -786,6 +800,8 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     workflowGenerationRuntimeRef,
   });
   const { hooks, persistFirstSingleChatBinding, captureGuidanceSource, markAcceptedStudioSpeakingMode } = createRuntimeRunHooks({
+    claudeRegeneration,
+    codexRegeneration,
     channel: { validate: async c => { await qqHandles.runtime?.validate(c); }, observe: async (e, c) => { await qqHandles.runtime?.observe(e, c); }, fail: c => qqHandles.runtime?.fail(c), released: async c => { await qqHandles.runtime?.released(c); } },
     automationHandles,
     checkAutomation: (run, owner) => checkAutomationWithMail(run, owner),
@@ -825,6 +841,9 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
   });
   const antigravitySessions = new AntigravitySessionService();
   const { startApiRuntime, startLocalRuntime } = createMessageRuntime({
+    claudeRegeneration,
+    codexRegeneration,
+    assertImportedNative: (partnerId, conversationId, sessionId, adapterType, scope, projectOverride) => nativeSessionImports.assertCommand(partnerId, conversationId, sessionId, adapterType, scope, projectOverride),
     conversationWorkspaces,
     apiConnections,
     apiProviders,
@@ -937,6 +956,22 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     const opened = new Set(await nativeBindings.activeNativeThreadIds());
     return { ...list, sessions: list.sessions.map(session => ({ ...session, ...(opened.has(session.sessionId) ? { alreadyOpen: true } : {}) })) };
   });
+  registerNativeConversationImportIpc(ipcMain, nativeSessionImports, async (sender, cursor) => {
+    const executable = await antigravityInstallation.executable(), proxy = await antigravityProxy();
+    const discovered = await antigravitySessions.discover(executable, os.homedir(), proxy, cursor);
+    const opened = new Set(await nativeBindings.activeNativeThreadIds());
+    const sessions = await Promise.all(discovered.sessions.map(async session => {
+      if (!await availableImportedDirectory(session.cwd)) return undefined;
+      // Grant the native spelling (including a junction alias), while the grant
+      // service still checks its canonical target against protected directories.
+      const cwd = session.cwd;
+      const selectionId = nativeSessionImports.select(sender, { adapterType: 'antigravity_acp', sessionId: session.sessionId,
+        title: session.title, cwd, verify: () => antigravitySessions.assertSession(executable, cwd, session.sessionId, proxy) });
+      return { ...session, cwd, selectionId, ...(opened.has(session.sessionId) ? { alreadyOpen: true } : {}) };
+    }));
+    return { sessions: sessions.filter((session): session is NonNullable<typeof session> => Boolean(session)),
+      ...(discovered.nextCursor ? { nextCursor: discovered.nextCursor } : {}) };
+  }, requireSender);
   registerLocalRuntimeDetectionIpc(
     ipcMain,
     refreshClaudeInstallation,
@@ -981,7 +1016,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
 
   registerWorkspaceGrantSelectionIpc(ipcMain, { workspaceGrants, grants, protectedRoots }, requireSender);
 
-  registerClaudeSessionImportIpc(ipcMain, { nativeBindings, workspaceGrants, grants }, requireSender);
+  registerClaudeSessionImportIpc(ipcMain, { nativeBindings, imports: nativeSessionImports }, requireSender);
 
   registerWorkspaceGrantRevocationIpc(ipcMain, { workspaceGrants, grants, extensionLaunchBackend, mcpConnections }, requireSender);
 
@@ -1124,6 +1159,7 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     chatGptOAuth.dispose();
     antigravityModels.dispose();
     antigravitySessions.dispose();
+    nativeSessionImports.dispose();
     await groupBridgeStartup.catch(() => undefined);
     await groupBridgeHost.dispose();
     await studioWakeControl.dispose();

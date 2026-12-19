@@ -1,3 +1,4 @@
+import { feedbackToneForState } from '../../../app/feedbackPresentation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
@@ -197,11 +198,11 @@ export function QQSettingsView({
       </section>
       {!view && !error && <p role="status">正在读取 QQ 设置…</p>}
       {error && (
-        <p role="alert" className="form-error">
+        <p data-feedback="error" role="alert" className="form-error">
           {error}
         </p>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p data-feedback="success" role="status">{notice}</p>}
       {view && (
         <>
           {!view.backgroundEnabled && (
@@ -279,7 +280,7 @@ export function QQSettingsView({
                     </span>
                   </header>
                   {status?.error && (
-                    <p className="form-error">{status.error}</p>
+                    <p data-feedback="error" className="form-error">{status.error}</p>
                   )}
                   <p className="qq-hint">
                     AppSecret 由星丛加密保存，不交给伙伴。只有发送正确绑定口令的
@@ -401,7 +402,7 @@ export function QQSettingsView({
                     <div>
                       <strong>{jobStates[j.state]}</strong>
                       <small>{new Date(j.createdAt).toLocaleString()}</small>
-                      {j.error && <p>{j.error}</p>}
+                      {j.error && <p data-feedback={feedbackToneForState(j.state, 'error')}>{j.error}</p>}
                     </div>
                     <div className="qq-actions">
                       {j.canSend && (

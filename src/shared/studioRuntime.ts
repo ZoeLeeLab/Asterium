@@ -178,6 +178,13 @@ export interface NativeThreadBinding {
   workflowGenerationId?: string;
   nativeThreadId?: string;
   importedCodexWorkspace?: import('./codexThreadImport').ImportedCodexWorkspace;
+  /** Import provenance remains stable while regeneration changes the active fork. */
+  importedCodexSourceThreadId?: string;
+  importedClaudeSourceThreadId?: string;
+  claudeRegeneration?: { clientMessageId: string; fromThreadId: string; toThreadId: string; phase: 'forward' | 'rollback' | 'completed'; turnId: string;
+    assistantMessageIds: string[]; source?: import('./singleChatMessages').SingleChatIndexedMessage };
+  codexRegeneration?: { clientMessageId: string; fromThreadId: string; toThreadId: string; phase: 'forward' | 'rollback' | 'completed'; turnId: string; sourceMessageId?: string; source?: import('./singleChatMessages').SingleChatIndexedMessage };
+  importedLocalSession?: import('./nativeSessionImport').NativeSessionOrigin;
   /** Last native turn known to have completed through Asterium. */
   lastCompletedRunId?: string;
   /** Last Main-managed persona state accepted by this native thread. */

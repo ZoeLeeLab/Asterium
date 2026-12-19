@@ -32,4 +32,12 @@ node tests/claude-cli-acceptance.mjs --cli '<官方 claude.exe 的绝对路径>'
 
 ## 协议与数据兼容
 
+未提交源码增加[Claude Code 原生重答](claude-native-regeneration.md)：普通和导入单聊统一通过官方 CLI 的指定消息切点及分支参数执行，失败保留原回复；首轮没有前序位置时暂不开放，不使用新建空会话或可见历史兜底。正常发送、认证、模型请求与审批沿用原实现。
+
+未提交源码中的会话导入按原生会话最新 CWD 创建独立对话；已有伙伴默认目录不变，仅默认值为空时采用导入目录。后续每条对话可以在空闲时更换 CWD，官方 CLI 通过同一原生 ID 恢复，继续自行发现新目录的项目配置。不会改写 JSONL 或复制历史来伪造目录切换。较旧官方版本的跨目录恢复行为不能根据新版本结果推断。[官方会话恢复说明](https://code.claude.com/docs/en/agent-sdk/sessions)及[本轮验证](conversation-workspace-and-memory-details.md#cc-与-antigravity-导入目录统一未提交源码)记录了当前范围。
+
 前端 PartnerAdapter 事件、伙伴 ID、原生会话绑定和业务数据格式保持不变。当前源码已移除 npm Agent SDK 依赖；旧候选及其 SDK 许可记录仍作为历史保留。Codex 的接入、认证与协议实现未因本次替换而更改。
+
+## Beta.4 本地候选状态
+
+上述新增导入／原生会话工作纳入 `v1.2.0-beta.4` 本地候选；早先“未提交”表述保留阶段检查时点。当前范围与限制以[发行说明](releases/1.2.0-beta.4.md)为准，构建和用户安装结果分别记录，不表示公开发布。

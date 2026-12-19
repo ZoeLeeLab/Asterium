@@ -103,7 +103,7 @@ export function usePartnerBundleDialogs(
           : partnerNames.includes(dialog.preview.identity.displayName) ? <p>已有同名伙伴。继续会创建一个新伙伴，保留原来的资料。</p>
             : <p>将恢复为待连接的 API 伙伴。技能脚本权限需要重新确认。</p>}
       </>}
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && <p data-feedback="error" className="form-error" role="alert">{error}</p>}
     </div>
     <footer className="modal-footer">
       <button className="secondary-button" type="button" disabled={busy} onClick={close}>取消</button>

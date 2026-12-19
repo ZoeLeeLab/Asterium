@@ -1,3 +1,4 @@
+import { useFeedbackState } from '../../app/useFeedbackState';
 import { SwitchInput } from '../ui/SwitchInput';
 import { useRef, useState } from 'react';
 import { Code, Download, ImagePlus, MessageSquare, PanelsTopLeft, Upload } from 'lucide-react';
@@ -31,26 +32,26 @@ function CssEditor({ css, enabled, save }: { css: string; enabled: boolean; save
     <p className="appearance-hint">CSS 覆盖主题和上方设置。输入不会立即生效，点击应用后保存。支持深浅色选择器；图片请通过背景导入，不支持 @import 和图片地址。</p>
     <textarea className="appearance-css" aria-label="自定义 CSS" spellCheck={false} maxLength={CSS_LIMIT} value={draft} onChange={event => setDraft(event.target.value)} placeholder={":root[data-theme='dark'] .message-bubble {\n  border-radius: 18px;\n}"} />
     <div className="appearance-actions"><button className="secondary-button" type="button" onClick={apply}>应用 CSS</button><button className="secondary-button" type="button" disabled={!enabled} onClick={() => save(css, false)}>停用 CSS</button><button className="secondary-button" type="button" onClick={() => setDraft(".message-bubble { border-radius: 18px !important; }\n:root[data-theme='dark'] { --text-strong: #f0eadc; }")}>填入示例</button><small>{enabled ? '已启用' : '已停用'} · {draft.length}/{CSS_LIMIT}</small></div>
-    {error && <p className="appearance-notice" role="alert">{error}</p>}
+    {error && <p data-feedback="error" className="appearance-notice" role="alert">{error}</p>}
     <p className="appearance-hint">界面被隐藏时按 Ctrl+Shift+F12：停用 CSS 和自定义外观，保留主题、字体字号与 CSS 草稿。下方可查看常用选择器。</p>
     <details><summary>常用样式入口</summary><p className="appearance-hint">.message-bubble：消息正文框；.message-row--mine：自己的消息；.chat-left / .studio-left：左栏；.center-stage / .studio-center：中栏；.right-rail：右栏。深浅色用 :root[data-theme='light'] 或 :root[data-theme='dark'] 区分。优先修改 --text、--text-strong、--muted 等颜色变量。</p></details>
   </>;
 }
 
 export function AppearanceCustomizationView() {
-  const { appearance, updateAppearance, theme, appearanceError } = usePrototype();
+  const { appearance, updateAppearance, theme, appearanceError, appearanceFeedbackTone } = usePrototype();
   const custom = appearance.customization, mode = custom[theme];
-  const [notice, setNotice] = useState(''), [busy, setBusy] = useState(false);
+  const [notice, setNotice, noticeTone, setNoticeFeedback] = useFeedbackState('success'), [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Awaited<ReturnType<typeof readAppearanceBundle>> | null>(null);
   const imageInput = useRef<HTMLInputElement>(null), bundleInput = useRef<HTMLInputElement>(null);
   const patch = (next: Partial<typeof custom>) => updateAppearance({ customization: { ...custom, ...next } });
   const patchMode = (next: Partial<ModeCustomization>) => patch({ [theme]: { ...mode, ...next } });
   async function task(action: () => Promise<void>) {
     setBusy(true); setNotice('');
-    try { await action(); } catch (error) { setNotice(error instanceof Error ? error.message : '操作失败，请重试。'); } finally { setBusy(false); }
+    try { await action(); } catch (error) { setNoticeFeedback(error instanceof Error ? error.message : '操作失败，请重试。', 'error'); } finally { setBusy(false); }
   }
   return <div className="appearance-extra">
-    {appearanceError && <p className="appearance-notice" role="status">{appearanceError}</p>}
+    {appearanceError && <p data-feedback={appearanceFeedbackTone} className="appearance-notice" role="status">{appearanceError}</p>}
     <section className="appearance-card"><h2><MessageSquare size={18} />消息样式</h2><div className="appearance-message-style">{([{ id: 'bubble', name: '气泡', hint: '保留独立气泡与左右对话' }, { id: 'plain', name: '简洁', hint: '去掉气泡，自己在右、伙伴在左' }] as const).map(item => <button type="button" key={item.id} aria-pressed={custom.messageStyle === item.id} onClick={() => patch({ messageStyle: item.id })}><strong>{item.name}</strong><small>{item.hint}</small></button>)}</div><p className="appearance-hint">适用于单聊和群聊，所有主题均可使用。简洁模式默认加上阅读底色，可在聊天画布设置中覆盖。</p></section>
     <details className="appearance-card"><summary><ImagePlus size={18} />自定义背景 · {theme === 'dark' ? '深色' : '浅色'}</summary>
       <p className="appearance-hint">这里修改当前显示模式，浅色和深色分别保存。切换上方显示模式可编辑另一套。PNG、JPEG、WebP，单张不超过 10 MB；导入后移动原文件不影响背景。</p>
@@ -82,6 +83,6 @@ export function AppearanceCustomizationView() {
       {pending && <div className="appearance-notice"><p>将导入 {pending.images.size} 张背景，替换当前外观设置；CSS 保持停用。</p><div className="appearance-actions"><button className="secondary-button" type="button" disabled={busy} onClick={() => void task(async () => { updateAppearance(await installAppearanceBundle(pending)); setPending(null); setNotice('外观已导入，CSS 草稿可在高级区查看。'); })}>导入并应用</button><button className="secondary-button" type="button" onClick={() => setPending(null)}>取消导入</button></div></div>}
     </details>
     <button className="text-button" type="button" disabled={busy} onClick={() => void task(async () => { const saved = loadAppearance().customization; await pruneWallpapers([saved.light.background.imageId, saved.dark.background.imageId, custom.light.background.imageId, custom.dark.background.imageId].filter((id): id is string => Boolean(id))); setNotice('未使用的背景图片已清理，当前深浅背景保留。'); })}>清理未使用的背景图片</button>
-    {(notice || busy) && <p className="appearance-notice" role="status">{busy ? '正在处理…' : notice}</p>}
+    {(notice || busy) && <p data-feedback={busy ? 'info' : noticeTone} className="appearance-notice" role="status">{busy ? '正在处理…' : notice}</p>}
   </div>;
 }

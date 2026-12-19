@@ -28,7 +28,7 @@ export function ProjectGitPane({ projectId, open, tab, refresh, onOpenFile }: { 
   const openChange = (change: ProjectGitChange, revision?: string) => onOpenFile({ projectId, action: 'diff', path: change.path, revision, group: change.group }, `${projectId}:${revision ?? change.group}:${change.path}`, `${change.path.split('/').at(-1)} · ${revision?.slice(0, 7) ?? ({ staged: '已暂存', unstaged: '未暂存', untracked: '未跟踪' }[change.group ?? 'unstaged'])}`);
   const fileList = (files: ProjectGitChange[], revision?: string) => <ul className="git-file-list">{files.map((change) => <li key={`${change.group}:${change.path}`}><button type="button" title={change.oldPath ? `${change.oldPath} → ${change.path}` : change.path} onClick={() => openChange(change, revision)}><span className={`git-status git-status-${change.status}`}>{change.status}</span><span>{change.path}</span></button></li>)}</ul>;
   return <div className="project-browser-body scroll-region" hidden={tab === 'files'} aria-label={tab === 'history' ? '提交历史列表' : '未提交列表'}>
-    {error && <p role="alert">{error}</p>}
+    {error && <p data-feedback="error" role="alert">{error}</p>}
     {git === 'unavailable' ? <p className="browser-hint">此项目尚无可用 Git 仓库，文件浏览仍然可用。</p> : tab === 'history' ? <>
       {!commits.length && <p className="browser-hint">暂无提交记录</p>}
       {commits.map((commit) => <article className="git-commit" key={commit.sha}><button type="button" className="git-commit-heading" aria-expanded={expanded === commit.sha} onClick={() => {

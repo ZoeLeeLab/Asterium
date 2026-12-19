@@ -1,3 +1,4 @@
+import { feedbackToneForState } from '../../app/feedbackPresentation';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ChatGptOAuthSnapshot } from '../../../shared/chatGptOAuth';
 
@@ -30,7 +31,7 @@ export function ChatGptOAuthPanel({ accountId, snapshot, onChange, children }: {
     <div className="chatgpt-oauth-account" aria-label="当前登录账号"><span>当前登录账号：</span><strong>{account?.label.replace(/^ChatGPT · /, '') ?? '未登录'}</strong>
       {account && <span className={`chatgpt-oauth-state${account.connected ? ' is-connected' : ''}`}>{account.connected ? '已连接' : '已退出'}</span>}
     </div>
-    {(error || notice || waiting || snapshot.phase === 'failed' || snapshot.phase === 'cancelled') && <small role="status">{error || notice || (waiting ? snapshot.phase === 'waiting' ? '请在系统浏览器完成官方登录和授权。' : '正在校验并保存授权…' : snapshot.message)}</small>}
+    {(error || notice || waiting || snapshot.phase === 'failed' || snapshot.phase === 'cancelled') && <small data-feedback={error ? 'error' : feedbackToneForState(snapshot.phase)} role={error || snapshot.phase === 'failed' ? 'alert' : 'status'}>{error || notice || (waiting ? snapshot.phase === 'waiting' ? '请在系统浏览器完成官方登录和授权。' : '正在校验并保存授权…' : snapshot.message)}</small>}
     {children(account && <button type="button" className="secondary-button" disabled={busy || waiting} onClick={() => void run(() => window.asteriumAgents!.chatGptOAuth!.manageUsage())}>管理 ChatGPT 用量</button>)}
     {account?.connected && <footer className="chatgpt-oauth-footer">
       <button type="button" className="text-button chatgpt-oauth-signout" disabled={busy || waiting} onClick={() => void run(() => window.asteriumAgents!.chatGptOAuth!.signOut(account.id), true)}>退出此账号</button>

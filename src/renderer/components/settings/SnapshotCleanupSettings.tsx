@@ -68,7 +68,7 @@ function CleanupCard({ title, button, detail, api, formatSize }: {
       <Trash2 size={14} />{busy === 'scan' ? '正在扫描…' : button}
     </button>
     {note && <p role="status">{note}</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p data-feedback="error" role="alert">{error}</p>}
     {preview && createPortal(<Modal
       title={button} description={detail} initialFocusRef={cancel}
       onClose={() => { if (!busy) setPreview(undefined); }}

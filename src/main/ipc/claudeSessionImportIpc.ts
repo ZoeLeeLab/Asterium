@@ -3,18 +3,16 @@ import path from 'node:path';
 import { dialog, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from 'electron';
 import { DESKTOP_IPC as AGENT_IPC } from '../../shared/desktopIpc';
 import { readClaudeSessionFile } from '../adapters/claudeSessionFile';
-import type { WorkspaceGrantStore } from '../security/WorkspaceGrantStore';
 import type { NativeThreadBindingStore } from '../studio/NativeThreadBindingStore';
 
 interface ClaudeSessionImportIpcDependencies {
   nativeBindings: Pick<NativeThreadBindingStore, 'isBoundNativeThread'>;
-  workspaceGrants: Pick<WorkspaceGrantStore, 'add'>;
-  grants: Pick<Map<string, string>, 'set'>;
+  imports: import('../conversation/NativeSessionImportService').NativeSessionImportService;
 }
 
 export function registerClaudeSessionImportIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
-  { nativeBindings, workspaceGrants, grants }: ClaudeSessionImportIpcDependencies,
+  { nativeBindings, imports }: ClaudeSessionImportIpcDependencies,
   requireSender: (event: IpcMainInvokeEvent) => BrowserWindow,
 ) {
   ipcMain.handle(AGENT_IPC.importClaudeSession, async (event) => {
@@ -29,8 +27,13 @@ export function registerClaudeSessionImportIpc(
     if (result.canceled || !result.filePaths[0]) return null;
     const imported = await readClaudeSessionFile(result.filePaths[0]);
     if (await nativeBindings.isBoundNativeThread(imported.sessionId)) throw new Error('NATIVE_THREAD_ALREADY_BOUND');
-    const workspaceGrant = await workspaceGrants.add(imported.workingDirectory);
-    grants.set(workspaceGrant.grantId, workspaceGrant.displayPath);
-    return { sessionId: imported.sessionId, sessionFilePath: imported.sessionFilePath, workspaceGrant };
+    const selectionId = imports.select(event.sender, { adapterType: 'claude_code', sessionId: imported.sessionId,
+      title: '导入的 Claude Code 会话', cwd: imported.workingDirectory, sessionFilePath: imported.sessionFilePath,
+      verify: async () => {
+        const current = await readClaudeSessionFile(imported.sessionFilePath);
+        if (current.sessionId !== imported.sessionId || current.workingDirectory !== imported.workingDirectory) throw new Error('原会话目录已变化，请重新选择。');
+      } });
+    const preview = await imports.prepare(event.sender, selectionId);
+    return { selectionId, sessionId: imported.sessionId, sessionFilePath: imported.sessionFilePath, workspaceGrant: preview.workspaceGrant };
   });
 }

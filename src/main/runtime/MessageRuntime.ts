@@ -17,6 +17,9 @@ import { type PartnerRuntimeFactory, localRuntimeAdapterKey } from './PartnerRun
 import type { RunCoordinator } from './RunCoordinator';
 import type { SessionBootstrapService } from './SessionBootstrapService';
 interface Dependencies {
+  claudeRegeneration?: Pick<import('../conversation/ClaudeRegenerationService').ClaudeRegenerationService, 'prepare' | 'recover'>;
+  codexRegeneration?: Pick<import('../conversation/CodexRegenerationService').CodexRegenerationService, 'prepare' | 'recover'>;
+  assertImportedNative?: (partnerId: string, conversationId: string, sessionId: string | undefined, adapterType: string, scope: string, projectOverride: boolean) => Promise<void>;
   apiConnections: ApiConnectionStore;
   apiProviders: ApiProviderRegistry;
   attachAutomationCommand: (command: SendMessageCommand) => Promise<void>;
@@ -48,6 +51,7 @@ export function createMessageRuntime(dependencies: Dependencies) {
   }
 
   async function startApiRuntime(request: ApiSendRequest, background = false) {
+    if (request.command.claudeRegenerate || request.command.codexRegenerate) throw new Error('NATIVE_REGENERATION_UNAVAILABLE');
     await attachAutomationCommand(request.command);
     request = { ...request, connection: await apiConnections.resolve(request.command.partnerId, request.connection) };
     request.command = await messageAttachments.prepareSend(request.command, protectedRoots);
@@ -108,6 +112,17 @@ export function createMessageRuntime(dependencies: Dependencies) {
   }
 
   async function startLocalRuntime(request: LocalCliSendRequest, background = false) {
+    if (request.command.claudeRegenerate) return runCoordinator.runIdempotent(`claude-regenerate:${request.command.clientMessageId}`, JSON.stringify(request),
+      () => startLocalRuntimeInternal(request, background));
+    if (request.command.codexRegenerate) return runCoordinator.runIdempotent(`codex-regenerate:${request.command.clientMessageId}`, JSON.stringify(request),
+      () => startLocalRuntimeInternal(request, background));
+    return startLocalRuntimeInternal(request, background);
+  }
+
+  async function startLocalRuntimeInternal(request: LocalCliSendRequest, background = false) {
+    if (request.adapterType === 'claude_code') await dependencies.claudeRegeneration?.recover();
+    if (request.adapterType === 'codex_cli') await dependencies.codexRegeneration?.recover();
+    await dependencies.assertImportedNative?.(request.command.partnerId, request.command.conversationId, request.command.sessionId, request.adapterType, request.command.route?.scope ?? 'single', Boolean(request.projectRootOverride));
     if (request.adapterType === 'antigravity_acp' && (background || request.projectRootOverride
       || (request.command.route && request.command.route.scope !== 'single') || request.partnerId !== request.command.partnerId
       || request.command.contextHandoff || request.command.forkFromTurnId)) throw new Error('ANTIGRAVITY_TEXT_ONLY');
@@ -120,9 +135,11 @@ export function createMessageRuntime(dependencies: Dependencies) {
     const importedDirectory = imported && await availableImportedDirectory(imported.workspace.directory, imported.workspace.canonicalDirectory);
     if (imported && !importedDirectory) throw new Error(CODEX_IMPORTED_DIRECTORY_UNAVAILABLE);
     if (imported && (request.adapterType !== 'codex_cli' || !request.command.sessionId || request.command.forkFromTurnId)) throw new Error('CODEX_IMPORTED_THREAD_MISMATCH');
+    if (request.command.codexRegenerate && (!imported || request.adapterType !== 'codex_cli' || background || request.projectRootOverride || useLegacyRunPath)) throw new Error('CODEX_REGENERATION_UNAVAILABLE');
+    if (request.command.claudeRegenerate && (request.adapterType !== 'claude_code' || background || request.projectRootOverride || useLegacyRunPath)) throw new Error('CLAUDE_REGENERATION_UNAVAILABLE');
     await attachAutomationCommand(request.command);
     request.command = await messageAttachments.prepareSend(request.command, protectedRoots, request.adapterType === 'antigravity_acp');
-    if (request.command.sourceMessage) await singleChatMessages.upsertMessage(request.command.conversationId, request.command.partnerId, request.command.sourceMessage);
+    if (request.command.sourceMessage && !request.command.codexRegenerate && !request.command.claudeRegenerate) await singleChatMessages.upsertMessage(request.command.conversationId, request.command.partnerId, request.command.sourceMessage);
     const storedProfile = await hydrateManagedRuntimeProfile(request.command);
     const conversationWorkspace = !request.projectRootOverride && (!request.command.route || request.command.route.scope === 'single')
       ? await dependencies.conversationWorkspaces?.runtimeBinding(request.command.partnerId, request.command.conversationId, request.partnerRootGrantId) : undefined;
@@ -180,6 +197,8 @@ export function createMessageRuntime(dependencies: Dependencies) {
       connectionSource: request.command.connectionSource,
       sessionId: request.command.sessionId,
       forkFromTurnId: request.command.forkFromTurnId,
+      codexRegenerate: request.command.codexRegenerate,
+      claudeRegenerate: request.command.claudeRegenerate,
       content: request.command.content,
       contextHandoff: handoffFingerprint(request.command),
       execution: request.command.execution,
@@ -213,12 +232,23 @@ export function createMessageRuntime(dependencies: Dependencies) {
       });
       runtimeFactory.trackConversation(adapter, request.command);
       const validateBeforeStart = async () => {
-        if (conversationWorkspace) await dependencies.conversationWorkspaces!.assertCurrent(request.command.partnerId, request.command.conversationId, conversationWorkspace.version, conversationWorkspace.cwdGrantId);
-        if (imported) {
-          const { partnerId, conversationId, sessionId } = request.command;
-          const current = await importedCodexBinding(partnerId, conversationId, sessionId);
-          const directory = current && await availableImportedDirectory(current.workspace.directory, current.workspace.canonicalDirectory);
-          if (!directory || !sameCodexPath(directory, partnerRoot)) throw new Error(CODEX_IMPORTED_DIRECTORY_UNAVAILABLE);
+        const validateSource = async () => {
+          if (conversationWorkspace) await dependencies.conversationWorkspaces!.assertCurrent(request.command.partnerId, request.command.conversationId, conversationWorkspace.version, conversationWorkspace.cwdGrantId);
+          if (imported) {
+            const { partnerId, conversationId, sessionId } = request.command;
+            const current = await importedCodexBinding(partnerId, conversationId, sessionId);
+            const directory = current && await availableImportedDirectory(current.workspace.directory, current.workspace.canonicalDirectory);
+            if (!directory || !sameCodexPath(directory, partnerRoot)) throw new Error(CODEX_IMPORTED_DIRECTORY_UNAVAILABLE);
+          }
+        };
+        await validateSource();
+        if (request.command.codexRegenerate) {
+          if (!dependencies.codexRegeneration) throw new Error('CODEX_REGENERATION_UNAVAILABLE');
+          await dependencies.codexRegeneration.prepare(request.command, executablePath, partnerRoot, [partnerRoot, ...additionalDirectories], validateSource);
+        }
+        if (request.command.claudeRegenerate) {
+          if (!dependencies.claudeRegeneration) throw new Error('CLAUDE_REGENERATION_UNAVAILABLE');
+          await dependencies.claudeRegeneration.prepare(request.command, validateSource);
         }
         // Reuse the original native session and apply this turn's handlers only
         // after obtaining its writer lease. A queued user turn must restore its

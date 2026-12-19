@@ -203,8 +203,8 @@ export function Composer({ placeholder, onSend, draftKey, compact = false, busy 
       </section>}
       {showDraftAttachments && !compact && pendingQuote && <MessageQuoteCard quote={pendingQuote} removable={operation?.kind !== 'send'} onRemove={onRemovePendingQuote} className="message-quote-card--composer" />}
       {showDraftAttachments && attachments.length > 0 && <div className="composer-attachments">{attachments.map((attachment) => <PendingAttachmentCard key={attachment.selectionId} attachment={attachment} disabled={Boolean(operation)} onRemove={() => draft.remove(attachment.selectionId)} />)}</div>}
-      {showDraftAttachments && !cyberBossChat && attachments.some((attachment) => attachment.mediaType.startsWith('image/') && !canViewImage(attachment, attachmentCapabilities)) && <small className="composer-attachment-error">当前伙伴无法查看其中的图片；仍可发送，但伙伴只会收到附件元数据。</small>}
-      {attachmentError && <small className="composer-attachment-error">{attachmentError}</small>}
+      {showDraftAttachments && !cyberBossChat && attachments.some((attachment) => attachment.mediaType.startsWith('image/') && !canViewImage(attachment, attachmentCapabilities)) && <small data-feedback="warning" className="composer-attachment-error">当前伙伴无法查看其中的图片；仍可发送，但伙伴只会收到附件元数据。</small>}
+      {attachmentError && <small data-feedback="error" className="composer-attachment-error">{attachmentError}</small>}
       {Boolean(draft.postponedTexts?.length) && <button type="button" className="text-button" disabled={Boolean(operation) || Boolean(value) || Boolean(attachments.length)} onClick={draft.restorePostponedText}>取回后续草稿</button>}
       {compact ? <>
         {attachmentButton}

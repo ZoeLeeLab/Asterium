@@ -17,7 +17,7 @@ export function StartupStatus({ failed, onRetry, onQuit }: { failed: boolean; on
           <div className="startup-carried"><span /><span /><span /></div>
         </div>)}
       </div>
-      <div className="startup-status" role={failed ? 'alert' : 'status'} aria-live="polite">
+      <div data-feedback={failed ? 'error' : 'info'} className="startup-status" role={failed ? 'alert' : 'status'} aria-live="polite">
         <p>{failed ? '单聊资料暂时无法打开。' : '伙伴们正在归来'}</p>
         {failed && <><p className="startup-error-detail">请检查磁盘空间和访问权限，再重试。</p><button className="primary-button" type="button" onClick={onRetry}>重试</button>{onQuit && <button className="startup-quit" type="button" onClick={onQuit}>退出</button>}</>}
       </div>

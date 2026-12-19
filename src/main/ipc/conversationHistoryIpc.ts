@@ -14,6 +14,7 @@ import type { MemoryFallbackInventory } from '../memory/fallback/MemoryFallbackI
 import type { MailService } from '../mail/MailService';
 
 interface ConversationHistoryDependencies {
+  recoverCodexRegeneration?: () => Promise<boolean>;
   conversationWorkspaces?: Pick<import('../conversation/ConversationWorkspaceService').ConversationWorkspaceService, 'binding'>;
   onChannelConversationUnavailable?: (conversationId: string) => Promise<void>;
   mail?: Pick<MailService, 'onConversationUnavailable'>;
@@ -21,7 +22,7 @@ interface ConversationHistoryDependencies {
   conversationDeletions: Pick<ConversationDeletionService, 'listDeletedIds' | 'isDeleted'>;
   singleChatHistory: Pick<SingleChatHistoryStore, 'open' | 'openRecent' | 'initialize' | 'previewSnapshotCleanup' | 'clearSnapshots' | 'readPage' | 'readToolOutput' | 'search' | 'write' | 'isActive'>;
   singleChatMessages: Pick<SingleChatMessageStore, 'listLegacy' | 'sync'>;
-  nativeBindings: Pick<NativeThreadBindingStore, 'pendingCodexImports' | 'activate'>;
+  nativeBindings: Pick<NativeThreadBindingStore, 'pendingCodexImports' | 'pendingLocalImports' | 'activate'>;
   diarySettings: Pick<PartnerDiarySettingsStore, 'reconcileSources'>;
   diaryScheduler: Pick<PartnerDiaryScheduler, 'changed'>;
   memoryFallbackInventory: Pick<MemoryFallbackInventory, 'refresh'>;
@@ -29,7 +30,7 @@ interface ConversationHistoryDependencies {
 
 export function registerConversationHistoryIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
-  { conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory, mail, onChannelConversationUnavailable, conversationWorkspaces }: ConversationHistoryDependencies,
+  { recoverCodexRegeneration, conversationLifecycle, conversationDeletions, singleChatHistory, singleChatMessages, nativeBindings, diarySettings, diaryScheduler, memoryFallbackInventory, mail, onChannelConversationUnavailable, conversationWorkspaces }: ConversationHistoryDependencies,
   requireSender: (event: IpcMainInvokeEvent) => BrowserWindow,
 ) {
   ipcMain.handle(AGENT_IPC.conversationDelete, async (event, value: unknown) => {
@@ -46,8 +47,9 @@ export function registerConversationHistoryIpc(
   });
   const openSingleChatHistory = async (recent: unknown) => {
     if (recent !== undefined && typeof recent !== 'boolean') throw new Error('SINGLE_CHAT_HISTORY_INVALID_OPEN');
-    const history = await (recent ? singleChatHistory.openRecent() : singleChatHistory.open());
+    let history = await (recent ? singleChatHistory.openRecent() : singleChatHistory.open());
     if (!history) return undefined;
+    if (await recoverCodexRegeneration?.()) history = (await (recent ? singleChatHistory.openRecent() : singleChatHistory.open()))!;
     const deleted = new Set(await conversationDeletions.listDeletedIds());
     const conversations = history.conversations.filter(conversation => !deleted.has(conversation.id));
     const pending = await nativeBindings.pendingCodexImports();
@@ -58,6 +60,14 @@ export function registerConversationHistoryIpc(
         if (conversation && binding.nativeThreadId && conversation.partnerId === binding.partnerId && conversation.sessionId === binding.nativeThreadId) {
           await nativeBindings.activate(binding.bindingId, binding.nativeThreadId);
         }
+      }
+    }
+    const pendingLocal = await nativeBindings.pendingLocalImports();
+    for (const binding of pendingLocal) {
+      const conversation = conversations.find(item => item.id === binding.conversationId);
+      if (conversation?.importedNativeSession && conversation.partnerId === binding.partnerId && conversation.sessionId === binding.nativeThreadId
+        && conversation.importedNativeSession.adapterType === binding.importedLocalSession?.adapterType && binding.nativeThreadId) {
+        await nativeBindings.activate(binding.bindingId, binding.nativeThreadId);
       }
     }
     for (const conversation of conversations) {

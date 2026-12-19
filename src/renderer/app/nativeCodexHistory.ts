@@ -197,7 +197,14 @@ export function mergeNativeCodexMessages(conversation: Conversation, newestFirst
   let lastAnchor = -1;
   const pending: Message[] = [];
   const claimedUsers = new Set<number>();
-  const canonicalTurns = newestFirst.filter(turn => turn.id !== conversation.activeRun?.runId);
+  const canonicalTurns = newestFirst.filter(turn => {
+    if (turn.id === conversation.activeRun?.runId) return false;
+    if (!conversation.regenerationBackup || !conversation.importedCodexThread) return true;
+    const user = turn.items.find(item => item.kind === 'user');
+    // Before Main returns the fork ID, the cached source history still contains
+    // the replaced turn. Hide it while its stable user row is being resent.
+    return !user || !local.some(message => message.status === 'sending' && message.id === codexHistoryMessageId(turn.id, user.id));
+  });
 
   // Walk newest to oldest so an unmatched native turn can be inserted before the next matched local turn.
   for (const turn of canonicalTurns) {

@@ -41,6 +41,6 @@ export function StorageSettingsView() {
       <button className="text-button" type="button" disabled={busy || !locations?.customized} onClick={() => void change('resetProjectRoot')}>恢复默认项目位置</button>
     </div>
     {!window.asteriumStorage && <p>请在星丛桌面应用中设置文件位置。</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p data-feedback="error" role="alert">{error}</p>}
   </section>;
 }

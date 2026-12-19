@@ -66,7 +66,7 @@ export function UserInputRow({ row, active, onResolve }: { row: Extract<TurnTime
         </> : <textarea aria-label={`回答：${question.prompt}`} value={draft.text} onChange={(event) => update(question.id, (current) => ({ ...current, text: event.target.value }))} />}
       </fieldset>;
     })}
-    {error && <p role="alert">{error}</p>}
+    {error && <p data-feedback="error" role="alert">{error}</p>}
     <footer>{row.canDecline && <button type="button" disabled={submitting} onClick={() => void submit(true)}>暂不回答</button>}<button type="button" disabled={!valid || submitting} onClick={() => void submit()}>{submitting ? '正在提交…' : '提交回答'}</button></footer>
   </section>;
 }

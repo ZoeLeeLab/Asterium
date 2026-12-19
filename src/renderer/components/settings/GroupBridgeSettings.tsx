@@ -98,7 +98,7 @@ export function GroupBridgeSettings({ partners, onDirtyChange }: { partners: Par
       </div>
     </article>)}</div>
     <small>首版传递文字和附件元信息；审批在宿主原前端处理。停止接收回复不代表远端工具已停止。</small>
-    {error && !confirmation && <p role="alert" className="form-error">{error}</p>}
+    {error && !confirmation && <p data-feedback="error" role="alert" className="form-error">{error}</p>}
     <ConnectionActionConfirmation action={confirmation} busy={busy} error={error} onCancel={() => setConfirmation(undefined)} onConfirm={() => void perform(async () => { await confirmation!.run(); setConfirmation(undefined); })} />
   </section>;
 }

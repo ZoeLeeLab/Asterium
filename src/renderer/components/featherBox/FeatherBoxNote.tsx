@@ -39,7 +39,7 @@ export function FeatherBoxNote({ note, busy, onSave }: FeatherBoxNoteProps) {
       <textarea autoFocus aria-label="我的标注" value={draft} maxLength={FEATHER_BOX_NOTE_LIMIT} rows={2} disabled={busy}
         onChange={event => setDraft(event.target.value)} />
     </label>
-    {error && <p className="feather-box-note-error" role="alert">标注保存失败，请重试。</p>}
+    {error && <p data-feedback="error" className="feather-box-note-error" role="alert">标注保存失败，请重试。</p>}
     <div className="feather-box-note-actions">
       <button type="button" disabled={busy} onClick={closeEditor}>取消</button>
       <button type="submit" disabled={busy}>{busy ? '正在保存…' : '保存标注'}</button>

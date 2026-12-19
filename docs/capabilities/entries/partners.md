@@ -242,3 +242,19 @@ Antigravity 阶段 2 开发中：单聊附件支持官方协商图片块及文�
 Codex、Claude Code 与直连伙伴的单聊可独立更换目录，保留原生线程及既有名称和说明；伙伴默认目录及其他对话保持原选择。原生登录、审批与工具接法不变。Antigravity 原会话跨目录恢复未通过真实连接核验，当前不开放更换入口；接回伙伴仍由宿主管理远端目录。
 
 本轮绑定上方已存在且完成自动检查的代码提交。341 个测试文件、2416 项测试通过，保留既有 2 项待办；独立 Electron 的 Main／Preload／界面及重启恢复通过，深浅主题与三种窗口尺寸使用合成资料验证。真实原生账号、模型与安装包未在本轮验收；未打包、未推送、未发布。范围见[本轮说明](../../conversation-workspace-and-memory-details.md)。
+
+## CC 与 Antigravity 导入补充（未提交源码）
+
+两者导入均沿用原生会话当前 CWD，已有伙伴默认配置不变，空默认值自动采用导入目录；原生 ID 仅绑定独立导入对话。CC 读取最新有效会话记录，不用开头旧 CWD。Antigravity 通过官方列表发现并在选中后授权原目录，仍不支持更换原会话 CWD。CC 同 ID 跨目录恢复已用官方 CLI 2.1.292 和合成模型验证，真实账户及安装验收另记。
+
+CC 普通和导入对话在后续未提交源码中统一接入原生重答；多轮使用官方 CLI 分支保留原生上下文，首轮没有前序位置时按用户确认保留原回复并提示暂不支持。目录更换不创建替代线程，原生重答则生成分支 ID。范围及验证见[CC 原生重答](../../claude-native-regeneration.md)。
+
+新增 `NativeSessionImportService`、`nativeConversationImportIpc`、共享 `nativeSessionImport` 类型及 `nativeConversationImport`／`native-import-browser` 测试负责这些行为；原生执行适配器不变。本轮尚未提交，`lastVerifiedCommit` 和结构化代码引用保留原已核验基线，不把本轮代码追溯到该提交。后续获准提交并完成检查后单独绑定；[说明与证据范围](../../conversation-workspace-and-memory-details.md#cc-与-antigravity-导入目录统一未提交源码)。
+
+## 导入 Codex 重答补充（未提交源码）
+
+Codex 导入对话补齐现有重答及编辑重答入口，按官方原生轮次 fork，保留原始线程；当前窗口的执行 ID 成功后跟随分支变化，CWD／原运行时和原生权限保持。首轮仅在新分支裁定历史，不修改源线程；不复制可见聊天充当原生上下文。原始导入来源与当前执行 ID 独立保存，重复导入、历史、生命周期和重启同步跟随真实绑定；失败、取消、重复请求和恢复不额外调用模型。CC、Antigravity 及普通 Codex 执行路径保持既有规则。
+
+新增代码 `src/main/conversation/CodexRegenerationService.ts`、`src/main/adapters/CodexRegenerationNative.ts` 与 `src/renderer/app/importedCodexRegeneration.ts`；对应单元、Main IPC、Renderer、6 组浏览器和两个官方 CLI 的合成服务验收见[本轮说明](../../conversation-workspace-and-memory-details.md#导入-codex-的原生重答未提交源码)。结构化核验仍绑定原存在提交，不将未提交的新实现计入旧候选；获得提交授权后单独绑定本轮代码。
+
+CC 原生重答由 `ClaudeRegenerationService`、`ClaudeRegenerationNative`、现有 CLI Transport 和现有运行钩子承接。源会话只读、原生切点防止丢弃其他轮次，失败／取消恢复旧绑定，重启只补写已完成结果。普通和导入入口、引用／图片、压缩后恢复及真实官方 CLI 合成服务的范围见[验证记录](../../claude-native-regeneration.md#验证范围)；本轮源码未提交，不把上述代码追溯到结构化旧基线。

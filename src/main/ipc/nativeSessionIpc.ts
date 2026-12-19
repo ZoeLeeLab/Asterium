@@ -49,6 +49,7 @@ export function registerNativeSingleBindingIpc(
         const committed = await singleChatHistory.readMetadata(item.conversationId);
         if (!committed || committed.partnerId !== item.partnerId || committed.sessionId !== item.nativeThreadId) continue;
         if (committed.importedCodexThread && !(await nativeBindings.getForScope(item.partnerId, 'single', item.conversationId))?.importedCodexWorkspace) continue;
+        if (committed.importedNativeSession && !(await nativeBindings.getForScope(item.partnerId, 'single', item.conversationId))?.importedLocalSession) continue;
       }
       await nativeBindings.registerSingle({
         partnerId: item.partnerId,
@@ -208,10 +209,10 @@ export function registerNativeSessionImportIpc(
       originalCwd: preview.cwd, directory: preview.cwd, canonicalDirectory: selection.canonicalDirectory, runtimeId: runtime.runtimeId,
       runtimeEnvironment: runtime.environment, codexHome: runtime.codexHome,
     });
-    if (binding.scope !== 'single' || binding.source !== 'local_cli') return { kind: 'bound_elsewhere', scope: binding.scope };
+    if (binding.scope !== 'single' || binding.source !== 'local_cli' || binding.partnerId !== value.partnerId) return { kind: 'bound_elsewhere', scope: binding.scope };
     if (binding.state === 'active') {
       const metadata = await singleChatHistory.readMetadata(binding.conversationId);
-      if (!metadata || metadata.partnerId !== binding.partnerId || metadata.sessionId !== preview.threadId || await conversationDeletions.isDeleted(binding.conversationId)) {
+      if (!metadata || metadata.partnerId !== binding.partnerId || metadata.sessionId !== binding.nativeThreadId || await conversationDeletions.isDeleted(binding.conversationId)) {
         throw new Error('原线程已有绑定，但对应单聊暂不可用。');
       }
       return { kind: 'conversation', conversation: { ...metadata, messages: [] } };

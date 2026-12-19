@@ -17,6 +17,8 @@ import { streamFailureEvent } from './RunCoordinator';
 import type { SessionBootstrapRecorder } from './SessionBootstrapRecorder';
 import type { SessionBootstrapService } from './SessionBootstrapService';
 interface Dependencies {
+  claudeRegeneration?: Pick<import('../conversation/ClaudeRegenerationService').ClaudeRegenerationService, 'observe' | 'fail'>;
+  codexRegeneration?: Pick<import('../conversation/CodexRegenerationService').CodexRegenerationService, 'observe' | 'fail'>;
   channel?: { validate(command: SendMessageCommand): Promise<void>; observe(event: PartnerEvent, command: SendMessageCommand): Promise<void>; fail(command: SendMessageCommand): void; released(command: SendMessageCommand): Promise<void> };
   automationHandles: { runtime?: AutomationRuntime };
   checkAutomation: (run: AutomationRun, leaseOwner?: string) => Promise<{ available: boolean; reason?: string }>;
@@ -106,6 +108,8 @@ export function createRuntimeRunHooks(dependencies: Dependencies) {
       await sessionBootstrapRecorder.onBound(event, command);
     },
     onEvent: async (event, command) => {
+      await dependencies.claudeRegeneration?.observe(event, command);
+      await dependencies.codexRegeneration?.observe(event, command);
       await delegationHandles.delivery?.observe(event);
       notifyHandoffDelivered(event, command);
       if (event.type === 'run.completed') await delegation.releaseTurn(command.clientMessageId, true);
@@ -122,6 +126,8 @@ export function createRuntimeRunHooks(dependencies: Dependencies) {
     },
     transformEvent: transformRuntimeEvent,
     onStreamFailure: async (_error, context) => {
+      await dependencies.claudeRegeneration?.fail(context.command);
+      await dependencies.codexRegeneration?.fail(context.command);
       await dependencies.channel?.observe(streamFailureEvent(context), context.command);
       dependencies.channel?.fail(context.command);
       await automationHandles.runtime?.fail(context.command);
@@ -136,6 +142,8 @@ export function createRuntimeRunHooks(dependencies: Dependencies) {
       sendEvent(failed);
     },
     onStartFailure: async (_error, command) => {
+      await dependencies.claudeRegeneration?.fail(command);
+      await dependencies.codexRegeneration?.fail(command);
       dependencies.channel?.fail(command);
       await automationHandles.runtime?.fail(command);
       await projectChanges.finish(command, 'failed').catch(() => undefined);
@@ -148,6 +156,8 @@ export function createRuntimeRunHooks(dependencies: Dependencies) {
       await studioRooms.failPreparedTurn(command.route.roomId, command.route.roundId, command.partnerId).catch(() => undefined);
     },
     onReleased: async ({ command, receipt }) => {
+      await dependencies.claudeRegeneration?.fail(command);
+      await dependencies.codexRegeneration?.fail(command);
       await dependencies.channel?.released(command);
       await delegationHandles.delivery?.released(command);
       await delegation.releaseTurn(command.clientMessageId, false);

@@ -1,9 +1,21 @@
 import type { TurnOperationCategory } from '../../types/domain';
 import type { ToolSemantic } from './toolPresentation';
 
-export function runtimeOperationLabel(category: TurnOperationCategory, semantic: ToolSemantic, state: 'running' | 'success' | 'failure', partnerName: string, files: string[], fileWriteKind?: 'create' | 'modify' | 'mixed', workspaceAction?: string) {
+export function runtimeOperationLabel(category: TurnOperationCategory, semantic: ToolSemantic, state: 'running' | 'success' | 'failure', partnerName: string, files: string[], fileWriteKind?: 'create' | 'modify' | 'mixed', workspaceAction?: string, failureLabel?: string) {
+  if (state === 'failure' && failureLabel) return failureLabel;
   const subject = files.length === 1 ? files[0] : files.length > 1 ? `${files.length} 个文件` : '文件';
   const phrase = (running: string, success: string, failure: string) => `${partnerName}${state === 'running' ? running : state === 'failure' ? failure : success}`;
+  if (semantic === 'mail_accounts' || semantic === 'mail_search' || semantic === 'mail_read' || semantic === 'search') {
+    // This change only clarifies running/completed operations; retain the prior generic failures.
+    if (state === 'failure') return category === 'mcp' ? '工具使用失败' : '没有处理好';
+    const labels = {
+      mail_accounts: ['正在看看有哪些邮箱…', '看过邮箱列表了'],
+      mail_search: ['正在翻找邮件…', '查完邮件了'],
+      mail_read: ['正在翻看邮件…', '看完邮件了'],
+      search: ['正在搜索资料…', '查完资料了'],
+    };
+    return partnerName + labels[semantic][state === 'running' ? 0 : 1];
+  }
   if (semantic === 'group_directory') return phrase('正在查看群聊成员…', '看完群聊成员了', '没能查看群聊成员');
   if (semantic === 'group_history') return phrase('正在翻看群聊记录…', '看完群聊记录了', '没能查看群聊记录');
   if (semantic === 'notebook') return workspaceAction === 'list' || workspaceAction === 'read'
@@ -49,7 +61,8 @@ export function runtimeOperationLabel(category: TurnOperationCategory, semantic:
   if (category === 'file_write') return state === 'running' ? `${partnerName}正在整理 ${subject}…` : state === 'failure' ? `${partnerName}没能修改 ${subject}` : `${partnerName}把 ${subject} 重新整理好了`;
   if (category === 'file_read') return state === 'running' ? `${partnerName}正在翻看 ${subject}…` : state === 'failure' ? `${partnerName}没能查看 ${subject}` : `${partnerName}看完 ${subject} 了`;
   if (category === 'web' || semantic === 'web') return state === 'running' ? `${partnerName}正在上网冲浪…` : state === 'failure' ? '没有找到需要的资料' : `${partnerName}冲浪回来了`;
-  if (category === 'command' || category === 'computer') return state === 'running' ? `${partnerName}正在电脑里捣鼓…` : state === 'failure' ? '电脑操作没有完成' : `${partnerName}从电脑里忙完回来了`;
+  if (category === 'command') return state === 'running' ? `${partnerName}正在敲命令…` : state === 'failure' ? '电脑操作没有完成' : `${partnerName}运行完命令了`;
+  if (category === 'computer') return state === 'running' ? `${partnerName}正在电脑里捣鼓…` : state === 'failure' ? '电脑操作没有完成' : `${partnerName}从电脑里忙完回来了`;
   if (category === 'mcp') return genericToolLabel(state, partnerName);
   return state === 'running' ? '正在处理…' : state === 'failure' ? '没有处理好' : '处理好了';
 }

@@ -97,16 +97,22 @@ describe('local Claude renderer flow', () => {
 
   it('imports a selected Claude JSONL session and binds it to a new Asterium conversation', async () => {
     let sent: SendMessageCommand | undefined;
+    let listener: ((event: RendererAgentEvent) => void) | undefined;
     window.asteriumAgents = {
       detectClaude: vi.fn(async () => ({ installed: true, loggedIn: true, version: '2.1.198', executableLabel: 'claude.exe' })),
       importClaudeSession: vi.fn(async () => ({
+        selectionId: 'fixture-claude-import',
         sessionId: '00000001-0000-4000-8000-000000000001',
         sessionFilePath: 'C:\\Users\\fixture-user\\.claude\\projects\\K--qa\\00000001-0000-4000-8000-000000000001.jsonl',
         workspaceGrant: { grantId: 'grant-imported', displayPath: 'K:\\qa' },
       })),
+      confirmNativeSessionImport: vi.fn(async (_selectionId: string, partnerId: string) => ({ kind: 'conversation' as const,
+        conversation: { id: 'fixture-imported-claude', partnerId, title: '合成导入会话', sessionId: '00000001-0000-4000-8000-000000000001',
+          updatedAt: '', messages: [], importedNativeSession: { adapterType: 'claude_code' as const, originalCwd: 'K:\\qa' },
+          workspaceBinding: { version: 0, cwdGrantId: 'grant-imported', directory: 'K:\\qa' } } })),
       selectWorkspace: vi.fn(),
       sendClaudeMessage: vi.fn(async (_partnerId, _partnerRootGrantId, _grants, command) => { sent = command; return { runId: 'run-imported', sessionId: '00000001-0000-4000-8000-000000000001' }; }),
-      cancelRun: vi.fn(), resumeSession: vi.fn(), onEvent: vi.fn(() => () => undefined),
+      cancelRun: vi.fn(), resumeSession: vi.fn(), onEvent: vi.fn(next => { listener = next; return () => { listener = undefined; }; }),
     };
     render(<MemoryRouter initialEntries={['/settings/partners']}><PrototypeProvider><App /></PrototypeProvider></MemoryRouter>);
 
@@ -121,14 +127,22 @@ describe('local Claude renderer flow', () => {
     fireEvent.change(screen.getByLabelText(/显示名称/), { target: { value: '导入的本地伙伴' } });
     fireEvent.change(screen.getByLabelText('称呼或 @ 名称'), { target: { value: '导入本地伙伴' } });
     fireEvent.click(screen.getByRole('button', { name: '确认邀请本地伙伴' }));
-    fireEvent.click(await screen.findByRole('button', { name: '去和 TA 聊聊' }));
     const input = await screen.findByRole('textbox', { name: /给 导入的本地伙伴 发送消息/ });
     fireEvent.change(input, { target: { value: '继续这个会话' } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     await waitFor(() => expect(sent).toMatchObject({ sessionId: '00000001-0000-4000-8000-000000000001' }));
+    const base = { protocolVersion: AGENT_PROTOCOL_VERSION, partnerId: sent!.partnerId, conversationId: sent!.conversationId,
+      connectionSource: 'local_cli' as const, clientMessageId: sent!.clientMessageId, sessionId: sent!.sessionId!, runId: 'run-imported', occurredAt: new Date(0).toISOString() };
+    act(() => listener?.({ ...base, eventId: 'fixture-import-bound', type: 'session.bound', sequence: 1, isNew: false }));
+    act(() => listener?.({ ...base, eventId: 'fixture-import-accepted', type: 'message.accepted', sequence: 2 }));
+    act(() => listener?.({ ...base, eventId: 'fixture-import-text', type: 'text.delta', sequence: 3, text: '合成导入回复' }));
+    act(() => listener?.({ ...base, eventId: 'fixture-import-done', type: 'run.completed', sequence: 4, finishReason: 'end_turn' }));
+    expect(await screen.findByText('合成导入回复')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '重新生成' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '编辑并重新生成' })).toBeInTheDocument();
   });
 
-  it('regenerates the latest Claude reply in a fresh session from the preceding visible context', async () => {
+  it('regenerates the latest Claude reply with native intent and keeps the same visible conversation', async () => {
     let listener: ((event: RendererAgentEvent) => void) | undefined;
     const sendClaudeMessage = vi.fn(async (_partnerId: string, _partnerRootGrantId: string | undefined, _grants: string[], command: SendMessageCommand) => ({
       runId: sendClaudeMessage.mock.calls.length === 1 ? 'run-original' : 'run-regenerated',
@@ -186,7 +200,8 @@ describe('local Claude renderer flow', () => {
       connectionSource: 'local_cli',
       content: { text: '请换一种说法' },
     });
-    expect(regenerated.sessionId).toBeUndefined();
+    expect(regenerated.sessionId).toBe('session-original');
+    expect(regenerated.claudeRegenerate).toEqual({ runId: 'run-original' });
     expect(regenerated.forkFromTurnId).toBeUndefined();
 
     const regeneratedBase = {

@@ -1,3 +1,4 @@
+import { useFeedbackState } from '../../../app/useFeedbackState';
 import { useEffect, useId, useState } from 'react';
 import type { AsteriumMailApi, MailAccount, MailAccountInput, MailSetupInput, MailView } from '../../../../shared/mail';
 import { MAIL_DEFAULT_TIMES, mailAccountInputSchema, mailSetupInputSchema } from '../../../../shared/mail';
@@ -57,8 +58,8 @@ export function MailAccountEditor({
   });
   const [reminder, setReminder] = useState(initialReminder);
   const [testing, setTesting] = useState(false),
-    [notice, setNotice] = useState(''),
-    [error, setError] = useState('');
+    [notice, setNotice, noticeTone, setNoticeFeedback] = useFeedbackState('info'),
+    [error, setError, errorTone, setErrorFeedback] = useFeedbackState();
   const needsActivation = Boolean(
     account &&
     form.partnerIds.length &&
@@ -78,7 +79,7 @@ export function MailAccountEditor({
   function input() {
     const result = mailAccountInputSchema.safeParse({ ...form, ...(secret.trim() ? { secret } : {}) });
     if (!result.success) {
-      setError(result.error.issues[0]?.message ?? '请检查邮箱地址和授权码。');
+      setErrorFeedback(result.error.issues[0]?.message ?? '请检查邮箱地址和授权码。', 'warning');
       return;
     }
     setError('');
@@ -96,7 +97,7 @@ export function MailAccountEditor({
       ...(form.partnerIds.length ? { reminder: { target, times: reminder.times } } : {}),
     });
     if (!setup.success) {
-      setError('请选择负责提醒的伙伴、接收消息窗口和有效的提醒时间。');
+      setErrorFeedback('请选择负责提醒的伙伴、接收消息窗口和有效的提醒时间。', 'warning');
       return;
     }
     void onSave(setup.data);
@@ -191,17 +192,17 @@ export function MailAccountEditor({
         />
       </section>
       <section className="mail-editor-section" aria-label="保存邮箱设置">
-        {account?.error && <p className="mail-hint">{account.error}</p>}
+        {account?.error && <p data-feedback={account.status === 'needs_sync' ? 'warning' : 'error'} className="mail-hint">{account.error}</p>}
         {account?.lastCheckedAt && (
           <p className="mail-hint">最近检查：{new Date(account.lastCheckedAt).toLocaleString()}</p>
         )}
         {error && (
-          <p role="alert" className="form-error">
+          <p data-feedback={errorTone} role={errorTone === 'error' ? 'alert' : 'status'} className="form-error">
             {error}
           </p>
         )}
         {notice && (
-          <p role="status" className="mail-hint">
+          <p data-feedback={noticeTone} role="status" className="mail-hint">
             {notice}
           </p>
         )}
@@ -216,7 +217,7 @@ export function MailAccountEditor({
               setNotice('正在检测连接…');
               void api
                 .testAccount(value)
-                .then((r) => setNotice(r.message))
+                .then((r) => setNoticeFeedback(r.message, r.ok ? 'success' : 'error'))
                 .catch(() => setError('连接检测未完成，请稍后重试。'))
                 .finally(() => setTesting(false));
             }}

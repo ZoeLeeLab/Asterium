@@ -26,6 +26,10 @@ export type ToolSemantic =
   | 'skill_run'
   | 'group_directory'
   | 'group_history'
+  | 'mail_accounts'
+  | 'mail_search'
+  | 'mail_read'
+  | 'search'
   | 'workspace';
 
 export interface ToolPresentation {
@@ -33,6 +37,8 @@ export interface ToolPresentation {
   category: TurnOperationCategory;
   semantic: ToolSemantic;
   preserveInputDetail?: boolean;
+  /** Keep existing failure copy when recognizing a previously generic display name. */
+  failureLabel?: string;
 }
 
 const semantic = (
@@ -47,6 +53,9 @@ const hidden = (category: TurnOperationCategory = 'tool'): ToolPresentation => (
 const ASTERIUM_PRESENTATIONS: Record<string, ToolPresentation> = {
   asterium_list_rooms: semantic('tool', 'group_directory'),
   asterium_read_history: semantic('tool', 'group_history'),
+  mail_list_accounts: semantic('tool', 'mail_accounts'),
+  mail_search: semantic('tool', 'mail_search'),
+  mail_read: semantic('tool', 'mail_read'),
   list_delegate_partners: hidden(),
   delegate_tasks: semantic('tool', 'delegate_dispatch'),
   wait_delegate_tasks: semantic('tool', 'delegate_wait'),
@@ -81,6 +90,10 @@ const TOOL_PRESENTATIONS: Record<string, ToolPresentation> = {
   edit_file: semantic('file_write', 'file_write'),
   delete_path: semantic('tool', 'delete', true),
   run_command: semantic('command', 'command'),
+  // ACP presentation names also occur in saved timelines. These are display aliases only.
+  shell_command: { ...semantic('command', 'command'), failureLabel: '没有处理好' },
+  delete_file: { ...semantic('tool', 'delete', true), failureLabel: '没有处理好' },
+  search: semantic('tool', 'search'),
   web_search: semantic('web', 'web'),
   web_fetch: semantic('web', 'web'),
 

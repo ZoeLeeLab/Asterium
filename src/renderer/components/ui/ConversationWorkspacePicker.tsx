@@ -25,6 +25,6 @@ export function ConversationWorkspacePicker({ partner, conversation, onChange }:
   if (unsupported || !window.asteriumAgents?.changeConversationWorkspace) return null;
   return <>
     <button className="conversation-workspace-change" type="button" title={busy ? '正在更换目录…' : '更换目录'} aria-label="更换目录" aria-busy={busy} disabled={Boolean(unavailable) || busy} onClick={() => void change()}><ArrowLeftRight size={14} aria-hidden="true" /></button>
-    {error && <small role="alert" className="form-error conversation-workspace-error">{error}</small>}
+    {error && <small data-feedback="error" role="alert" className="form-error conversation-workspace-error">{error}</small>}
   </>;
 }

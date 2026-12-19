@@ -1,3 +1,4 @@
+import { useFeedbackState } from '../app/useFeedbackState';
 import { AntigravitySessionPicker } from '../components/settings/AntigravitySessionPicker';
 import { PartnerCapabilitiesView, isCapabilitySettingsTab, type CapabilitySettingsTab } from '../components/settings/PartnerCapabilitiesView';
 import { ANTIGRAVITY_ATTACHMENT_CAPABILITIES } from '../../shared/antigravityAttachments';
@@ -86,6 +87,7 @@ function applyWorkspaceState(partner: LocalCliPartner | ApiPartner, workspace: P
 }
 
 import type { CodexThreadDirectoryPreview, CodexThreadImportPreview } from '../../shared/codexThreadImport';
+import type { NativeSessionDiscovery, NativeSessionImportPreview } from '../../shared/nativeSessionImport';
 
 export function SettingsPage() {
   const navigate = useNavigate();
@@ -123,7 +125,6 @@ export function SettingsPage() {
   const [managedProfile, setManagedProfile] = useState<ManagedProfileValue>(emptyManagedProfile);
   const [, setApiCredentialConfigured] = useState(false);
   const [cli, setCli] = useState<CliDetectionResult | CodexDetectionResult>();
-  const [antigravitySession, setAntigravitySession] = useState<{ grantId: string; sessionId: string }>();
   const [antigravity, setAntigravity] = useState<AntigravityDetectionResult>();
   const [selectedCodexRuntimeId, setSelectedCodexRuntimeId] = useState('');
   const [codexThreadDirectory, setCodexThreadDirectory] = useState<CodexThreadDirectoryPreview>();
@@ -132,12 +133,14 @@ export function SettingsPage() {
   const [pendingCodexImport, setPendingCodexImport] = useState<CodexThreadImportPreview & { workspaceGrant?: WorkspaceGrant }>();
   const [codexImportError, setCodexImportError] = useState('');
   const [selectedClaudeSession, setSelectedClaudeSession] = useState<{ sessionId: string; sessionFilePath: string }>();
+  const [pendingNativeImport, setPendingNativeImport] = useState<NativeSessionImportPreview>();
+  const nativeImportSequence = useRef(0);
   const [threadsBusy, setThreadsBusy] = useState(false);
   const [grants, setGrants] = useState<WorkspaceGrant[]>([]);
   const [partnerRootGrant, setPartnerRootGrant] = useState<WorkspaceGrant>();
   const [activeWorkspaceGrantId, setActiveWorkspaceGrantId] = useState('');
   const [busy, setBusy] = useState(false);
-  const [formError, setFormError] = useState('');
+  const [formError, setFormError, formFeedbackTone, setFormFeedback] = useFeedbackState();
   const [avatarError, setAvatarError] = useState('');
   const [savedNotice, setSavedNotice] = useState('');
   const [successPartner, setSuccessPartner] = useState<Partner>();
@@ -187,6 +190,8 @@ export function SettingsPage() {
     clearFileInput();
   };
   const resetForm = (nextMode: FormMode = 'existing_thread') => {
+    nativeImportSequence.current++;
+    setBusy(false);
     apiFormLoadSequence.current++;
     setMode(nextMode);
     setEditingPartnerId(undefined);
@@ -209,6 +214,7 @@ export function SettingsPage() {
     setCodexThreadSelectionId(undefined);
     setPendingCodexImport(undefined);
     setSelectedClaudeSession(undefined);
+    setPendingNativeImport(undefined);
     setGrants([]);
     setPartnerRootGrant(undefined);
     setActiveWorkspaceGrantId('');
@@ -221,6 +227,9 @@ export function SettingsPage() {
   const selectMode = (next: FormMode) => resetForm(next);
 
   const beginEdit = (partner: Partner) => {
+    nativeImportSequence.current++;
+    setBusy(false);
+    setPendingNativeImport(undefined);
     const apiLoadSequence = ++apiFormLoadSequence.current;
     editingRevisionRef.current = partner.profileRevision;
     setAddingPartner(false);
@@ -493,7 +502,7 @@ export function SettingsPage() {
       if (!selected) return;
       setPartnerRootGrant(selected);
       setFormDirty(true);
-      setSelectedClaudeSession(undefined);
+      if (!pendingNativeImport) setSelectedClaudeSession(undefined);
     } catch (error) {
       setFormError(error instanceof Error ? error.message : '伙伴配置来源授权失败');
     }
@@ -567,20 +576,55 @@ export function SettingsPage() {
     }
   };
 
+  const openNativeImport = async (preview: NativeSessionImportPreview, partner: Partner) => {
+    const sequence = nativeImportSequence.current;
+    const confirm = window.asteriumAgents?.confirmNativeSessionImport;
+    if (!confirm) throw new Error('当前桌面桥接尚未提供原生会话导入确认。');
+    const result = await confirm(preview.selectionId, partner.id, partner.defaultPermissionMode ?? 'manual');
+    if (result.kind === 'bound_elsewhere') throw new Error('这条原生会话已绑定其他伙伴或工作室。');
+    if (sequence !== nativeImportSequence.current) return;
+    openImportedConversation(result.conversation);
+    setPendingNativeImport(undefined);
+    navigate('/chat');
+  };
+  const selectNativeImport = async (preview: NativeSessionImportPreview) => {
+    if (editingPartner?.sourceMode === 'local_cli' && editingPartner.adapterType === preview.adapterType) {
+      await openNativeImport(preview, editingPartner);
+    } else {
+      setPendingNativeImport(preview);
+      setLocal(current => ({ ...current, sessionMode: 'resume' }));
+      setFormDirty(true);
+    }
+  };
+  const selectAntigravitySession = async (session: NativeSessionDiscovery['sessions'][number]) => {
+    const sequence = ++nativeImportSequence.current;
+    setBusy(true); setFormError('');
+    try {
+      const prepare = window.asteriumAgents?.prepareNativeSessionImport;
+      if (!prepare) throw new Error('当前桌面桥接尚未提供原生会话导入确认。');
+      const preview = await prepare(session.selectionId);
+      if (sequence !== nativeImportSequence.current) return;
+      if (preview.adapterType !== 'antigravity_acp') throw new Error('原生会话类型不匹配。');
+      await selectNativeImport(preview);
+    } catch (error) { if (sequence === nativeImportSequence.current) setFormError(error instanceof Error ? error.message : '导入官方会话失败'); }
+    finally { if (sequence === nativeImportSequence.current) setBusy(false); }
+  };
+
   const importClaudeSession = async () => {
+    const sequence = ++nativeImportSequence.current;
     setBusy(true);
     setFormError('');
     try {
       if (!window.asteriumAgents?.importClaudeSession) throw new Error('当前桌面桥接尚未提供 Claude 会话导入能力');
       const imported = await window.asteriumAgents.importClaudeSession();
-      if (!imported) return;
+      if (!imported || sequence !== nativeImportSequence.current) return;
       setSelectedClaudeSession({ sessionId: imported.sessionId, sessionFilePath: imported.sessionFilePath });
-      setPartnerRootGrant(imported.workspaceGrant);
-      setFormDirty(true);
+      await selectNativeImport({ selectionId: imported.selectionId, adapterType: 'claude_code', sessionId: imported.sessionId,
+        title: '导入的 Claude Code 会话', cwd: imported.workspaceGrant.displayPath, workspaceGrant: imported.workspaceGrant });
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Claude 会话导入失败');
+      if (sequence === nativeImportSequence.current) setFormError(error instanceof Error ? error.message : 'Claude 会话导入失败');
     } finally {
-      setBusy(false);
+      if (sequence === nativeImportSequence.current) setBusy(false);
     }
   };
   const loadExternalThreads = async (provider: ExternalThreadProvider) => {
@@ -652,19 +696,19 @@ export function SettingsPage() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const selectedPartnerRootGrant = partnerRootGrant ?? pendingCodexImport?.workspaceGrant;
+    const selectedPartnerRootGrant = partnerRootGrant ?? pendingCodexImport?.workspaceGrant ?? pendingNativeImport?.workspaceGrant;
     if (mode === 'api_partner' && apiSiteEditing) return;
     setFormError('');
     setSavedNotice('');
     const displayName = identity.displayName.trim();
-    if (!displayName || !identity.mentionName.trim()) return setFormError('请填写显示名称和 @ 名称。');
+    if (!displayName || !identity.mentionName.trim()) return setFormFeedback('请填写显示名称和 @ 名称。', 'warning');
     const external = isExternalThreadProvider(existing.serviceType) ? existing.serviceType : undefined;
     const threadCredential = external ? existing.siteCredentialRef : existingCredentialRef;
     if (mode === 'existing_thread' && (!existing.tested || !threadCredential || !existingCredentialConfigured)) return setFormError(external ? `请先读取并选择一条 ${externalThreadNames[external]} 原对话。` : '请先完成 CyberBoss 真实连接测试。');
     if (mode === 'existing_thread' && editingPartner?.sourceMode === 'existing_thread'
       && (isExternalThreadProvider(editingPartner.serviceType) || external)
       && (editingPartner.serviceType !== existing.serviceType || editingPartner.threadId !== existing.threadId)) {
-      return setFormError('请新建伙伴来接回另一条对话。');
+      return setFormFeedback('请新建伙伴来接回另一条对话。', 'warning');
     }
     if (mode === 'existing_thread' && external && state.partners.some(item =>
       item.sourceMode === 'existing_thread' && item.serviceType === external && !item.isRemoved && item.id !== editingPartner?.id
@@ -679,17 +723,17 @@ export function SettingsPage() {
     const selectedRuntime = local.adapterType === 'codex_cli' && cli && isCodexDetectionResult(cli)
       ? cli.runtimes.find((runtime) => runtime.runtimeId === selectedCodexRuntimeId)
       : undefined;
-    if (mode === 'local_cli' && !editingPartner?.isPrototype && local.adapterType === 'codex_cli' && (localConnectionChanged || localSessionChanged || codexRuntimeChanged) && !selectedRuntime?.loggedIn) return setFormError('请先检测并选择已登录的 Codex 运行时。');
-    if (mode === 'local_cli' && !editingPartner?.isPrototype && local.adapterType === 'codex_cli' && local.sessionMode === 'resume' && (localConnectionChanged || localSessionChanged || codexRuntimeChanged) && !pendingCodexImport && !editingLocal?.resumeSessionId) return setFormError('请选择要导入的 Codex 线程。');
-    if (mode === 'local_cli' && !editingPartner?.isPrototype && local.adapterType === 'claude_code' && (localConnectionChanged || localSessionChanged) && (!cli?.installed || !cli.loggedIn)) return setFormError('请先检测已登录的 Claude Code。');
-    if (mode === 'local_cli' && !editingPartner?.isPrototype && local.adapterType === 'claude_code' && local.sessionMode === 'resume' && (localConnectionChanged || localSessionChanged) && !selectedClaudeSession) return setFormError('请选择要导入的 Claude Code session JSONL 文件。');
-    if (mode === 'local_cli' && local.adapterType === 'antigravity_acp' && local.sessionMode === 'resume' && !(antigravitySession?.grantId === selectedPartnerRootGrant?.grantId && antigravitySession?.sessionId) && (partnerRootChanged || !editingLocal?.resumeSessionId)) return setFormError('请选择当前工作目录的官方 Antigravity 会话。');
-    if (mode === 'local_cli' && local.adapterType === 'antigravity_acp' && localConnectionChanged && !antigravity?.installed) return setFormError('请先检测或选择支持 ACP 的官方 agy。');
-    if (mode === 'local_cli' && !editingPartner?.isPrototype && !selectedPartnerRootGrant) return setFormError('请选择伙伴的主工作区；星丛不会再自动生成默认目录。');
-    if (mode === 'local_cli' && local.adapterType === 'claude_code' && defaultPermissionMode === 'automatic') return setFormError('当前尚未确认 Claude 账号与模型支持 auto，请选择其他默认权限。');
+    if (mode === 'local_cli' && !editingPartner?.isPrototype && local.adapterType === 'codex_cli' && (localConnectionChanged || localSessionChanged || codexRuntimeChanged) && !selectedRuntime?.loggedIn) return setFormFeedback('请先检测并选择已登录的 Codex 运行时。', 'warning');
+    if (mode === 'local_cli' && !editingPartner?.isPrototype && local.adapterType === 'codex_cli' && local.sessionMode === 'resume' && (localConnectionChanged || localSessionChanged || codexRuntimeChanged) && !pendingCodexImport && !editingLocal?.resumeSessionId) return setFormFeedback('请选择要导入的 Codex 线程。', 'warning');
+    if (mode === 'local_cli' && !editingPartner?.isPrototype && local.adapterType === 'claude_code' && (localConnectionChanged || localSessionChanged) && (!cli?.installed || !cli.loggedIn)) return setFormFeedback('请先检测已登录的 Claude Code。', 'warning');
+    if (mode === 'local_cli' && !editingPartner?.isPrototype && local.adapterType === 'claude_code' && local.sessionMode === 'resume' && (localConnectionChanged || localSessionChanged) && !selectedClaudeSession && pendingNativeImport?.adapterType !== 'claude_code') return setFormFeedback('请选择要导入的 Claude Code session JSONL 文件。', 'warning');
+    if (mode === 'local_cli' && local.adapterType === 'antigravity_acp' && local.sessionMode === 'resume' && pendingNativeImport?.adapterType !== 'antigravity_acp' && (partnerRootChanged || !editingLocal?.resumeSessionId)) return setFormFeedback('请选择要导入的官方 Antigravity 会话。', 'warning');
+    if (mode === 'local_cli' && local.adapterType === 'antigravity_acp' && localConnectionChanged && !antigravity?.installed) return setFormFeedback('请先检测或选择支持 ACP 的官方 agy。', 'warning');
+    if (mode === 'local_cli' && !editingPartner?.isPrototype && !selectedPartnerRootGrant) return setFormFeedback('请选择伙伴的主工作区；星丛不会再自动生成默认目录。', 'warning');
+    if (mode === 'local_cli' && local.adapterType === 'claude_code' && defaultPermissionMode === 'automatic') return setFormFeedback('当前尚未确认 Claude 账号与模型支持 auto，请选择其他默认权限。', 'warning');
     if (mode === 'api_partner' && api.advancedError) return setFormError(api.advancedError);
     if (mode === 'api_partner') { try { apiEndpoint(api.endpoint, api.provider === 'responses' ? 'responses' : api.provider === 'anthropic' ? 'anthropic_messages' : api.provider === 'gemini' ? 'gemini' : 'chat_completions'); } catch { return setFormError('API 地址格式或协议路径不匹配。'); } }
-    if (mode === 'api_partner' && (!api.endpoint.trim() || !api.model.trim())) return setFormError('请填写完整 API 端点和模型名称。');
+    if (mode === 'api_partner' && (!api.endpoint.trim() || !api.model.trim())) return setFormFeedback('请填写完整 API 端点和模型名称。', 'warning');
     const sensitiveChanged = Boolean(editingPartner && (
       (mode === 'existing_thread' && existing.auth)
       || (mode === 'api_partner' && api.apiKey)
@@ -768,7 +812,7 @@ export function SettingsPage() {
       partner = {
         ...base, attachmentCapabilities: isAntigravity
           ? { ...ANTIGRAVITY_ATTACHMENT_CAPABILITIES }
-          : { supportsImageInput: true, acceptedMimeTypes: [...COMMON_IMAGE_MIME_TYPES], maxImageBytes: 20 * 1024 * 1024, attachmentTransport: 'local_path' }, sourceMode: 'local_cli', adapterType: local.adapterType, location: 'local', sessionMode: local.sessionMode,
+          : { supportsImageInput: true, acceptedMimeTypes: [...COMMON_IMAGE_MIME_TYPES], maxImageBytes: 20 * 1024 * 1024, attachmentTransport: 'local_path' }, sourceMode: 'local_cli', adapterType: local.adapterType, location: 'local', sessionMode: pendingNativeImport ? 'new' : local.sessionMode,
         connectionLabel: isAntigravity ? `本机 Antigravity ${antigravity?.version ?? ''}`.trim()
           : `本机 ${local.adapterType === 'codex_cli' ? 'Codex' : 'Claude Code'} ${cli?.version ?? previous?.cliVersion ?? previous?.claudeVersion ?? ''}`.trim(),
         connectionKind: isAntigravity ? 'local_antigravity' : local.adapterType === 'codex_cli' ? 'local_codex' : 'local_claude',
@@ -779,9 +823,9 @@ export function SettingsPage() {
           codexRuntimeId: selectedCodexRuntimeId || previous?.codexRuntimeId,
           codexRuntime: codexRuntime ?? previous?.codexRuntime,
           resumeSessionId: local.sessionMode === 'resume' ? previous?.resumeSessionId : undefined,
-        } : isAntigravity ? { resumeSessionId: local.sessionMode === 'resume' ? antigravitySession?.grantId === selectedPartnerRootGrant?.grantId ? antigravitySession?.sessionId : previous?.resumeSessionId : undefined } : {
-          resumeSessionId: local.sessionMode === 'resume' ? selectedClaudeSession?.sessionId || previous?.resumeSessionId : undefined,
-          claudeSessionFilePath: local.sessionMode === 'resume' ? selectedClaudeSession?.sessionFilePath || previous?.claudeSessionFilePath : undefined,
+        } : isAntigravity ? { resumeSessionId: !pendingNativeImport && local.sessionMode === 'resume' ? previous?.resumeSessionId : undefined } : {
+          resumeSessionId: !pendingNativeImport && local.sessionMode === 'resume' ? selectedClaudeSession?.sessionId || previous?.resumeSessionId : undefined,
+          claudeSessionFilePath: !pendingNativeImport && local.sessionMode === 'resume' ? selectedClaudeSession?.sessionFilePath || previous?.claudeSessionFilePath : undefined,
         }),
         partnerRootKind: 'imported',
         partnerRoot: selectedPartnerRootGrant?.displayPath,
@@ -859,16 +903,27 @@ export function SettingsPage() {
     setFormDirty(false);
     if (editingPartner) {
       updatePartner(partner, true);
-      if (partnerRootChanged && partner.sourceMode === 'local_cli') rebindPartnerRoot(partner);
+      if (partnerRootChanged && partner.sourceMode === 'local_cli' && !pendingNativeImport) rebindPartnerRoot(partner);
       setSelectedPartnerId(partner.id);
       setSavedNotice('修改已保存；已有单聊需显式重读人设，工作室需退出后重新加入。');
       setPartnerEditEnabled(false);
+      if (pendingNativeImport) {
+        try { await openNativeImport(pendingNativeImport, partner); }
+        catch (error) { setFormDirty(true); setPartnerEditEnabled(true); setFormError(error instanceof Error ? error.message : '导入失败，可重试。'); }
+      }
     } else {
       addPartner(partner, true);
       setSelectedPartnerId(partner.id);
       setSuccessPartner(partner);
       if (partner.sourceMode === 'local_cli' && partner.adapterType === 'codex_cli' && pendingCodexImport) {
         void openCodexImport(pendingCodexImport, partner);
+      }
+      if (partner.sourceMode === 'local_cli' && pendingNativeImport) {
+        try { await openNativeImport(pendingNativeImport, partner); }
+        catch (error) {
+          setSuccessPartner(undefined); setEditingPartnerId(partner.id); setAddingPartner(false); setPartnerEditEnabled(true); setFormDirty(true);
+          setFormError(error instanceof Error ? error.message : '会话导入失败；伙伴已保存，可重试。');
+        }
       }
     }
   };
@@ -1078,9 +1133,9 @@ export function SettingsPage() {
 
       <section className="settings-main glass-panel">
         {settingsSection === 'about' ? <AboutSettingsView /> : settingsSection === 'general' ? <GeneralSettingsView /> : settingsSection === 'automations' ? <AutomationsView /> : settingsSection === 'appearance' ? <AppearanceSettingsView /> : navigationSection === 'capabilities' ? <PartnerCapabilitiesView key={location.key} partners={state.partners} shortcut={isCapabilitySettingsTab(settingsSection) ? settingsSection : undefined} onBackToOverview={() => openSettingsSection('capabilities')} requestNavigation={requestDiscard} onDirtyChange={setMcpDirty} /> : settingsSection === 'memory' ? <MemorySettingsView key={location.key} initialPartnerId={shortcutPartnerId} partners={state.partners} conversations={state.conversations} groupChats={state.groupChats} projects={state.projects} onTrashRemovedPartner={trashRemovedPartnerData} /> : settingsSection === 'archives' ? <ArchiveSettingsView conversations={state.conversations.filter((conversation) => conversation.isArchived)} groupChats={state.groupChats.filter((chat) => chat.archivedAt)} notebooks={archivedNotebooks} projects={state.projects} partners={state.partners} busyId={archiveLifecycleBusyId} error={archiveLifecycleError} onRestore={restoreArchivedConversation} onDelete={(conversation) => { setArchiveLifecycleError(''); setPurgeTarget(conversation); }} onRestoreGroup={restoreGroupChat} onOpenGroup={(chat) => void openArchivedGroup(chat)} onDeleteGroup={setPurgeGroupTarget} onOpenNotebook={setViewNotebookTarget} onDeleteNotebook={setPurgeNotebookTarget} onDeleteAll={(kind) => { setArchiveLifecycleError(''); setPurgeAllTarget(kind); }} /> : settingsSection === 'storage' ? <><header className="settings-heading"><div><span><HardDrive size={24} /></span><div><h1>文件缓存</h1><p>远程文件和网络内容只在预览、下载或交付时暂存；项目文件以用户项目目录为准。</p></div></div></header><section className="archive-settings-view"><div className="cache-settings-card"><div><strong>{formatStorage(cacheStats?.sizeBytes ?? 0)}</strong><small>{cacheStats?.itemCount ?? 0} 个共享缓存内容 · 上限 {formatStorage(cacheStats?.limitBytes ?? 1024 * 1024 * 1024)}</small></div><button className="secondary-button" type="button" disabled={!cacheStats?.sizeBytes} onClick={() => void window.asteriumArtifacts?.clearCache().then(setCacheStats)}><Trash2 size={14} />清理缓存</button><p>相同内容只占用一份缓存；清理后不影响已写入项目目录的正式文件，交付记录、文件名和来源仍会保留。</p></div><SnapshotCleanupSettings formatSize={formatStorage} /></section></> : <>
-        <header className="settings-heading"><div><span><UsersRound size={24} /></span><div><h1>伙伴管理</h1><p>接回现有线程、连接本地 CLI，或从零添加 API 伙伴。</p></div></div><div className="settings-heading-actions"><button className="secondary-button" type="button" onClick={() => { void refreshProfiles().then(() => { if (formDirty) setFormError('资料已读取，未保存的草稿已保留；如有冲突，请取消编辑后重新打开。'); }).catch(() => setFormError('资料读取失败，请重试。')); }}>刷新资料</button><button className="secondary-button" type="button" onClick={() => void openProfileDirectory()}><FolderOpen size={16} />打开资料目录</button>{bundle.enabled && <button className="secondary-button" type="button" disabled={bundle.busy} onClick={() => requestDiscard(bundle.openImport)}><Upload size={16} />导入资料包</button>}</div></header>
+        <header className="settings-heading"><div><span><UsersRound size={24} /></span><div><h1>伙伴管理</h1><p>接回现有线程、连接本地 CLI，或从零添加 API 伙伴。</p></div></div><div className="settings-heading-actions"><button className="secondary-button" type="button" onClick={() => { void refreshProfiles().then(() => { if (formDirty) setFormFeedback('资料已读取，未保存的草稿已保留；如有冲突，请取消编辑后重新打开。', 'info'); }).catch(() => setFormError('资料读取失败，请重试。')); }}>刷新资料</button><button className="secondary-button" type="button" onClick={() => void openProfileDirectory()}><FolderOpen size={16} />打开资料目录</button>{bundle.enabled && <button className="secondary-button" type="button" disabled={bundle.busy} onClick={() => requestDiscard(bundle.openImport)}><Upload size={16} />导入资料包</button>}</div></header>
         {bundle.notice && <p className="appearance-hint" role="status">{bundle.notice}</p>}
-        {bundle.error && <p className="form-error" role="alert">{bundle.error}</p>}
+        {bundle.error && <p data-feedback="error" className="form-error" role="alert">{bundle.error}</p>}
         <div className="settings-columns">
           <aside className="partner-list-panel">
             <header><h2>伙伴列表</h2><span>{activePartners.length}</span></header>
@@ -1092,14 +1147,14 @@ export function SettingsPage() {
           <section className="partner-workflow">
             {addingPartner && <nav className="partner-mode-tabs" aria-label="伙伴接入方式">{(Object.keys(sourceCopy) as FormMode[]).map((source) => <button className={mode === source ? 'active' : ''} type="button" key={source} aria-label={sourceCopy[source].title} onClick={() => requestDiscard(() => { selectMode(source); setAddingPartner(true); })}>{source === 'existing_thread' ? <Link2 size={19} /> : source === 'local_cli' ? <Cpu size={19} /> : <Cloud size={19} />}<span>{sourceCopy[source].title}<small>{sourceCopy[source].hint}</small></span></button>)}</nav>}
             {successPartner ? (
-              <div className="success-state"><span className="success-mark"><Check size={34} /></span><Avatar partnerId={successPartner.id} name={successPartner.publicIdentity.displayName} src={successPartner.publicIdentity.avatarDataUrl} accent={successPartner.accent} size="lg" status /><h2>{successPartner.publicIdentity.displayName} 已加入星丛</h2><p>{successDescription(successPartner)}</p>{codexImportError && <p className="form-error" role="alert">{codexImportError}</p>}<div className="success-actions"><button className="primary-button" type="button" disabled={threadsBusy} onClick={() => { if (pendingCodexImport) { void openCodexImport(pendingCodexImport, successPartner); return; } if (successPartner.sourceMode === 'local_cli') createConversation(successPartner.id, undefined, successPartner.sessionMode === 'resume' ? successPartner.resumeSessionId : undefined); else ensureConversation(successPartner.id); navigate('/chat'); }}>去和 TA 聊聊</button><button className="secondary-button" type="button" onClick={() => navigate('/studio/discussion', { state: { openMemberPicker: true } })}>加入工作室</button><button className="text-button" type="button" onClick={() => resetForm(mode)}>继续添加</button></div></div>
+              <div className="success-state"><span className="success-mark"><Check size={34} /></span><Avatar partnerId={successPartner.id} name={successPartner.publicIdentity.displayName} src={successPartner.publicIdentity.avatarDataUrl} accent={successPartner.accent} size="lg" status /><h2>{successPartner.publicIdentity.displayName} 已加入星丛</h2><p>{successDescription(successPartner)}</p>{codexImportError && <p data-feedback="error" className="form-error" role="alert">{codexImportError}</p>}<div className="success-actions"><button className="primary-button" type="button" disabled={threadsBusy} onClick={() => { if (pendingCodexImport) { void openCodexImport(pendingCodexImport, successPartner); return; } if (successPartner.sourceMode === 'local_cli') createConversation(successPartner.id, undefined, successPartner.sessionMode === 'resume' ? successPartner.resumeSessionId : undefined); else ensureConversation(successPartner.id); navigate('/chat'); }}>去和 TA 聊聊</button><button className="secondary-button" type="button" onClick={() => navigate('/studio/discussion', { state: { openMemberPicker: true } })}>加入工作室</button><button className="text-button" type="button" onClick={() => resetForm(mode)}>继续添加</button></div></div>
             ) : (
               editingPartner || addingPartner ? <form ref={partnerFormRef} className={`partner-form${editingPartner && !partnerEditEnabled ? ' is-readonly' : ''}`} onSubmit={submit} onChange={() => { apiFormLoadSequence.current++; setFormDirty(true); }}>
                 <div className="form-scroll" tabIndex={0} aria-label="伙伴资料">
                   <div inert={Boolean(editingPartner) && !partnerEditEnabled ? true : undefined}>
                   {editingPartner && <div className="editing-banner"><Pencil size={16} />{partnerEditEnabled ? `正在编辑 ${editingPartner.publicIdentity.displayName}；保存不会创建重复伙伴。` : `正在查看 ${editingPartner.publicIdentity.displayName}；点击下方“编辑”后可修改。`}</div>}
                   {mode === 'existing_thread' && <ExistingFields value={existing} setValue={setExisting} configured={existingCredentialConfigured} busy={busy} onTest={testExisting} />}
-                  {mode === 'local_cli' && <LocalFields value={local} onAdapter={(adapterType) => { setLocal({ adapterType, sessionMode: 'new' }); setCli(undefined); setAntigravity(undefined); setSelectedCodexRuntimeId(''); setPendingCodexImport(undefined); setSelectedClaudeSession(undefined); setGrants([]); setPartnerRootGrant(undefined); setActiveWorkspaceGrantId(''); setFormDirty(true); }} cli={cli} antigravity={antigravity} selectedAntigravitySession={antigravitySession?.grantId === partnerRootGrant?.grantId ? antigravitySession?.sessionId : undefined} onAntigravitySession={(sessionId) => { if (partnerRootGrant) { setAntigravitySession({ grantId: partnerRootGrant.grantId, sessionId }); setLocal(value => ({ ...value, sessionMode: 'resume' })); setFormDirty(true); } }} onDetectAntigravity={detectAntigravity} selectedCodexRuntimeId={selectedCodexRuntimeId} onCodexRuntime={(runtimeId) => { setSelectedCodexRuntimeId(runtimeId); setPendingCodexImport(undefined); setFormDirty(true); }} grants={grants} partnerRootGrant={partnerRootGrant ?? pendingCodexImport?.workspaceGrant} activeWorkspaceGrantId={activeWorkspaceGrantId} currentDirectories={editingPartner?.sourceMode === 'local_cli' ? editingPartner.workingDirectories ?? (editingPartner.workingDirectory ? [editingPartner.workingDirectory] : []) : []} currentCodexRuntime={editingPartner?.sourceMode === 'local_cli' ? editingPartner.codexRuntime : undefined} busy={busy} threadsBusy={threadsBusy} codexImportActive={threadsBusy || Boolean(codexThreadDirectory)} pendingCodexImport={pendingCodexImport} selectedClaudeSession={selectedClaudeSession} onLoadThread={loadCodexThread} onImportClaudeSession={importClaudeSession} onSessionMode={(sessionMode) => { setLocal((current) => ({ ...current, sessionMode })); setFormDirty(true); if (sessionMode === 'new') { setPendingCodexImport(undefined); setSelectedClaudeSession(undefined); } }} onDetect={detectLocalCli} onPartnerRoot={selectPartnerRoot} onClearPartnerRoot={() => { setPartnerRootGrant(undefined); setPendingCodexImport(current => current ? { ...current, workspaceGrant: undefined } : current); setFormDirty(true); }} onWorkspace={selectWorkspace} onActiveWorkspace={(grantId) => { setActiveWorkspaceGrantId(grantId); setFormDirty(true); }} onRemove={(grantId) => { if (!editingPartner) void window.asteriumAgents?.revokeWorkspaceGrants?.([grantId]); setGrants((current) => current.filter((grant) => grant.grantId !== grantId)); setActiveWorkspaceGrantId((current) => current === grantId ? grants.find((grant) => grant.grantId !== grantId)?.grantId ?? '' : current); setFormDirty(true); }} />}
+                  {mode === 'local_cli' && <LocalFields value={local} onAdapter={(adapterType) => { nativeImportSequence.current++; setBusy(false); setLocal({ adapterType, sessionMode: 'new' }); setCli(undefined); setAntigravity(undefined); setSelectedCodexRuntimeId(''); setPendingCodexImport(undefined); setPendingNativeImport(undefined); setSelectedClaudeSession(undefined); setGrants([]); setPartnerRootGrant(undefined); setActiveWorkspaceGrantId(''); setFormDirty(true); }} cli={cli} antigravity={antigravity} selectedAntigravitySession={pendingNativeImport?.adapterType === 'antigravity_acp' ? pendingNativeImport.sessionId : editingPartner?.sourceMode === 'local_cli' ? editingPartner.resumeSessionId : undefined} onAntigravitySession={session => void selectAntigravitySession(session)} onDetectAntigravity={detectAntigravity} selectedCodexRuntimeId={selectedCodexRuntimeId} onCodexRuntime={(runtimeId) => { setSelectedCodexRuntimeId(runtimeId); setPendingCodexImport(undefined); setFormDirty(true); }} grants={grants} partnerRootGrant={partnerRootGrant ?? pendingCodexImport?.workspaceGrant ?? pendingNativeImport?.workspaceGrant} activeWorkspaceGrantId={activeWorkspaceGrantId} currentDirectories={editingPartner?.sourceMode === 'local_cli' ? editingPartner.workingDirectories ?? (editingPartner.workingDirectory ? [editingPartner.workingDirectory] : []) : []} currentCodexRuntime={editingPartner?.sourceMode === 'local_cli' ? editingPartner.codexRuntime : undefined} busy={busy} threadsBusy={threadsBusy} codexImportActive={threadsBusy || Boolean(codexThreadDirectory)} pendingCodexImport={pendingCodexImport} selectedClaudeSession={selectedClaudeSession} onLoadThread={loadCodexThread} onImportClaudeSession={importClaudeSession} onSessionMode={(sessionMode) => { setLocal((current) => ({ ...current, sessionMode })); setFormDirty(true); if (sessionMode === 'new') { nativeImportSequence.current++; setBusy(false); setPendingCodexImport(undefined); setPendingNativeImport(undefined); setSelectedClaudeSession(undefined); } }} onDetect={detectLocalCli} onPartnerRoot={selectPartnerRoot} onClearPartnerRoot={() => { setPartnerRootGrant(undefined); setPendingCodexImport(current => current ? { ...current, workspaceGrant: undefined } : current); setFormDirty(true); }} onWorkspace={selectWorkspace} onActiveWorkspace={(grantId) => { setActiveWorkspaceGrantId(grantId); setFormDirty(true); }} onRemove={(grantId) => { if (!editingPartner) void window.asteriumAgents?.revokeWorkspaceGrants?.([grantId]); setGrants((current) => current.filter((grant) => grant.grantId !== grantId)); setActiveWorkspaceGrantId((current) => current === grantId ? grants.find((grant) => grant.grantId !== grantId)?.grantId ?? '' : current); setFormDirty(true); }} />}
                   {mode === 'api_partner' && <ApiFields key={editingPartner?.id ?? 'new-api'} value={api} setValue={setApi} onSiteEditorChange={setApiSiteEditing} onDirty={() => { apiFormLoadSequence.current++; setFormDirty(true); }} grants={grants} primaryGrantId={activeWorkspaceGrantId} onWorkspace={selectWorkspace} onPrimary={(grantId) => { setActiveWorkspaceGrantId(grantId); setFormDirty(true); }} onRemove={(grantId) => { if (!editingPartner) void window.asteriumAgents?.revokeWorkspaceGrants?.([grantId]); setGrants((current) => current.filter((grant) => grant.grantId !== grantId)); setActiveWorkspaceGrantId((current) => current === grantId ? grants.find((grant) => grant.grantId !== grantId)?.grantId ?? '' : current); setFormDirty(true); }} />}
                   {mode === 'local_cli' && <fieldset className="form-section"><legend>默认权限</legend><p>新对话从这个档位开始；每段对话仍可在输入框旁临时切换，不会改写 Codex 或 Claude Code 的全局与项目配置。</p><label>权限档位<select value={defaultPermissionMode} onChange={(event) => setDefaultPermissionMode(event.target.value as PermissionMode)}><option value="read_only">只读</option><option value="manual">手动审批</option><option value="automatic" disabled={local.adapterType === 'claude_code'}>{local.adapterType === 'claude_code' ? '自动审批（需账号与模型确认支持）' : '自动审批'}</option><option value="full">完整权限</option></select></label></fieldset>}
                   <IdentityFields value={identity} setValue={setIdentity} currentAvatar={currentAvatar} pendingAvatar={pendingAvatar} avatarRemoved={avatarRemoved} fileRef={fileRef} onAvatar={handleAvatar} onCancelPending={() => { setPendingAvatar(undefined); clearFileInput(); }} onRemoveCurrent={() => { setPendingAvatar(undefined); setAvatarRemoved(true); clearFileInput(); }} />
@@ -1108,7 +1163,7 @@ export function SettingsPage() {
                   {savedNotice && <p className="form-success">{savedNotice}</p>}
                   </div>
                 </div>
-                <footer className="form-footer"><p><ShieldCheck size={16} />{boundaryCopy(mode, existing.serviceType)}</p><div>{editingPartner && <button className="secondary-button" type="button" onClick={() => { if (partnerEditEnabled) beginEdit(editingPartner); else setPartnerEditEnabled(true); }}>{partnerEditEnabled ? '取消编辑' : '编辑'}</button>}{(avatarError || formError) && <span className="form-error">{avatarError || formError}</span>}{(!editingPartner || partnerEditEnabled) && <button className="primary-button" type="submit" disabled={busy || (mode === 'api_partner' && apiSiteEditing)}>{busy ? '安全保存中…' : editingPartner ? '保存修改' : mode === 'existing_thread' ? '接回伙伴' : mode === 'local_cli' ? '确认邀请本地伙伴' : '添加 API 伙伴'}</button>}</div></footer>
+                <footer className="form-footer"><p><ShieldCheck size={16} />{boundaryCopy(mode, existing.serviceType)}</p><div>{editingPartner && <button className="secondary-button" type="button" onClick={() => { if (partnerEditEnabled) beginEdit(editingPartner); else setPartnerEditEnabled(true); }}>{partnerEditEnabled ? '取消编辑' : '编辑'}</button>}{(avatarError || formError) && <span data-feedback={avatarError ? 'warning' : formFeedbackTone} className="form-error" role={formFeedbackTone === 'error' && !avatarError ? 'alert' : 'status'}>{avatarError || formError}</span>}{(!editingPartner || partnerEditEnabled) && <button className="primary-button" type="submit" disabled={busy || (mode === 'api_partner' && apiSiteEditing)}>{busy ? '安全保存中…' : editingPartner ? '保存修改' : mode === 'existing_thread' ? '接回伙伴' : mode === 'local_cli' ? '确认邀请本地伙伴' : '添加 API 伙伴'}</button>}</div></footer>
               </form>
               : <div className="friendly-empty"><UsersRound size={36} /><h2>选择一位伙伴进行管理</h2><p>点击左侧伙伴可直接编辑；只有“新增伙伴”会进入接入方式选择。</p></div>
             )}
@@ -1136,7 +1191,7 @@ export function SettingsPage() {
             </label>)}
           </fieldset> : <p>{codexThreadDirectory.date} 没有可导入的 Codex 线程。</p>}
           {codexThreadDirectory.unavailableCount > 0 && <p className="codex-import-warning">有 {codexThreadDirectory.unavailableCount} 项记录无法确认，暂时无法导入。</p>}
-          {codexImportError && <p className="codex-import-warning" role="alert">{codexImportError}</p>}
+          {codexImportError && <p data-feedback="error" className="codex-import-warning" role="alert">{codexImportError}</p>}
         </div>
         <footer className="modal-footer">
           <button className="secondary-button" type="button" disabled={threadsBusy} onClick={() => setCodexThreadDirectory(undefined)}>取消</button>
@@ -1144,15 +1199,15 @@ export function SettingsPage() {
         </footer>
       </Modal>}
       {bundle.panel}
-      {removeTarget && <Modal title="确认移除伙伴？" description={`将断开并移除 ${removeTarget.publicIdentity.displayName} 的伙伴连接。历史对话仍会保留，可随后一键归档。`} onClose={() => setRemoveTarget(undefined)}><div className="modal-warning modal-warning--danger"><TriangleAlert size={20} /><span><strong>此操作会立即断开伙伴连接</strong><small>不会删除任何外部工作区文件；API 伙伴个人目录也会保留。请确认当前没有仍在进行的任务。</small></span></div>{formError && <p className="form-error">{formError}</p>}<footer className="modal-footer"><button className="secondary-button" type="button" onClick={() => setRemoveTarget(undefined)}>取消</button><button className="danger-button" type="button" onClick={() => void confirmRemove()}>确认移除伙伴</button></footer></Modal>}
+      {removeTarget && <Modal title="确认移除伙伴？" description={`将断开并移除 ${removeTarget.publicIdentity.displayName} 的伙伴连接。历史对话仍会保留，可随后一键归档。`} onClose={() => setRemoveTarget(undefined)}><div className="modal-warning modal-warning--danger"><TriangleAlert size={20} /><span><strong>此操作会立即断开伙伴连接</strong><small>不会删除任何外部工作区文件；API 伙伴个人目录也会保留。请确认当前没有仍在进行的任务。</small></span></div>{formError && <p data-feedback="error" className="form-error">{formError}</p>}<footer className="modal-footer"><button className="secondary-button" type="button" onClick={() => setRemoveTarget(undefined)}>取消</button><button className="danger-button" type="button" onClick={() => void confirmRemove()}>确认移除伙伴</button></footer></Modal>}
       {discardPromptOpen && <Modal title="放弃未保存的修改？" description={mcpDirty ? settingsSection === 'skills' ? 'Skill 配置尚未保存。' : settingsSection === 'mcp' ? 'MCP 配置或凭据输入尚未保存。' : '能力配置尚未保存。' : '当前伙伴的修改还没有保存。'} onClose={closeDiscardPrompt}><div className="modal-warning modal-warning--danger"><TriangleAlert size={20} /><span><strong>这些修改会丢失</strong><small>离开当前页面后无法恢复刚才填写或调整的内容。</small></span></div><footer className="modal-footer"><button className="secondary-button" type="button" onClick={closeDiscardPrompt}>继续编辑</button><button className="danger-button" type="button" onClick={discardAndContinue}>放弃修改</button></footer></Modal>}
       {sensitiveSavePrompt && <Modal title={sensitiveSavePrompt === 'partner_root' ? '确认修改伙伴配置来源？' : '确认更新敏感配置？'} description={sensitiveSavePrompt === 'partner_root' ? '配置来源改变后，后续消息会在新目录中使用独立会话。' : '新的认证信息会安全写入系统凭据库。'} onClose={() => setSensitiveSavePrompt(undefined)}><div className="modal-warning"><TriangleAlert size={20} /><span><strong>{sensitiveSavePrompt === 'partner_root' ? '旧会话与原生 session 会完整保留' : '现有认证信息将被替换'}</strong><small>{sensitiveSavePrompt === 'partner_root' ? '星丛会为新目录创建一条新对话；切回原目录后，原会话仍可继续。' : '敏感内容不会写入伙伴资料、对话记录或浏览器存储。'}</small></span></div><footer className="modal-footer"><button className="secondary-button" type="button" onClick={() => setSensitiveSavePrompt(undefined)}>取消</button><button className="primary-button" type="button" onClick={() => { setSensitiveSavePrompt(undefined); sensitiveSaveApprovedRef.current = true; partnerFormRef.current?.requestSubmit(); }}>{sensitiveSavePrompt === 'partner_root' ? '确认修改' : '确认更新'}</button></footer></Modal>}
-      {purgeTarget && <Modal title="永久删除归档对话？" description="永久删除后无法恢复；这只删除星丛本地记录和相关附件，不会删除 Codex、Claude Code 或其他上游线程。" onClose={() => !purgeBusy && setPurgeTarget(undefined)}><div className="modal-body"><p>将永久删除「{purgeTarget.title}」。</p></div>{archiveLifecycleError && <p className="form-error">{archiveLifecycleError}</p>}<footer className="modal-footer"><button className="secondary-button" type="button" disabled={purgeBusy} onClick={() => setPurgeTarget(undefined)}>取消</button><button className="danger-button" type="button" disabled={purgeBusy} onClick={() => void purgeArchivedConversation()}>{purgeBusy ? '正在删除…' : '永久删除'}</button></footer></Modal>}
+      {purgeTarget && <Modal title="永久删除归档对话？" description="永久删除后无法恢复；这只删除星丛本地记录和相关附件，不会删除 Codex、Claude Code 或其他上游线程。" onClose={() => !purgeBusy && setPurgeTarget(undefined)}><div className="modal-body"><p>将永久删除「{purgeTarget.title}」。</p></div>{archiveLifecycleError && <p data-feedback="error" className="form-error">{archiveLifecycleError}</p>}<footer className="modal-footer"><button className="secondary-button" type="button" disabled={purgeBusy} onClick={() => setPurgeTarget(undefined)}>取消</button><button className="danger-button" type="button" disabled={purgeBusy} onClick={() => void purgeArchivedConversation()}>{purgeBusy ? '正在删除…' : '永久删除'}</button></footer></Modal>}
       {purgeGroupTarget && <Modal title="永久删除归档群聊？" description="永久删除后无法恢复；只会移除星丛中的群聊入口与群聊记录，不会删除项目、项目文件或伙伴线程。" onClose={() => setPurgeGroupTarget(undefined)}><div className="modal-body"><p>将永久删除「{purgeGroupTarget.name}」。</p></div><footer className="modal-footer"><button className="secondary-button" type="button" onClick={() => setPurgeGroupTarget(undefined)}>取消</button><button className="danger-button" type="button" onClick={() => { void removeGroupChat(purgeGroupTarget.id).then(() => setPurgeGroupTarget(undefined)).catch(() => undefined); }}>永久删除</button></footer></Modal>}
-      {viewGroupTarget && <Modal size="lg" title={`${viewGroupTarget.name} · 归档群聊`} description="归档群聊仅供查看，不能直接编辑；可导出一份 Markdown 副本。" onClose={() => !viewGroupBusy && setViewGroupTarget(undefined)}><div className="modal-body"><label className="modal-field project-notebook-editor">Markdown<textarea aria-label="归档群聊 Markdown" value={viewGroupMarkdown} readOnly placeholder={viewGroupBusy ? '正在读取归档群聊…' : '没有可显示的群聊记录。'} /></label>{archiveLifecycleError && <p className="form-error">{archiveLifecycleError}</p>}</div><footer className="modal-footer"><button className="secondary-button" type="button" disabled={viewGroupBusy} onClick={() => setViewGroupTarget(undefined)}>关闭</button><button className="primary-button" type="button" disabled={viewGroupBusy || !viewGroupMarkdown || !window.asteriumStudio?.exportMarkdown} onClick={() => void exportArchivedGroup()}><Download size={14} />{viewGroupBusy ? '处理中…' : '导出 Markdown'}</button></footer></Modal>}
-      {viewNotebookTarget && <Modal size="lg" title={`${viewNotebookTarget.projectName} · 归档工作笔记`} description="归档笔记仅供查看，不能直接编辑；可导出一份 Markdown 副本。" onClose={() => !archiveLifecycleBusyId && setViewNotebookTarget(undefined)}><div className="modal-body"><label className="modal-field project-notebook-editor">Markdown<textarea aria-label="归档项目工作笔记 Markdown" value={viewNotebookTarget.content} readOnly /></label><small className="project-notebook-revision">r{viewNotebookTarget.revision} · {state.partners.find((item) => item.id === viewNotebookTarget.partnerId)?.publicIdentity.displayName ?? '未知伙伴'} · {new Date(viewNotebookTarget.updatedAt).toLocaleString('zh-CN')}</small>{archiveLifecycleError && <p className="form-error">{archiveLifecycleError}</p>}</div><footer className="modal-footer"><button className="secondary-button" type="button" disabled={Boolean(archiveLifecycleBusyId)} onClick={() => setViewNotebookTarget(undefined)}>关闭</button><button className="primary-button" type="button" disabled={Boolean(archiveLifecycleBusyId)} onClick={() => void exportArchivedNotebook(viewNotebookTarget)}><Download size={14} />{archiveLifecycleBusyId ? '正在导出…' : '导出 Markdown'}</button></footer></Modal>}
-      {purgeNotebookTarget && <Modal title="永久删除归档项目工作笔记？" description="这是不可恢复的永久删除，只影响该伙伴在已删除项目中的私有工作笔记。" onClose={() => !archiveLifecycleBusyId && setPurgeNotebookTarget(undefined)}><div className="modal-body"><p>将永久删除「{purgeNotebookTarget.projectName}」中该伙伴的项目工作笔记。</p></div>{archiveLifecycleError && <p className="form-error">{archiveLifecycleError}</p>}<footer className="modal-footer"><button className="secondary-button" type="button" disabled={Boolean(archiveLifecycleBusyId)} onClick={() => setPurgeNotebookTarget(undefined)}>取消</button><button className="danger-button" type="button" disabled={Boolean(archiveLifecycleBusyId)} onClick={() => void purgeArchivedNotebook()}>{archiveLifecycleBusyId ? '正在删除…' : '永久删除'}</button></footer></Modal>}
-      {purgeAllTarget && <Modal title={`一键删除全部归档${purgeAllTarget === 'single' ? '对话' : '群聊'}？`} description={purgeAllTarget === 'single' ? '将逐条永久删除全部归档单聊及其本地附件；不会删除上游线程。' : '将永久删除全部归档群聊记录；不会删除项目、项目文件或伙伴线程。'} onClose={() => !purgeAllBusy && setPurgeAllTarget(undefined)}><div className="modal-body"><p>删除后无法恢复，请确认不再需要这些归档记录。</p></div>{archiveLifecycleError && <p className="form-error">{archiveLifecycleError}</p>}<footer className="modal-footer"><button className="secondary-button" type="button" disabled={purgeAllBusy} onClick={() => setPurgeAllTarget(undefined)}>取消</button><button className="danger-button" type="button" disabled={purgeAllBusy} onClick={() => void purgeAllArchived()}>{purgeAllBusy ? '正在删除…' : '全部永久删除'}</button></footer></Modal>}
+      {viewGroupTarget && <Modal size="lg" title={`${viewGroupTarget.name} · 归档群聊`} description="归档群聊仅供查看，不能直接编辑；可导出一份 Markdown 副本。" onClose={() => !viewGroupBusy && setViewGroupTarget(undefined)}><div className="modal-body"><label className="modal-field project-notebook-editor">Markdown<textarea aria-label="归档群聊 Markdown" value={viewGroupMarkdown} readOnly placeholder={viewGroupBusy ? '正在读取归档群聊…' : '没有可显示的群聊记录。'} /></label>{archiveLifecycleError && <p data-feedback="error" className="form-error">{archiveLifecycleError}</p>}</div><footer className="modal-footer"><button className="secondary-button" type="button" disabled={viewGroupBusy} onClick={() => setViewGroupTarget(undefined)}>关闭</button><button className="primary-button" type="button" disabled={viewGroupBusy || !viewGroupMarkdown || !window.asteriumStudio?.exportMarkdown} onClick={() => void exportArchivedGroup()}><Download size={14} />{viewGroupBusy ? '处理中…' : '导出 Markdown'}</button></footer></Modal>}
+      {viewNotebookTarget && <Modal size="lg" title={`${viewNotebookTarget.projectName} · 归档工作笔记`} description="归档笔记仅供查看，不能直接编辑；可导出一份 Markdown 副本。" onClose={() => !archiveLifecycleBusyId && setViewNotebookTarget(undefined)}><div className="modal-body"><label className="modal-field project-notebook-editor">Markdown<textarea aria-label="归档项目工作笔记 Markdown" value={viewNotebookTarget.content} readOnly /></label><small className="project-notebook-revision">r{viewNotebookTarget.revision} · {state.partners.find((item) => item.id === viewNotebookTarget.partnerId)?.publicIdentity.displayName ?? '未知伙伴'} · {new Date(viewNotebookTarget.updatedAt).toLocaleString('zh-CN')}</small>{archiveLifecycleError && <p data-feedback="error" className="form-error">{archiveLifecycleError}</p>}</div><footer className="modal-footer"><button className="secondary-button" type="button" disabled={Boolean(archiveLifecycleBusyId)} onClick={() => setViewNotebookTarget(undefined)}>关闭</button><button className="primary-button" type="button" disabled={Boolean(archiveLifecycleBusyId)} onClick={() => void exportArchivedNotebook(viewNotebookTarget)}><Download size={14} />{archiveLifecycleBusyId ? '正在导出…' : '导出 Markdown'}</button></footer></Modal>}
+      {purgeNotebookTarget && <Modal title="永久删除归档项目工作笔记？" description="这是不可恢复的永久删除，只影响该伙伴在已删除项目中的私有工作笔记。" onClose={() => !archiveLifecycleBusyId && setPurgeNotebookTarget(undefined)}><div className="modal-body"><p>将永久删除「{purgeNotebookTarget.projectName}」中该伙伴的项目工作笔记。</p></div>{archiveLifecycleError && <p data-feedback="error" className="form-error">{archiveLifecycleError}</p>}<footer className="modal-footer"><button className="secondary-button" type="button" disabled={Boolean(archiveLifecycleBusyId)} onClick={() => setPurgeNotebookTarget(undefined)}>取消</button><button className="danger-button" type="button" disabled={Boolean(archiveLifecycleBusyId)} onClick={() => void purgeArchivedNotebook()}>{archiveLifecycleBusyId ? '正在删除…' : '永久删除'}</button></footer></Modal>}
+      {purgeAllTarget && <Modal title={`一键删除全部归档${purgeAllTarget === 'single' ? '对话' : '群聊'}？`} description={purgeAllTarget === 'single' ? '将逐条永久删除全部归档单聊及其本地附件；不会删除上游线程。' : '将永久删除全部归档群聊记录；不会删除项目、项目文件或伙伴线程。'} onClose={() => !purgeAllBusy && setPurgeAllTarget(undefined)}><div className="modal-body"><p>删除后无法恢复，请确认不再需要这些归档记录。</p></div>{archiveLifecycleError && <p data-feedback="error" className="form-error">{archiveLifecycleError}</p>}<footer className="modal-footer"><button className="secondary-button" type="button" disabled={purgeAllBusy} onClick={() => setPurgeAllTarget(undefined)}>取消</button><button className="danger-button" type="button" disabled={purgeAllBusy} onClick={() => void purgeAllArchived()}>{purgeAllBusy ? '正在删除…' : '全部永久删除'}</button></footer></Modal>}
     </main>
   );
 }
@@ -1163,7 +1218,7 @@ function ArchiveSettingsView({ conversations, groupChats, notebooks, projects, p
     <header className="settings-heading"><div><span><Archive size={24} /></span><div><h1>归档管理</h1><p>单聊与群聊分开整理；这里的群聊操作只影响星丛，不会删除项目文件或伙伴原生线程。</p></div></div></header>
     <section className="archive-settings-view">
       <div className="archive-kind-toolbar"><nav className="archive-kind-tabs" aria-label="归档类型"><button className={tab === 'single' ? 'active' : ''} type="button" onClick={() => setTab('single')}>单聊 <small>{conversations.length}</small></button><button className={tab === 'group' ? 'active' : ''} type="button" onClick={() => setTab('group')}>群聊 <small>{groupChats.length}</small></button><button className={tab === 'notebook' ? 'active' : ''} type="button" onClick={() => setTab('notebook')}>项目工作笔记 <small>{notebooks.length}</small></button></nav>{tab !== 'notebook' && <button className="text-button archive-delete-all" type="button" disabled={tab === 'single' ? !conversations.length : !groupChats.length} onClick={() => onDeleteAll(tab)}><Trash2 size={14} />一键删除全部</button>}</div>
-      {error && <p className="form-error">{error}</p>}
+      {error && <p data-feedback="error" className="form-error">{error}</p>}
       {tab === 'single' ? conversations.length ? <div className="archive-conversation-list">{conversations.map((conversation) => { const partner = partners.find((item) => item.id === conversation.partnerId); const busy = busyId === conversation.id; return <article key={conversation.id}><Avatar partnerId={partner?.id} name={partner?.publicIdentity.displayName ?? '伙伴'} src={partner?.publicIdentity.avatarDataUrl} accent={partner?.accent} size="sm" /><span><strong>{conversation.title}</strong><small>{partner?.publicIdentity.displayName ?? '未知伙伴'}{partner?.isRemoved ? ' · 伙伴已移除' : ''}{conversation.nativeThreadState === 'archived' ? ' · 原生线程已归档' : ''} · {conversation.archivedAt ? new Date(conversation.archivedAt).toLocaleString('zh-CN') : '归档时间未知'}</small></span><button className="secondary-button" type="button" disabled={busy} onClick={() => onRestore(conversation.id)}><RotateCcw size={14} />{busy ? '处理中…' : '恢复'}</button><button className="text-button archive-delete-button" type="button" disabled={busy} onClick={() => onDelete(conversation)}><Trash2 size={14} />永久删除</button></article>; })}</div> : <div className="friendly-empty"><Archive size={36} /><h2>还没有归档单聊</h2><p>在单聊页归档的对话会集中放在这里。</p></div>
         : tab === 'group' ? groupChats.length ? <div className="archive-conversation-list">{groupChats.map((chat) => { const project = projects.find((item) => item.id === chat.projectId); return <article key={chat.id}><Avatar name={project?.name ?? '项目'} src={project?.avatarDataUrl} accent="#7897c9" size="sm" /><span><strong>{chat.name}</strong><small>{chat.projectDeletedAt ? '项目已删除 · 只读归档' : project?.name ?? '项目暂不可用'} · {chat.archivedAt ? new Date(chat.archivedAt).toLocaleString('zh-CN') : '归档时间未知'}</small></span><button className="secondary-button" type="button" onClick={() => onOpenGroup(chat)}>查看</button>{!chat.projectDeletedAt && <button className="secondary-button" type="button" onClick={() => onRestoreGroup(chat.id)}><RotateCcw size={14} />恢复</button>}<button className="text-button archive-delete-button" type="button" onClick={() => onDeleteGroup(chat)}><Trash2 size={14} />永久删除</button></article>; })}</div> : <div className="friendly-empty"><Archive size={36} /><h2>还没有归档群聊</h2><p>在工作室归档的群聊会集中放在这里。</p></div>
           : notebooks.length ? <div className="archive-conversation-list">{notebooks.map((notebook) => { const partner = partners.find((item) => item.id === notebook.partnerId); const busy = busyId === `${notebook.partnerId}:${notebook.projectId}`; return <article key={`${notebook.partnerId}:${notebook.projectId}`}><Avatar partnerId={partner?.id} name={partner?.publicIdentity.displayName ?? '伙伴'} src={partner?.publicIdentity.avatarDataUrl} accent={partner?.accent} size="sm" /><span><strong>{notebook.projectName}</strong><small>{partner?.publicIdentity.displayName ?? '未知伙伴'} · {notebook.archivedAt ? new Date(notebook.archivedAt).toLocaleString('zh-CN') : '归档时间未知'} · r{notebook.revision}</small></span><button className="secondary-button" type="button" disabled={busy} onClick={() => onOpenNotebook(notebook)}>查看</button><button className="text-button archive-delete-button" type="button" disabled={busy} onClick={() => onDeleteNotebook(notebook)}><Trash2 size={14} />永久删除</button></article>; })}</div> : <div className="friendly-empty"><Archive size={36} /><h2>还没有归档项目工作笔记</h2><p>删除项目后，伙伴的私有项目工作笔记会保留在这里。</p></div>}
@@ -1225,7 +1280,7 @@ function LocalFields({ value, onAdapter, cli, antigravity, selectedAntigravitySe
   cli?: CliDetectionResult | CodexDetectionResult;
   antigravity?: AntigravityDetectionResult;
   selectedAntigravitySession?: string;
-  onAntigravitySession: (sessionId: string) => void;
+  onAntigravitySession: (session: NativeSessionDiscovery['sessions'][number]) => void;
   onDetectAntigravity: (choose?: boolean) => void;
   selectedCodexRuntimeId: string;
   onCodexRuntime: (runtimeId: string) => void;
@@ -1314,11 +1369,11 @@ function LocalFields({ value, onAdapter, cli, antigravity, selectedAntigravitySe
       </div>
       {value.adapterType === 'codex_cli' && selectedSessionMode === 'new' && <div className="thread-mode-note"><strong>将打开新的对话窗口</strong><small>第一次发送消息时创建新的 Codex thread；后续消息自动续接。</small></div>}
       {pendingCodexImport && value.adapterType === 'codex_cli' && <small>已选择 {pendingCodexImport.title}</small>}
-      {isAntigravity && value.sessionMode === 'resume' && <AntigravitySessionPicker key={partnerRootGrant?.grantId ?? 'no-root'} workspaceGrantId={partnerRootGrant?.grantId} selected={selectedAntigravitySession} disabled={busy} onSelect={onAntigravitySession} />}
+      {isAntigravity && value.sessionMode === 'resume' && <AntigravitySessionPicker selected={selectedAntigravitySession} disabled={busy} onSelect={onAntigravitySession} />}
       {value.adapterType === 'claude_code' && value.sessionMode === 'resume' && <div className="codex-thread-picker">
         <button className="secondary-button" type="button" disabled={busy} onClick={onImportClaudeSession}>{busy ? '读取会话中…' : '选择 Claude session JSONL'}</button>
         {selectedClaudeSession
-          ? <div className="workspace-regrant"><strong>已选择会话 {selectedClaudeSession.sessionId}</strong><small>{selectedClaudeSession.sessionFilePath}</small><small>会话原工作目录已固定为伙伴配置来源。</small></div>
+          ? <div className="workspace-regrant"><strong>已选择会话 {selectedClaudeSession.sessionId}</strong><small>{selectedClaudeSession.sessionFilePath}</small><small>导入对话沿用原会话目录；已有伙伴配置来源保持不变。</small></div>
           : <small>将打开 Claude Code 的 projects 文件夹；请选择希望续接的 `.jsonl` 会话文件。</small>}
       </div>}
     </fieldset>

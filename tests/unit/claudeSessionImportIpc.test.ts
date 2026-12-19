@@ -82,6 +82,7 @@ it('checks the file picker, preserves existing bindings and only grants a valid 
       if (!imported) throw new Error('Expected a fixture session import');
       const workingDirectory = await realpath(workspace);
       expect(imported).toEqual({
+        selectionId: expect.any(String),
         sessionId, sessionFilePath: await realpath(sessionFile),
         workspaceGrant: { grantId: expect.stringMatching(/^workspace-/), displayPath: workingDirectory },
       });

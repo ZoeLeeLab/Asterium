@@ -47,7 +47,7 @@ export function ApiSiteEditor({ initial, data, onClose, onSaved }: { initial?: A
         {inUse > 0 && <small>{inUse} 位伙伴使用此站点，连接修改在下一轮生效。删除前请先为这些伙伴更换站点。</small>}
         <ApiServiceAdvanced value={service} onChange={setService} headers={headers} onHeaders={setHeaders} showHeaders={false} />
       </fieldset>
-      {error && <p role="alert">{error}</p>}
+      {error && <p data-feedback="error" role="alert">{error}</p>}
       <footer className="api-site-editor-actions">
         {initial && <button className="danger-button" type="button" disabled={busy || inUse > 0} onClick={() => void run(async () => { const next = await window.asteriumAgents!.apiConnectionsMutate!({ action: 'delete_service', expectedRevision: data.revision, id: service.id }); onSaved(next); })}>删除</button>}
         <button className="secondary-button" type="button" disabled={busy} onClick={onClose}>取消</button>

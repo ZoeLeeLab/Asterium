@@ -105,7 +105,7 @@ export function MemoryFallbackSettings({ partnerId, eligible }: { partnerId: str
         <div className="memory-fallback-save-actions"><button className="secondary-button" type="button" disabled={busy || !snapshot?.settings.credentialConfigured} onClick={() => void run(() => window.asteriumMemoryFallback!.configure({ provider: snapshot!.settings.provider, endpoint: snapshot!.settings.endpoint, model: snapshot!.settings.model, intervalMinutes: snapshot!.settings.intervalMinutes, clearCredential: true }), true)}>移除 API Key</button><button className="primary-button" disabled={busy}>保存记忆 API 配置</button></div>
       </footer>
     </form>
-    {error && <p className="form-error">{error}</p>}
+    {error && <p data-feedback="error" className="form-error">{error}</p>}
     </div>
   </details>
   <details className="memory-briefing-card"><summary><strong>星丛记忆兜底</strong></summary>
@@ -123,7 +123,7 @@ export function MemoryFallbackSettings({ partnerId, eligible }: { partnerId: str
         <button className="primary-button" disabled={busy || !snapshot}>保存扫描间隔</button>
       </footer>
     </form>
-    {error && <p className="form-error">{error}</p>}
+    {error && <p data-feedback="error" className="form-error">{error}</p>}
     </div>
     {choosing && <Modal title="开启此伙伴的记忆兜底" description="请选择开始范围；兜底不会读取其他伙伴的私人记忆。" onClose={() => setChoosing(false)}><div className="memory-editor"><button className="secondary-button" disabled={busy} onClick={() => void run(() => window.asteriumMemoryFallback!.setPartner({ partnerId, enabled: true, history: 'from_now' }))}>从现在开始</button><button className="primary-button" disabled={busy} onClick={() => void run(() => window.asteriumMemoryFallback!.setPartner({ partnerId, enabled: true, history: 'unprocessed' }))}>补做未处理历史</button></div></Modal>}
   </details></>;

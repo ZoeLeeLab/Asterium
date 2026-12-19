@@ -45,7 +45,7 @@ export function StudioWakeSettings({ partners, initiallyOpen }: { partners: Part
     {entry && <>
       <p role="status">最近状态：{labels[entry.state]}{entry.remote?.connection.reason ? `（${entry.remote.connection.reason}）` : ''}。点击刷新可向服务器核对。</p>
       {!entry.ready && <p>请先开启群聊 MCP、填写私网地址并生成该伙伴的有效接入凭据。</p>}
-      {entry.error && <p className="form-error" role="alert">{entry.error === 'STUDIO_WAKE_CONTROL_UNSUPPORTED' ? '服务器尚未安装群唤醒控制功能，请完成服务器侧接入。'
+      {entry.error && <p data-feedback="error" className="form-error" role="alert">{entry.error === 'STUDIO_WAKE_CONTROL_UNSUPPORTED' ? '服务器尚未安装群唤醒控制功能，请完成服务器侧接入。'
         : entry.error === 'STUDIO_WAKE_PARTNER_UNAVAILABLE' ? '当前伙伴或小门凭据不可用，请在伙伴管理中修复后手动重新连接。'
           : ['STUDIO_WAKE_CONTROL_UNAUTHORIZED', 'CYBERBOSS_AUTH_FAILED'].includes(entry.error) ? '小门登录失效或权限不足，请修复后手动重新连接。'
             : '这次请求的结果无法确认；不会自动重试，请刷新状态后再决定。'}</p>}
@@ -61,7 +61,7 @@ export function StudioWakeSettings({ partners, initiallyOpen }: { partners: Part
           <button type="button" className="text-button" disabled={busy} onClick={() => control('ignore', review.triggerId)}>忽略</button>
         </li>)}</ul></div>}
     </>}
-    {error && <p role="alert" className="form-error">{error}</p>}
+    {error && <p data-feedback="error" role="alert" className="form-error">{error}</p>}
   </details>;
 }
 

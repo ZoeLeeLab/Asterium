@@ -174,8 +174,8 @@ export function StudioComposer({ placeholder, draftKey, disabled = false, busy =
 
   return <form className={`studio-composer${draggingFiles ? ' attachment-drop-active' : ''}`} onSubmit={submit} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
     {attachments.length > 0 && <div className="composer-attachments">{attachments.map(attachment => <PendingAttachmentCard key={attachment.selectionId} attachment={attachment} disabled={sending || choosing} onRemove={() => draft.remove(attachment.selectionId)} />)}</div>}
-    {attachments.length > 0 && <small className="composer-attachment-error">附件将共享给本群伙伴；图片理解取决于伙伴能力，外部线程伙伴仅收到附件信息，文件需另行共享。</small>}
-    {attachmentError && <small role="alert" className="composer-attachment-error">{attachmentError}</small>}
+    {attachments.length > 0 && <small data-feedback="info" className="composer-attachment-error">附件将共享给本群伙伴；图片理解取决于伙伴能力，外部线程伙伴仅收到附件信息，文件需另行共享。</small>}
+    {attachmentError && <small data-feedback="error" role="alert" className="composer-attachment-error">{attachmentError}</small>}
     <div className="studio-composer__editor">
       <div className="studio-composer__highlights" ref={highlightsRef} aria-hidden="true">{highlightedText(value, mentionsEnabled ? mentions : [])}{value.endsWith('\n') ? '\u200b' : null}</div>
       <textarea

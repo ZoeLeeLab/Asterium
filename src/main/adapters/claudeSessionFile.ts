@@ -7,27 +7,39 @@ export async function readClaudeSessionFile(selectedPath: string, claudeProjects
   const sessionFilePath = await realpath(selectedPath);
   const relative = path.relative(root, sessionFilePath);
   if (!relative || relative.startsWith('..') || path.isAbsolute(relative) || path.extname(sessionFilePath).toLowerCase() !== '.jsonl') throw new Error('INVALID_CLAUDE_SESSION_FILE');
+  const sessionId = path.basename(sessionFilePath, '.jsonl');
+  if (!isUuid(sessionId)) throw new Error('INVALID_CLAUDE_SESSION_FILE');
   const handle = await open(sessionFilePath, 'r');
   try {
-    const buffer = Buffer.alloc(1024 * 1024);
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-    let sessionId = '';
-    let workingDirectory = '';
-    for (const line of buffer.toString('utf8', 0, bytesRead).split(/\r?\n/)) {
-      if (!line.trim()) continue;
-      try {
-        const value: unknown = JSON.parse(line);
-        if (!isRecord(value)) continue;
-        if (!sessionId && typeof value.sessionId === 'string') sessionId = value.sessionId;
-        if (!workingDirectory && typeof value.cwd === 'string') workingDirectory = value.cwd;
-        if (sessionId && workingDirectory) break;
-      } catch {
-        // Ignore unrelated malformed lines and continue scanning the session header.
+    // A resumed session can change CWD while its initial header stays unchanged.
+    // Read backwards asynchronously, keeping bounded records rather than loading a long transcript.
+    let position = (await handle.stat()).size, scanned = 0, pending = Buffer.alloc(0);
+    const maxRecordBytes = 4 * 1024 * 1024, maxScanBytes = 16 * 1024 * 1024;
+    while (position > 0 && scanned < maxScanBytes) {
+      const length = Math.min(position, 64 * 1024);
+      position -= length; scanned += length;
+      const chunk = Buffer.alloc(length);
+      const { bytesRead } = await handle.read(chunk, 0, length, position);
+      if (bytesRead !== length) throw new Error('CLAUDE_SESSION_CHANGED');
+      const data = Buffer.concat([chunk, pending]);
+      let end = data.length;
+      for (let index = data.length - 1; index >= 0; index--) {
+        if (data[index] !== 10 && !(position === 0 && index === 0)) continue;
+        const start = data[index] === 10 ? index + 1 : 0;
+        const bytes = data.subarray(start, end); end = index;
+        if (bytes.length > maxRecordBytes) throw new Error('CLAUDE_SESSION_METADATA_TOO_LARGE');
+        const line = bytes.toString('utf8').trim();
+        if (!line) continue;
+        let value: unknown;
+        try { value = JSON.parse(line); } catch { throw new Error('CLAUDE_SESSION_CHANGED'); }
+        if (!isRecord(value) || typeof value.cwd !== 'string') continue;
+        if (typeof value.sessionId !== 'string' || value.sessionId.toLowerCase() !== sessionId.toLowerCase() || !path.isAbsolute(value.cwd)) throw new Error('INVALID_CLAUDE_SESSION_FILE');
+        return { sessionId, sessionFilePath, workingDirectory: await realpath(value.cwd) };
       }
+      pending = data.subarray(0, Math.max(0, end));
+      if (pending.length > maxRecordBytes) throw new Error('CLAUDE_SESSION_METADATA_TOO_LARGE');
     }
-    if (!isUuid(sessionId) || path.basename(sessionFilePath, '.jsonl').toLowerCase() !== sessionId.toLowerCase() || !workingDirectory) throw new Error('INVALID_CLAUDE_SESSION_FILE');
-    const resolvedDirectory = await realpath(workingDirectory);
-    return { sessionId, sessionFilePath, workingDirectory: resolvedDirectory };
+    throw new Error('INVALID_CLAUDE_SESSION_FILE');
   } finally {
     await handle.close();
   }

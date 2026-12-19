@@ -209,8 +209,8 @@ export function MemoryImportPanel({ partnerId, partnerName = '当前伙伴' }: {
     <div className="memory-fallback-content"><div className="memory-editor memory-import-editor">
       {backup && <div className="memory-editor-wide memory-import-file">
         <button className="secondary-button" type="button" disabled={backupBusy} onClick={() => void chooseBackup()}><Upload size={15} />导入星丛记忆</button>
-        {backupReceipt && <small role="status">已恢复 {backupReceipt.added} 条记忆，跳过 {backupReceipt.skipped} 条已有记录。</small>}
-        {!backupPreview && backupError && <small role="alert" className="modal-error">{backupError}</small>}
+        {backupReceipt && <small data-feedback="success" role="status">已恢复 {backupReceipt.added} 条记忆，跳过 {backupReceipt.skipped} 条已有记录。</small>}
+        {!backupPreview && backupError && <small data-feedback="error" role="alert" className="modal-error">{backupError}</small>}
       </div>}
       {receipt ? <>
         <p className="memory-editor-wide" role="status">已导入 {receipt.added} 条，跳过 {receipt.skipped} 条。{undo && `已移入归档库 ${undo.removed} 条，保留 ${undo.retained} 条已修改或被引用的记忆。`}</p>
@@ -220,7 +220,7 @@ export function MemoryImportPanel({ partnerId, partnerName = '当前伙伴' }: {
         </footer>
       </> : candidates ? <>
         <p className="memory-editor-wide" role="status">{candidates.length ? `提炼了 ${candidates.length} 条候选。请核对原文，再选择要写入的条目。` : incomplete ? '未能生成可导入的候选。' : previewSummary?.duplicateCount ? `提炼出的 ${previewSummary.duplicateCount} 条候选与已有条目重复。` : '模型没有提炼出值得长期保留的记忆。单次问答、临时看图和只有附件名的内容通常不会生成记忆。可返回补充背景或选择另一段对话。'}</p>
-        {incomplete && previewSummary && <p className="memory-editor-wide" role="alert">
+        {incomplete && previewSummary && <p data-feedback={candidates.length ? 'warning' : 'error'} className="memory-editor-wide" role="alert">
           跳过 {previewSummary.rejectedCount} 条未通过校验的候选，{previewSummary.failedBatchCount} 个片段提炼失败。
           {previewSummary.diagnostic && ` 首个问题：${importError(new Error(previewSummary.diagnostic))}。`}
         </p>}
@@ -267,12 +267,12 @@ export function MemoryImportPanel({ partnerId, partnerName = '当前伙伴' }: {
             : <button type="button" className="primary-button" disabled={!!busy || !config?.credentialConfigured || !text.trim() || text.length > MEMORY_IMPORT_MAX_CHARS} onClick={() => void preview()}>发送并生成预览</button>}
         </footer>
       </>}
-      {error && <p className="form-error memory-editor-wide" role="alert">{error}</p>}
+      {error && <p data-feedback="error" className="form-error memory-editor-wide" role="alert">{error}</p>}
     </div></div>
   </details>
     {backupPreview && <Modal title="导入记忆备份" onClose={cancelBackup} initialFocusRef={cancelBackupButton}>
       <div className="modal-body"><p>将 {backupPreview.fileName} 中的 {backupPreview.total} 条记忆导入「{partnerName}」{backupPreview.archived ? `，其中 ${backupPreview.archived} 条留在归档库` : ''}。已有记录会保留。</p>
-        {backupError && <p className="modal-error" role="alert">{backupError}</p>}
+        {backupError && <p data-feedback="error" className="modal-error" role="alert">{backupError}</p>}
       </div>
       <footer className="modal-footer"><button type="button" ref={cancelBackupButton} className="secondary-button" disabled={backupBusy} onClick={cancelBackup}>取消</button><button type="button" className="primary-button" disabled={backupBusy || !backupPreview.total} onClick={() => void importBackup()}>{backupBusy ? '正在导入…' : '确认导入备份'}</button></footer>
     </Modal>}

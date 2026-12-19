@@ -1,3 +1,4 @@
+import { useFeedbackState } from '../../app/useFeedbackState';
 import { SwitchInput } from '../ui/SwitchInput';
 import { BookOpen, ChevronDown, Download, Feather, RefreshCw, Save } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -56,7 +57,7 @@ export function DiaryModal({ partnerId, onClose }: { partnerId: string; onClose:
     <div className="diary-modal-toolbar"><label>伙伴<select aria-label="日记伙伴" value={partner?.id ?? ''} onChange={(event) => { setSelectedId(event.target.value); setSelectedDate(undefined); }}>{partners.map((item) => <option key={item.id} value={item.id}>{item.publicIdentity.displayName}{item.isRemoved ? '（已移除 · 历史只读）' : ''}</option>)}</select></label><span>{entries.filter((item) => item.state === 'completed').length} 篇日记 · 只读</span><button className="icon-button" type="button" disabled={busy} aria-label="刷新日记" onClick={() => void load()}><RefreshCw size={16} className={busy ? 'diary-refreshing' : ''} /></button></div>
     <div className="diary-modal-scroll">
       {partner && <DiaryConfig key={`${partner.id}:${config?.revision ?? 0}`} partner={partner} conversations={state.conversations} config={config} notice={snapshot.notices?.[partner.id]} onSaved={load} />}
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && <p data-feedback="error" className="form-error" role="alert">{error}</p>}
       <section className="diary-paper-stack" aria-label="日记记录">{partner && entries.map((entry) => <DiaryPaper key={`${partner.id}:${entry.date}`} entry={entry} partner={partner} sourceTitle={state.conversations.find((item) => item.id === entry.conversationId)?.title} expanded={entry.date === date} onExpand={() => setSelectedDate(entry.date === date ? '' : entry.date)} />)}
         {!entries.length && <div className="diary-empty"><span><Feather size={28} /></span><h3>下一页，留给今天</h3><p>还没有日记。展开每日写作设置，选择来源单聊和时间。</p><small>错过时间不补写，每天最多一次尝试。</small></div>}
       </section>
@@ -67,7 +68,7 @@ export function DiaryModal({ partnerId, onClose }: { partnerId: string; onClose:
 function DiaryPaper({ entry, partner, sourceTitle, expanded, onExpand }: { entry: PartnerDiaryEntry; partner: Partner; sourceTitle?: string; expanded: boolean; onExpand: () => void }) {
   const [loaded, setLoaded] = useState<{ key: string; document?: PartnerDiaryDocument }>();
   const request = useRef<{ key: string; work: Promise<PartnerDiaryDocument | undefined> } | undefined>(undefined);
-  const [error, setError] = useState(''); const [notice, setNotice] = useState(''); const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState(''); const [notice, setNotice, exportTone, setExportFeedback] = useFeedbackState('success'); const [exporting, setExporting] = useState(false);
   const key = `${entry.state}:${entry.finishedAt}`;
   const content = loaded?.key === key ? loaded.document?.content : undefined;
   useEffect(() => {
@@ -83,8 +84,8 @@ function DiaryPaper({ entry, partner, sourceTitle, expanded, onExpand }: { entry
       <footer className="diary-paper-footer"><span>—— {partner.publicIdentity.displayName}<small>来源：{sourceTitle ?? '原会话已不在'}</small></span><div><time>{entry.state === 'completed' ? '写于' : '记录于'} {new Date(entry.finishedAt ?? entry.attemptedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</time><button className="diary-export" type="button" disabled={!content || exporting || entry.state !== 'completed'} onClick={async () => {
         if (exporting || !window.asteriumPartnerDiary) return; setExporting(true); setNotice('');
         try { if (await window.asteriumPartnerDiary.exportMarkdown({ partnerId: partner.id, date: entry.date })) setNotice('已导出 Markdown。'); }
-        catch { setNotice('导出未完成，请稍后重试。'); } finally { setExporting(false); }
-      }}><Download size={14} />导出 Markdown</button></div></footer>{notice && <p className="diary-export-notice" role="status">{notice}</p>}
+        catch { setExportFeedback('导出未完成，请稍后重试。', 'error'); } finally { setExporting(false); }
+      }}><Download size={14} />导出 Markdown</button></div></footer>{notice && <p data-feedback={exportTone} className="diary-export-notice" role="status">{notice}</p>}
     </div>}
   </article>;
 }
@@ -113,7 +114,7 @@ function DiaryConfig({ partner, conversations, config, notice, onSaved }: { part
       <label className="memory-editor-wide">来源单聊<select aria-label="日记来源会话" value={conversationId} onChange={(event) => { setConversationId(event.target.value); setAcknowledged(false); }}><option value="" disabled>请选择该伙伴的一条单聊</option>{config?.conversationId && !sources.some((item) => item.id === config.conversationId) && <option value={config.conversationId}>来源会话已不在</option>}{sources.map((item) => <option key={item.id} value={item.id}>{item.title}{item.isArchived ? '（已归档）' : ''}</option>)}</select></label>
       <p className="memory-muted memory-editor-wide">只取所选单聊当天已完成的内容。每天最多一次；无内容、忙碌、不可用或错过时间则跳过，不自动重试、不过日补写。日记不进入记忆搜索、简报或新会话。</p>
       {upstream && <label className="diary-enable memory-editor-wide diary-upstream-warning"><input type="checkbox" aria-label="确认上游日记历史风险" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} /><span>我知道：这是接回伙伴，日记请求和回复会进入上游现有线程，不能像本地/API 伙伴一样隔离历史。上游已有上下文及权限仍由上游管理，线程变化后需重新选择。</span></label>}
-      {(notice || error) && <p className="form-error memory-editor-wide" role="alert">{error || notice}</p>}
+      {(notice || error) && <p data-feedback={error ? 'error' : 'info'} className="form-error memory-editor-wide" role={error ? 'alert' : 'status'}>{error || notice}</p>}
       <footer className="memory-editor-wide"><button className="primary-button" disabled={busy || !conversationId || !time || (enabled && upstream && !acknowledged)}><Save size={15} />{busy ? '保存中…' : '保存日记设置'}</button></footer>
     </form>}
   </div></details>;

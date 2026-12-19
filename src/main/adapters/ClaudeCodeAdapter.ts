@@ -1,4 +1,5 @@
 import { groupQueryTools, groupHistoryQuerySchema } from '../../shared/groupQuery';
+import { claudeRegeneration, assertClaudeRegenerationUnchanged } from './ClaudeRegenerationNative';
 import { mailToolDefinitions, mailReadSchema, mailSearchSchema } from '../../shared/mail';
 import { withHandoffContext } from '../../shared/contextHandoff';
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
@@ -205,6 +206,7 @@ export class ClaudeCodeAdapter implements PartnerAdapter {
   }
 
   private async *sendMessageLegacy(command: SendMessageCommand): AsyncIterable<PartnerEvent> {
+    if (command.claudeRegenerate) throw new Error('CLAUDE_REGENERATION_UNAVAILABLE');
     const sessionId = command.sessionId ?? randomUUID();
     const routeKey = journalKey(command.partnerId, command.conversationId, sessionId);
     const runId = randomUUID();
@@ -310,6 +312,10 @@ export class ClaudeCodeAdapter implements PartnerAdapter {
 
   private async *sendMessageCli(command: SendMessageCommand): AsyncIterable<PartnerEvent> {
     const { createClaudeToolSet, query, tool } = await loadClaudeCliRuntime();
+    const regeneration = claudeRegeneration(command);
+    if (command.claudeRegenerate && !regeneration) throw new Error('CLAUDE_REGENERATION_UNAVAILABLE');
+    if (regeneration && !regeneration.beforeId) throw new Error('CLAUDE_REGENERATION_FIRST_TURN_UNSUPPORTED');
+    if (regeneration) await assertClaudeRegenerationUnchanged(regeneration);
     const sessionId = command.sessionId ?? randomUUID();
     const routeKey = journalKey(command.partnerId, command.conversationId, sessionId);
     const runId = randomUUID();
@@ -499,14 +505,16 @@ export class ClaudeCodeAdapter implements PartnerAdapter {
       alwaysLoad: true,
     }) : undefined;
     const cliQuery = query({
-      prompt: `${withHandoffContext(command.content.text, command.contextHandoff)}${attachmentPrompt(resolvedAttachments)}`,
+      prompt: regeneration?.prompt ?? `${withHandoffContext(command.content.text, command.contextHandoff)}${attachmentPrompt(resolvedAttachments)}`,
       options: {
         abortController,
         cwd: this.workingDirectory,
         pathToClaudeCodeExecutable: this.executablePath,
         settingSources: ['user', 'project', 'local'],
         additionalDirectories: [...new Set([...this.additionalDirectories, ...resolvedAttachments.map((item) => path.dirname(item.path))])],
-        ...(command.sessionId ? { resume: command.sessionId } : { sessionId }),
+        ...(regeneration ? { sessionId, resume: regeneration.sourceSessionId, forkSession: true,
+          resumeSessionAt: regeneration.beforeId, resumeDropsTurn: regeneration.userId }
+          : command.sessionId ? { resume: command.sessionId } : { sessionId }),
         permissionMode: claudePermissionMode(permissionMode),
         systemPrompt: {
           type: 'preset',
@@ -635,12 +643,13 @@ export class ClaudeCodeAdapter implements PartnerAdapter {
       },
     });
     this.active.set(runId, { kind: 'cli', query: cliQuery, abortController, cancelled: false });
-    yield remember(wrap({ type: 'session.bound', isNew: !command.sessionId }));
+    yield remember(wrap({ type: 'session.bound', isNew: Boolean(regeneration) || !command.sessionId }));
     if (command.execution?.planMode === 'plan') yield remember(wrap({ type: 'plan.updated', status: 'planning', explanation: 'Claude Code 原生 Plan 模式已开启；规划期间不会修改文件。' }));
 
     void (async () => {
       try {
         for await (const message of cliQuery) {
+          if (regeneration && 'session_id' in message && message.session_id !== sessionId) throw new Error('CLAUDE_REGENERATION_SESSION_MISMATCH');
           if (planDeclined) continue;
           for (const event of parser.parseLine(JSON.stringify(message))) queue.push(event);
         }

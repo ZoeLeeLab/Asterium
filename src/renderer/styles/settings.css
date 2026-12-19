@@ -320,7 +320,7 @@
 .form-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: 0 0 66px; padding: 9px 13px; border-top: 1px solid var(--border); background: color-mix(in srgb,var(--surface-strong) 80%,transparent); }
 .form-footer > p { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: calc(9px * var(--ui-font-scale,1)); }
 .form-footer > div { display: flex; align-items: center; gap: 10px; }
-.form-error { max-width: 220px; color: var(--danger); font-size: calc(9px * var(--ui-font-scale,1)); text-align: right; }
+.form-error { max-width: 220px; color: var(--feedback-color,var(--danger)); font-size: calc(9px * var(--ui-font-scale,1)); text-align: right; }
 .success-state { display: flex; flex: 1; align-items: center; justify-content: center; flex-direction: column; gap: 11px; padding: 32px; text-align: center; }
 .success-mark { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; color: white; background: linear-gradient(145deg,var(--success),color-mix(in srgb,var(--success) 60%,var(--accent))); box-shadow: 0 14px 32px color-mix(in srgb,var(--success) 25%,transparent); }
 .success-state h2 { color: var(--text-strong); font-size: calc(20px * var(--ui-font-scale,1)); }
@@ -406,13 +406,13 @@
 .memory-partner-list { display: grid; gap: 5px; max-height: 610px; padding: 0 7px 8px; overflow: auto; }
 .memory-partner-item { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; border: 1px solid transparent; border-radius: 12px; background: transparent; overflow: hidden; }
 .memory-partner-item.active { border-color: var(--accent); background: color-mix(in srgb,var(--accent) 9%,var(--surface)); }
-.memory-partner-item.is-removed { border-style: dashed; border-color: color-mix(in srgb,var(--danger) 42%,var(--border-soft)); background: color-mix(in srgb,var(--danger) 6%,var(--surface)); }
+.memory-partner-item.is-removed { border-style: dashed; border-color: color-mix(in srgb,var(--muted) 42%,var(--border-soft)); background: color-mix(in srgb,var(--muted) 6%,var(--surface)); }
 .memory-partner-item > button:first-child { display: grid; grid-template-columns: 32px minmax(0,1fr); align-items: center; gap: 8px; min-width: 0; padding: 8px; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; }
 .memory-partner-item > button:first-child > span { display: grid; gap: 2px; min-width: 0; }
 .memory-partner-item > button:first-child strong, .memory-partner-item > button:first-child small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .memory-partner-item > button:first-child strong { font-size: calc(12px * var(--ui-font-scale,1)); }
 .memory-partner-item > button:first-child small { color: var(--text-muted); font-size: calc(10px * var(--ui-font-scale,1)); }
-.memory-partner-item.is-removed > button:first-child small { color: var(--danger); }
+.memory-partner-item.is-removed > button:first-child small { color: var(--muted); }
 .memory-partner-trash { display: grid; place-items: center; width: 28px; height: 28px; margin-right: 6px; border: 1px solid color-mix(in srgb,var(--danger) 35%,var(--border-soft)); border-radius: 8px; color: var(--danger); background: transparent; cursor: pointer; }
 .memory-partner-trash:hover { background: color-mix(in srgb,var(--danger) 10%,transparent); }
 .memory-content-panel { display: grid; align-content: start; gap: 12px; min-width: 0; }
@@ -585,8 +585,8 @@
   box-shadow: inset 3px 0 0 var(--accent-strong);
 }
 .memory-partner-item.is-removed {
-  border-color: color-mix(in srgb,var(--danger) 48%,var(--border));
-  background: color-mix(in srgb,var(--danger) 7%,var(--surface-strong));
+  border-color: color-mix(in srgb,var(--muted) 48%,var(--border));
+  background: color-mix(in srgb,var(--muted) 7%,var(--surface-strong));
 }
 .memory-partner-item > button:first-child {
   grid-template-columns: 38px minmax(0,1fr);
@@ -596,7 +596,7 @@
 .memory-partner-item > button:first-child .avatar { width: 36px; height: 36px; }
 .memory-partner-item > button:first-child strong { color: var(--text-strong); font-size: calc(13px * var(--ui-font-scale,1)); }
 .memory-partner-item > button:first-child small { color: var(--muted); font-size: calc(10px * var(--ui-font-scale,1)); }
-.memory-partner-item.is-removed > button:first-child small { color: var(--danger); font-weight: 600; }
+.memory-partner-item.is-removed > button:first-child small { color: var(--muted); font-weight: 600; }
 .memory-partner-trash {
   width: 30px;
   height: 30px;

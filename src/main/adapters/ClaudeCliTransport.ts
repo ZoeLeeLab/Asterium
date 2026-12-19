@@ -19,6 +19,7 @@ type Hook = { matcher?: string; hooks: Array<(input: HookInput) => Promise<HookR
 export interface Options {
   cwd: string; pathToClaudeCodeExecutable: string; abortController?: AbortController;
   sessionId?: string; resume?: string; additionalDirectories?: string[];
+  forkSession?: boolean; resumeSessionAt?: string; resumeDropsTurn?: string;
   permissionMode?: 'default' | 'plan' | 'dontAsk' | 'auto';
   systemPrompt?: string | { type: 'preset'; preset: 'claude_code'; append?: string; snapshot?: boolean };
   settingSources?: string[]; settings?: { disableAllHooks?: boolean }; strictMcpConfig?: boolean;
@@ -51,7 +52,7 @@ function stopChild(child: ChildProcessWithoutNullStreams) {
 }
 
 /** Official CLI subprocess with a stdio MCP permission host. No Anthropic SDK or login implementation. */
-export function query(input: { prompt: string; options: Options }): Query {
+export function query(input: { prompt: string | Record<string, unknown>[]; options: Options }): Query {
   const controller = input.options.abortController ?? new AbortController();
   const children = new Set<ChildProcessWithoutNullStreams>();
   let closed = false;
@@ -64,7 +65,7 @@ export function query(input: { prompt: string; options: Options }): Query {
   return { next: () => stream.next(), return: async () => { stop(); return stream.return(undefined); }, throw: error => stream.throw(error), close: stop, [Symbol.asyncIterator]() { return this; } };
 }
 
-async function* run(prompt: string, options: Options, controller: AbortController, children: Set<ChildProcessWithoutNullStreams>, closed: () => boolean): AsyncGenerator<ClaudeCliMessage> {
+async function* run(prompt: string | Record<string, unknown>[], options: Options, controller: AbortController, children: Set<ChildProcessWithoutNullStreams>, closed: () => boolean): AsyncGenerator<ClaudeCliMessage> {
   controller.signal.throwIfAborted();
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'asterium-claude-cli-'));
   const helper = path.join(bridgeRoot(), 'AsteriumClaudePipeHost.exe');
@@ -150,6 +151,11 @@ async function* run(prompt: string, options: Options, controller: AbortControlle
     if (options.settingSources) args.push('--setting-sources', options.settingSources.join(','));
     if (options.strictMcpConfig) args.push('--strict-mcp-config');
     if (options.resume) args.push('--resume', options.resume); else if (options.sessionId) args.push('--session-id', options.sessionId);
+    if (options.forkSession) {
+      if (!options.resume || !options.resumeSessionAt || !options.resumeDropsTurn || !options.sessionId) throw new Error('CLAUDE_REGENERATION_BOUNDARY_UNAVAILABLE');
+      args.push('--fork-session', '--session-id', options.sessionId, '--resume-session-at', options.resumeSessionAt, '--resume-drops-turn', options.resumeDropsTurn);
+    }
+    if (Array.isArray(prompt)) args.push('--input-format', 'stream-json');
     if (options.additionalDirectories?.length) args.push('--add-dir', ...options.additionalDirectories);
     if (options.model) args.push('--model', options.model);
     if (options.persistSession === false) args.push('--no-session-persistence');
@@ -173,7 +179,8 @@ async function* run(prompt: string, options: Options, controller: AbortControlle
     cli.on('error', error => { spawnError = error; }); cli.stderr.on('data', bytes => { stderr = (stderr + String(bytes)).slice(-2000); }); cli.stdin.on('error', () => {});
     const exited = new Promise<number | null>(resolve => cli!.once('close', resolve));
     outputLines = readline.createInterface({ input: cli.stdout, crlfDelay: Infinity });
-    cli.stdin.end(prompt, 'utf8');
+    cli.stdin.end(typeof prompt === 'string' ? prompt : JSON.stringify({ type: 'user', session_id: options.sessionId ?? options.resume ?? '',
+      message: { role: 'user', content: prompt } }) + '\n', 'utf8');
     for await (const line of outputLines) {
       if (line.length > 4_000_000) throw new Error('CLAUDE_CLI_MESSAGE_TOO_LARGE');
       if (!line.trim()) continue;

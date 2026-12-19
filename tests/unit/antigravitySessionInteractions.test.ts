@@ -13,20 +13,21 @@ import { AntigravitySessionService } from '../../src/main/runtime/AntigravitySes
 import { isAntigravitySessionState } from '../../src/shared/antigravityModels';
 import type { AntigravityAcpClient } from '../../src/main/adapters/AntigravityAcpClient';
 
-const fixture = vi.hoisted(() => ({ sessions: [] as Record<string, unknown>[], calls: [] as string[] }));
+const fixture = vi.hoisted(() => ({ sessions: [] as Record<string, unknown>[], calls: [] as string[], params: [] as unknown[] }));
 vi.mock('../../src/main/adapters/AntigravityAcpClient', () => ({
   record: (value: unknown) => value && typeof value === 'object' && !Array.isArray(value) ? value : undefined,
   AntigravityAcpClient: class {
     close() { fixture.calls.push('close'); }
-    async request(method: string) {
+    async request(method: string, params: unknown) {
       fixture.calls.push(method);
+      fixture.params.push(params);
       if (method === 'initialize') return { protocolVersion: 1, agentInfo: { name: 'Antigravity ACP Server' }, agentCapabilities: { sessionCapabilities: { list: {} } } };
       if (method === 'session/list') return { sessions: fixture.sessions };
       throw Error('unexpected');
     }
   },
 }));
-beforeEach(() => { fixture.sessions = []; fixture.calls = []; });
+beforeEach(() => { fixture.sessions = []; fixture.calls = []; fixture.params = []; });
 const options = (category: string, currentValue: string, values: string[]) => ({ id: `native-${category}`, category, type: 'select', currentValue, options: values.map(value => ({ value, name: `Official ${value}` })) });
 const state = { configOptions: [options('model', 'fixture-model', ['fixture-model', 'fixture-next']), options('thought_level', 'high', ['low', 'high']), options('mode', 'default', ['default', 'auto', 'plan'])] };
 const command: SendMessageCommand = { protocolVersion: AGENT_PROTOCOL_VERSION, type: 'message.send', commandId: 'fixture-command', connectionSource: 'local_cli', partnerId: 'fixture-partner', conversationId: 'fixture-conversation', clientMessageId: 'fixture-message', content: { type: 'text', text: 'synthetic' } };
@@ -137,4 +138,17 @@ it('filters official session results by authorized cwd even when server ignores 
   await expect(service.assertSession('fixture-cli', root, 'fixture-other')).rejects.toThrow('WORKSPACE_MISMATCH');
   expect(fixture.calls).not.toContain('session/new'); expect(fixture.calls).not.toContain('session/prompt');
   service.dispose(); await expect(service.list('fixture-cli', root)).rejects.toThrow('CLOSED');
+});
+
+it('discovers only valid public session metadata without creating, loading or granting a session', async () => {
+  const a = path.resolve('fixture-A'), b = path.resolve('fixture-B');
+  fixture.sessions = [{ sessionId: 'fixture-A', cwd: pathToFileURL(a).href }, { sessionId: 'fixture-B', cwd: b },
+    { sessionId: 'relative', cwd: './relative' }, { sessionId: 'invalid-uri', cwd: 'file:%invalid' }, { sessionId: 'fixture-A', cwd: a }];
+  const service = new AntigravitySessionService();
+  expect((await service.discover('fixture-cli', path.resolve('fixture-launch'), undefined, 'fixture-cursor')).sessions).toEqual([
+    { sessionId: 'fixture-A', cwd: a, title: 'Antigravity 会话' }, { sessionId: 'fixture-B', cwd: b, title: 'Antigravity 会话' },
+  ]);
+  expect(fixture.calls).toEqual(['initialize', 'session/list', 'close']);
+  expect(fixture.params[1]).toEqual({ cursor: 'fixture-cursor' });
+  service.dispose();
 });

@@ -1,3 +1,4 @@
+import { useFeedbackState } from './useFeedbackState';
 import { useCallback, useEffect, useState } from 'react';
 import { APPEARANCE_KEY, CODE_FONTS, TEXT_FONTS, loadAppearance, normalizeAppearance, type AppearanceUpdate } from './appearance';
 import { compileCustomCss, customizationCss, normalizeCustomization, rgba } from './appearanceCustomization';
@@ -5,7 +6,7 @@ import { readWallpaper } from './appearanceImages';
 import type { ThemeMode } from '../types/domain';
 
 export function useAppearance() {
-  const [appearanceError, setAppearanceError] = useState<string | null>(null);
+  const [appearanceError, setAppearanceError, appearanceFeedbackTone, setAppearanceFeedback] = useFeedbackState();
   const [appearance, setAppearance] = useState(loadAppearance);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
   const theme: ThemeMode = appearance.mode === 'system' ? systemDark ? 'dark' : 'light' : appearance.mode;
@@ -28,19 +29,18 @@ export function useAppearance() {
     try {
       localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearance));
       localStorage.setItem('asterium.theme.v1', appearance.mode);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- report external storage failures to the settings UI.
     } catch { setAppearanceError('外观保存失败，重启后可能无法保留。请检查本地存储空间。'); }
     void window.asteriumAppearance?.setTitlebarTheme(theme);
-  }, [appearance, theme]);
-  const updateAppearance = useCallback((patch: AppearanceUpdate) => { setAppearanceError(null); setAppearance((current) => normalizeAppearance({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) })); }, []);
+  }, [appearance, theme, setAppearanceError]);
+  const updateAppearance = useCallback((patch: AppearanceUpdate) => { setAppearanceError(''); setAppearance((current) => normalizeAppearance({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) })); }, [setAppearanceError]);
   useEffect(() => {
     const recover = () => {
       setAppearance(current => ({ ...current, customization: { ...normalizeCustomization(null), css: current.customization.css } }));
-      setAppearanceError('已恢复主题默认外观，自定义 CSS 已停用，草稿保留。');
+      setAppearanceFeedback('已恢复主题默认外观，自定义 CSS 已停用，草稿保留。', 'info');
       window.location.hash = '#/settings/partners?section=appearance&recovery=' + Date.now();
     };
     return window.asteriumAppearance?.onRecovery?.(recover);
-  }, []);
+  }, [setAppearanceFeedback]);
   useEffect(() => {
     const root = document.documentElement, custom = appearance.customization;
     root.dataset.messageStyle = custom.messageStyle;
@@ -54,7 +54,7 @@ export function useAppearance() {
     }
     document.head.append(style);
     return () => { overrides.remove(); style.remove(); };
-  }, [appearance.customization, theme]);
+  }, [appearance.customization, theme, setAppearanceError]);
   const background = appearance.customization[theme].background;
   useEffect(() => {
     const root = document.documentElement;
@@ -75,8 +75,8 @@ export function useAppearance() {
       objectUrl = URL.createObjectURL(blob); root.style.setProperty('--appearance-wallpaper', `url("${objectUrl}")`);
     }).catch(error => { if (!disposed) setAppearanceError(error instanceof Error ? error.message : '背景读取失败。'); });
     return () => { disposed = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [imageId, imageVisible]);
+  }, [imageId, imageVisible, setAppearanceError]);
   const setTheme = useCallback((mode: ThemeMode) => updateAppearance({ mode }), [updateAppearance]);
   const toggleTheme = useCallback(() => updateAppearance({ mode: theme === 'light' ? 'dark' : 'light' }), [theme, updateAppearance]);
-  return { appearanceError, appearance, updateAppearance, theme, setTheme, toggleTheme };
+  return { appearanceError: appearanceError || null, appearanceFeedbackTone, appearance, updateAppearance, theme, setTheme, toggleTheme };
 }

@@ -1,3 +1,4 @@
+import { feedbackToneForState } from '../../app/feedbackPresentation';
 import { SwitchInput } from '../ui/SwitchInput';
 import { useId, useState } from 'react';
 import { APP_VERSION } from '../../../shared/appRelease';
@@ -35,7 +36,7 @@ function NoticeDocument({ title, load }: typeof noticeDocuments[number]) {
     <button className="secondary-button" type="button" aria-expanded={expanded} aria-controls={id} onClick={() => void toggle()}>{expanded ? '收起' : '查看'}{title}</button>
     {expanded && <div id={id}>
       {loading && <p role="status">正在读取随应用提供的声明…</p>}
-      {error && <p role="alert">声明暂时无法读取，请收起后重试。</p>}
+      {error && <p data-feedback="error" role="alert">声明暂时无法读取，请收起后重试。</p>}
       {text !== undefined && <pre className="about-notice-text" tabIndex={0} aria-label={title}>{text}</pre>}
     </div>}
   </div>;
@@ -59,8 +60,8 @@ export function AboutSettingsView() {
       <h1>星丛 Asterium</h1>
       <p>让熟悉你的 AI 伙伴，在同一个工作台相伴与协作。</p>
       <small>{APP_VERSION}</small>
-      <p role="status">{updateStatusText(snapshot)}</p>
-      {operationError && <p role="alert">{operationError}</p>}
+      <p data-feedback={feedbackToneForState(snapshot.phase)} role="status">{updateStatusText(snapshot)}</p>
+      {operationError && <p data-feedback="error" role="alert">{operationError}</p>}
       <div className="about-update-actions">
         <button className="secondary-button" type="button" disabled={!snapshot.configured || busy || downloaded} onClick={() => void run(window.asteriumUpdates?.check)}>检查更新</button>
         {snapshot.release && !downloaded && !busy && <button className="primary-button" type="button" onClick={() => void run(window.asteriumUpdates?.download)}>下载新版本</button>}
@@ -77,7 +78,7 @@ export function AboutSettingsView() {
       <label><span>启动时自动检查更新</span><SwitchInput checked={settings.checkUpdatesAtStartup} disabled={!snapshot.configured || !available || saving} onChange={event => void update({ checkUpdatesAtStartup: event.target.checked })} /></label>
       <label><span>接收测试版更新</span><SwitchInput checked={settings.includePrereleaseUpdates} disabled={!snapshot.configured || !available || saving} onChange={event => void update({ includePrereleaseUpdates: event.target.checked })} /></label>
     </section>
-    {settingsError && <p role="alert">{settingsError}</p>}
+    {settingsError && <p data-feedback="error" role="alert">{settingsError}</p>}
     {snapshot.release?.notes && <details className="about-details"><summary>新版本说明 · {snapshot.release.version}</summary><pre className="about-notice-text">{snapshot.release.notes}</pre></details>}
     <details className="about-details"><summary>许可证与致谢</summary>
       <p>自有代码采用 MPL-2.0，素材与品牌范围另列。第三方条款各自适用；Electron 与 Chromium 声明另随应用目录提供。</p>

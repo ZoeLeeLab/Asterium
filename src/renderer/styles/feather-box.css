@@ -288,7 +288,7 @@
 }
 .feather-box-category-form input { flex: 1; }
 .feather-box-category-form button { display: grid; flex: 0 0 auto; place-items: center; }
-.feather-box-category-error, .feather-box-note-error { color: #9a344a; font-size: calc(13px * var(--ui-font-scale, 1)); }
+.feather-box-category-error, .feather-box-note-error { color: var(--feedback-color,var(--danger)); font-size: calc(13px * var(--ui-font-scale, 1)); }
 .feather-box-category-error { margin: 0 0 12px; }
 .feather-box-scroll {
   grid-area: 1 / 2 / -1 / -1;
