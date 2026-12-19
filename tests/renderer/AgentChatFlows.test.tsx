@@ -4,10 +4,75 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
 import { PrototypeProvider } from '../../src/renderer/app/PrototypeProvider';
 import { STATE_KEY } from '../../src/renderer/app/persistence';
+import type { CodexThreadDirectoryPreview } from '../../src/shared/codexThreadImport';
 import { AGENT_PROTOCOL_VERSION, COMMON_IMAGE_MIME_TYPES, MAX_MESSAGE_ATTACHMENT_BYTES, type RendererAgentEvent, type SendMessageCommand } from '../../src/shared/agentProtocol';
 
 describe('local Codex renderer flow', () => {
   afterEach(() => { window.asteriumAgents = undefined; window.asteriumAttachments = undefined; });
+
+  it('highlights Codex import before the folder picker resolves and restores the previous choice on cancellation or failure', async () => {
+    let resolvePicker!: (value: CodexThreadDirectoryPreview | null) => void;
+    let rejectPicker!: (error: Error) => void;
+    const choose = vi.fn(() => new Promise<CodexThreadDirectoryPreview | null>((resolve, reject) => { resolvePicker = resolve; rejectPicker = reject; }));
+    const prepare = vi.fn(async () => ({ grantId: 'native-cwd', displayPath: 'K:\\qa\\native-cwd' }));
+    const confirm = vi.fn();
+    const selectWorkspace = vi.fn();
+    window.asteriumAgents = {
+      detectClaude: vi.fn(async () => ({ installed: false, loggedIn: false })),
+      sendClaudeMessage: vi.fn(), cancelRun: vi.fn(), resumeSession: vi.fn(), resolveAuthorization: vi.fn(), onEvent: vi.fn(() => () => {}),
+      detectCodex: vi.fn(async () => ({ installed: true, loggedIn: true, recommendedRuntimeId: 'fixture-runtime', runtimes: [
+        { runtimeId: 'fixture-runtime', executablePath: 'K:\\qa\\codex.exe', executableLabel: 'codex.exe', environment: 'global_cli' as const,
+          environmentLabel: '合成 Codex', codexHome: 'K:\\qa\\codex-home', installed: true, loggedIn: true },
+      ] })),
+      chooseCodexThreadDirectory: choose, prepareCodexThreadImport: prepare, confirmCodexThreadImport: confirm, selectWorkspace,
+    };
+    render(<MemoryRouter initialEntries={['/settings/partners']}><PrototypeProvider><App /></PrototypeProvider></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: '新增伙伴' }));
+    fireEvent.click(screen.getByRole('button', { name: '邀请本地伙伴' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Codex' }));
+    fireEvent.click(screen.getByRole('button', { name: '检测 CLI 与登录状态' }));
+    await screen.findByRole('button', { name: /选择 Codex 运行时 合成 Codex/ });
+    const importChoice = () => screen.getByRole('button', { name: '导入已有线程' });
+    const newChoice = () => screen.getByRole('button', { name: '开启新线程' });
+    const preview: CodexThreadDirectoryPreview = { date: '2026-01-01', unavailableCount: 0, threads: [
+      { selectionId: 'fixture-selection', threadId: 'fixture-thread', title: '合成原线程', cwd: 'K:\\qa\\native-cwd', directoryAvailable: true },
+    ] };
+    expect(newChoice()).toHaveClass('active');
+    fireEvent.click(importChoice());
+    expect(choose).toHaveBeenCalledTimes(1);
+    expect(importChoice()).toHaveClass('active');
+    expect(newChoice()).not.toHaveClass('active');
+    expect(screen.queryByText('将打开新的对话窗口')).not.toBeInTheDocument();
+    await act(async () => resolvePicker(preview));
+    expect(importChoice()).toHaveClass('active');
+    fireEvent.click(within(screen.getByRole('dialog', { name: '导入已有线程' })).getByRole('button', { name: '取消' }));
+    expect(newChoice()).toHaveClass('active');
+    expect(importChoice()).not.toHaveClass('active');
+    fireEvent.click(importChoice());
+    await act(async () => resolvePicker(null));
+    expect(newChoice()).toHaveClass('active');
+    fireEvent.click(importChoice());
+    await act(async () => rejectPicker(new Error('合成读取失败')));
+    expect(await screen.findByText('合成读取失败')).toBeInTheDocument();
+    expect(newChoice()).toHaveClass('active');
+    expect(prepare).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+    fireEvent.click(importChoice());
+    await act(async () => resolvePicker(preview));
+    fireEvent.click(screen.getByRole('radio', { name: /合成原线程/ }));
+    fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
+    await screen.findByText('已选择 合成原线程');
+    expect(importChoice()).toHaveClass('active');
+    fireEvent.click(importChoice());
+    await act(async () => resolvePicker(null));
+    expect(importChoice()).toHaveClass('active');
+    expect(newChoice()).not.toHaveClass('active');
+    expect(screen.getByText('已选择 合成原线程')).toBeInTheDocument();
+    expect(screen.getByText('K:\\qa\\native-cwd')).toBeInTheDocument();
+    expect(prepare).toHaveBeenCalledExactlyOnceWith('fixture-selection');
+    expect(confirm).not.toHaveBeenCalled();
+    expect(selectWorkspace).not.toHaveBeenCalled();
+  });
 
   it('invites Antigravity as a local text partner and displays ACP reply events', async () => {
     let listener: ((event: RendererAgentEvent) => void) | undefined;

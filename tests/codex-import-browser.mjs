@@ -52,6 +52,8 @@ await runAutoTest(async () => {
       await page.getByRole('button', { name: /检测 CLI 与登录状态/ }).click();
       await page.getByRole('button', { name: '导入已有线程', exact: true }).click();
       const dialog = page.getByRole('dialog', { name: '导入已有线程' });
+      assert.equal(await page.getByRole('button', { name: '导入已有线程', exact: true }).evaluate(e => e.classList.contains('active')), true);
+      assert.equal(await page.getByRole('button', { name: '开启新线程', exact: true }).evaluate(e => e.classList.contains('active')), false);
       await dialog.getByRole('radio', { name: /合成原生线程/ }).check();
       await dialog.getByRole('button', { name: kind === 'new' ? '确认选择' : '导入并打开', exact: true }).click();
       if (kind === 'new') {
