@@ -43,7 +43,9 @@
     "src/main/notebook/PartnerProjectNotebookService.ts",
     "src/main/conversation/ConversationWorkspaceService.ts",
     "src/main/runtime/MessageRuntime.ts",
-    "src/renderer/components/ui/ConversationWorkspacePicker.tsx"
+    "src/renderer/components/ui/ConversationWorkspacePicker.tsx",
+    "src/main/conversation/CodexThreadLifecycleService.ts",
+    "src/main/adapters/codexSessionFile.ts"
   ],
   "tests": [
     "tests/unit/apiAgentTools.test.ts",
@@ -74,7 +76,10 @@
     "tests/unit/projectTaskRuntime.test.ts",
     "tests/unit/conversationWorkspaceService.test.ts",
     "tests/unit/conversationWorkspaceHost.test.ts",
-    "tests/conversation-workspace-desktop-smoke.mjs"
+    "tests/conversation-workspace-desktop-smoke.mjs",
+    "tests/unit/codexThreadLifecycleService.test.ts",
+    "tests/unit/codexThreadImport.test.ts",
+    "tests/unit/nativeSessionIpc.test.ts"
   ],
   "docs": [
     "docs/release-status.md",
@@ -89,9 +94,10 @@
     "docs/agent-ipc-final-service-granularity.md",
     "docs/agent-ipc-final-service-verification-20261124.md",
     "docs/conversation-workspace-and-memory-details.md",
-    "docs/releases/1.2.0-beta.1.md"
+    "docs/releases/1.2.0-beta.1.md",
+    "docs/releases/1.2.0-beta.2.md"
   ],
-  "lastVerifiedCommit": "7f12c8f4d28fea6e9c5e0454c38ac32a9285527b"
+  "lastVerifiedCommit": "4c6cfcbd3fe742f9260e308963e5dc9e64ed8676"
 }
 ---
 
@@ -154,11 +160,11 @@ Windows 沙箱为实验能力；Full 使用 Native，普通审批不授予沙箱
 
 最终业务辅助逻辑收尾的源码与合成回归核验绑定 `4ed57df4cab29444a48ad9f8b128e1dbc0ad5045`。模块归属与颗粒度审查见新增文档；既有工具、权限、协议和界面行为保持不变。该核验不扩展真实服务验收范围。
 
-## 2026-12-19 Codex 目录同步修复（未提交）
+## 2026-12-19 Codex 目录同步修复（本地候选）
 
 导入时的当前目录由 Main 从已有伙伴授权生成并原子写入；Renderer 不能通过导入或 checkpoint 伪造目录选择。旧导入保持其实际目录，后续显式切换仍检查运行锁、排队和目录版本。Codex 每轮执行 CWD、沙箱写入根及 runtime roots 使用同一来源，附加授权目录维持原约定。
 
-Main 按当前伙伴的单聊绑定与原运行时查询元数据，不新增私有数据库读取。查询中的撤销或删除使迟到结果失效；未知、目录列表缺席和通信异常不作为删除证据。实现与合成测试范围见[本轮说明](../../conversation-workspace-and-memory-details.md)。当前修复未提交或打包，保留此前 `lastVerifiedCommit` 的原验收含义。
+Main 按当前伙伴的单聊绑定与原运行时查询元数据，不新增私有数据库读取。查询中的撤销或删除使迟到结果失效；未知、目录列表缺席和通信异常不作为删除证据。实现与合成测试范围见[本轮说明](../../conversation-workspace-and-memory-details.md)。本轮核验绑定已存在的代码基线 `4c6cfcbd3fe742f9260e308963e5dc9e64ed8676`；冻结候选构建与安装验收结果分别记录。
 
 ## 2026-12-18 对话目录与记忆详情
 

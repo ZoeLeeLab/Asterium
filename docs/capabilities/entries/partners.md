@@ -51,7 +51,9 @@
     "src/main/conversation/ConversationWorkspaceService.ts",
     "src/main/ipc/conversationWorkspaceIpc.ts",
     "src/main/runtime/MessageRuntime.ts",
-    "src/renderer/components/ui/ConversationWorkspacePicker.tsx"
+    "src/renderer/components/ui/ConversationWorkspacePicker.tsx",
+    "src/main/conversation/CodexThreadLifecycleService.ts",
+    "src/main/adapters/codexSessionFile.ts"
   ],
   "tests": [
     "tests/unit/codexCliAdapter.test.ts",
@@ -91,7 +93,9 @@
     "tests/unit/conversationWorkspaceIpc.test.ts",
     "tests/unit/conversationWorkspaceHost.test.ts",
     "tests/renderer/WorkspaceSwitchFlow.test.tsx",
-    "tests/conversation-workspace-desktop-smoke.mjs"
+    "tests/conversation-workspace-desktop-smoke.mjs",
+    "tests/unit/codexThreadLifecycleService.test.ts",
+    "tests/unit/nativeSessionIpc.test.ts"
   ],
   "docs": [
     "docs/capabilities/schema.md",
@@ -107,9 +111,10 @@
     "docs/antigravity-session-interactions.md",
     "docs/antigravity-acceptance.md",
     "docs/conversation-workspace-and-memory-details.md",
-    "docs/releases/1.2.0-beta.1.md"
+    "docs/releases/1.2.0-beta.1.md",
+    "docs/releases/1.2.0-beta.2.md"
   ],
-  "lastVerifiedCommit": "7f12c8f4d28fea6e9c5e0454c38ac32a9285527b"
+  "lastVerifiedCommit": "4c6cfcbd3fe742f9260e308963e5dc9e64ed8676"
 }
 ---
 
@@ -225,11 +230,11 @@ Antigravity 阶段 2 开发中：单聊附件支持官方协商图片块及文�
 
 阶段 3 及综合验收中的两项边界修复已形成代码提交 `946fafa714c09b6f7c22908aeca251ca502dde90`。本次纯文档核验将能力引用绑定该已存在提交；以上未提交表述是此前验收时点的记录。用户已授权暂缓容量问题并构建本地测试安装候选，授权不包含合并、远端推送或发布；安装结果以对应候选审计及用户反馈为准。
 
-## 2026-12-19 Codex 目录同步修复（未提交）
+## 2026-12-19 Codex 目录同步修复（本地候选）
 
 新导入使用伙伴当前授权 CWD，旧导入保留真实执行目录；当前对话更换目录后以同一原生 ID 恢复。普通发送与计划继续显式传入同一目录，按 Main 已授权绑定查询线程状态，不再要求当前目录列表命中该线程。未知状态不触发本地记录删除。相关源码为 `src/main/conversation/CodexThreadLifecycleService.ts`；合成验证覆盖 `tests/unit/codexThreadLifecycleService.test.ts`、`tests/unit/codexThreadImport.test.ts`、`tests/unit/nativeSessionIpc.test.ts` 及现有适配器与界面测试。实际结果见[本轮说明](../../conversation-workspace-and-memory-details.md)。
 
-本段为工作区修复范围，现有 `lastVerifiedCommit` 保留此前真实基线；不将未提交代码或合成测试标为真实模型及安装包已通过。CC 与 Antigravity 的接入不变。
+本轮核验绑定已存在的代码基线 `4c6cfcbd3fe742f9260e308963e5dc9e64ed8676`，相关实现与测试文件已对照通过检查的源码快照核对。冻结候选的完整检查及安装结果另行记录；不把合成测试标为真实模型及安装包已通过。CC 与 Antigravity 的接入不变。
 
 ## 2026-12-18 对话目录与记忆详情
 
