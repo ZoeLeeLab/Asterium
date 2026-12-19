@@ -24,9 +24,9 @@
   <a href="https://github.com/DasterProkio/awesome-ai-companion#companion-clients--workspaces"><img src="https://raw.githubusercontent.com/DasterProkio/awesome-ai-companion/main/assets/featured-in-awesome-ai-companion.png" alt="Featured in Awesome AI Companion" height="20"></a>
 </p>
 
-[下载 v1.1.0-beta.1](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.1.0-beta.1) · [本次更新](docs/releases/1.1.0-beta.1.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
+[下载 v1.2.0-beta.4](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.2.0-beta.4) · [本次更新](docs/releases/1.2.0-beta.4.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
 
-源码正在准备 `v1.2.0-beta.4` 本地试用候选：完善本地伙伴导入、对话目录及 Codex／Claude Code 原生重答，整理 Runtime 操作和提示颜色。本轮未公开发布，公开下载仍为上方版本。范围与验证边界见[本轮说明](docs/releases/1.2.0-beta.4.md)。
+`v1.2.0-beta.4` 完善每条对话的目录选择、本地伙伴导入和原生重答，整理记忆详情、Runtime 操作与提示颜色。范围与验证边界见[本轮说明](docs/releases/1.2.0-beta.4.md)。
 
 星丛是一款面向长期 AI 伙伴与多 Agent 协作的 Windows 桌面应用。
 
