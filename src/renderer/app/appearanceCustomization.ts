@@ -53,10 +53,14 @@ export function customizationCss(settings: AppearanceCustomization, mode: Appear
     return bg || s.blur != null ? `:root:root ${selector}{${bg}${s.blur != null ? `backdrop-filter:blur(${s.blur}px);` : ''}}` : '';
   };
   const rules = PANEL_ZONES.map(zone => rule(selectors[zone], value.panels[zone]));
-  if (settings.messageStyle === 'bubble') {
-    rules.push(rule(':is(.message-row--mine .message-bubble, .appearance-preview-mine)', value.bubbles.mine), rule(':is(.message-row:not(.message-row--mine) .message-bubble, .appearance-preview .message-bubble)', value.bubbles.partner));
-    if (value.bubbles.radius != null) rules.push(`:root:root :is(.message-row .message-bubble, .appearance-preview .message-bubble, .appearance-preview-mine){border-radius:${value.bubbles.radius}px;}`);
-  }
+  const mine = ':is(.message-row--mine .message-bubble, .appearance-preview-mine)';
+  const partner = ':is(.message-row:not(.message-row--mine) .message-bubble, .appearance-preview .message-bubble)';
+  const bubble = (selector: string, surface: SurfaceOverride) => {
+    rules.push(rule(selector, surface));
+    if (value.bubbles.radius != null) rules.push(`:root:root ${selector}{border-radius:${value.bubbles.radius}px;}`);
+  };
+  bubble(mine, value.bubbles.mine);
+  if (settings.messageStyle === 'bubble') bubble(partner, value.bubbles.partner);
   return rules.filter(Boolean).join('\n');
 }
 

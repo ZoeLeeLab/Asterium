@@ -464,6 +464,10 @@ try {
   await application.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].setSize(1600, 1000); });
   await page.getByRole('radio', { name: '浅色', exact: true }).click();
   await page.getByRole('button', { name: '简洁', exact: false }).click();
+  const transparent = 'rgba(0, 0, 0, 0)';
+  const background = selector => page.locator(selector).first().evaluate(node => globalThis.getComputedStyle(node).backgroundColor);
+  assert.notEqual(await background('.appearance-preview-mine'), transparent);
+  await until(async () => await background('.appearance-preview .message-bubble') === transparent, 'transparent partner preview');
   const appearanceRoute = async () => {
     await page.evaluate(() => { globalThis.location.hash = '#/settings/partners?section=appearance'; });
     await page.getByRole('button', { name: /^外观/ }).click();
@@ -472,7 +476,8 @@ try {
   for (const route of ['chat', 'studio/discussion']) {
     await page.evaluate(route => { globalThis.location.hash = '#/' + route; }, route);
     await page.locator('.message-row .message-bubble').first().waitFor();
-    const plain = await page.locator('.message-row .message-bubble').first().evaluate(node => {
+    assert.notEqual(await background('.message-row--mine .message-bubble'), transparent);
+    const plain = await page.locator('.message-row:not(.message-row--mine) .message-bubble').first().evaluate(node => {
       const s = globalThis.getComputedStyle(node); return { background: s.backgroundColor, border: s.borderTopWidth, shadow: s.boxShadow };
     });
     assert.deepEqual(plain, { background: 'rgba(0, 0, 0, 0)', border: '0px', shadow: 'none' });

@@ -1,5 +1,5 @@
 /* Layout is independent of the selected palette and of message processing. */
-:root[data-message-style='plain'] :is(.message-row .message-bubble, .appearance-preview .message-bubble, .appearance-preview-mine) {
+:root[data-message-style='plain'] :is(.message-row:not(.message-row--mine) .message-bubble, .appearance-preview .message-bubble) {
   padding: 4px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
 }
 :root[data-message-style='plain'] .message-list .message-row {
@@ -18,7 +18,6 @@
 :root[data-message-style='plain'] .message-canvas .message-list > .message-row {
   width: 100%; margin-inline: 0; padding-inline: 0;
 }
-:root[data-message-style='plain'] .message-canvas .message-row .message-bubble { background: transparent; }
 :root[data-message-style='plain'] .discussion-view { background: var(--surface-strong); }
 :root[data-custom-background] body { background-image: none; isolation: isolate; }
 :root[data-custom-background] body::before {

@@ -145,6 +145,15 @@ await runAutoTest(async () => {
       await last.getByRole('button',{name:/复制色号/}).click();
       await page.waitForFunction(() => window.__longChat.copied === '#bed8f2');
       assert.equal(await list.locator('iframe').count(),0);
+      async function checkBubbles(plain) {
+        const colors = await list.evaluate(el => {
+          const background = row => getComputedStyle(el.querySelector(row + ' .message-bubble')).backgroundColor;
+          return [background('.message-row--mine'), background('.message-row:not(.message-row--mine)')];
+        });
+        assert.notEqual(colors[0], 'rgba(0, 0, 0, 0)');
+        assert.equal(colors[1] === 'rgba(0, 0, 0, 0)', plain);
+      }
+      await checkBubbles(true);
       const stats = await list.evaluate(el => {
         const rect = el.getBoundingClientRect();
         const partner = el.querySelector('.message-row:not(.message-row--mine)').getBoundingClientRect();
@@ -156,6 +165,7 @@ await runAutoTest(async () => {
       await page.screenshot({path:path.join(autoTestEvidence('hybrid'),'plain.png')});
       await page.setViewportSize({width:1500,height:1000});
       await page.evaluate(() => { document.documentElement.dataset.colorTheme = 'rainy-study'; document.documentElement.dataset.theme = 'dark'; });
+      await checkBubbles(true);
       await last.getByRole('button',{name:'午夜星河'}).click();
       await last.getByRole('button',{name:/复制色号.*#424377/}).waitFor();
       await page.evaluate(() => document.fonts.ready);
@@ -166,6 +176,7 @@ await runAutoTest(async () => {
         document.documentElement.dataset.theme = 'dark';
       });
       await page.setViewportSize({width:1160,height:840});
+      await checkBubbles(false);
       assert.ok(await last.evaluate(row => row.scrollWidth <= row.clientWidth + 1));
       await page.screenshot({path:path.join(autoTestEvidence('hybrid'),'dark-bubble.png')});
       await page.evaluate(() => { document.documentElement.dataset.messageStyle = 'plain'; document.documentElement.dataset.theme = 'light'; });

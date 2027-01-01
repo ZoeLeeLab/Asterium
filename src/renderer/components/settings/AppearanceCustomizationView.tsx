@@ -8,6 +8,11 @@ import { BUNDLE_BYTES, pruneWallpapers, saveWallpaper } from '../../app/appearan
 import { loadAppearance } from '../../app/appearance';
 import { exportAppearance, installAppearanceBundle, readAppearanceBundle } from '../../app/appearanceBundle';
 
+const messageStyles = [
+  { id: 'bubble', name: '气泡', hint: '自己和伙伴都使用气泡' },
+  { id: 'plain', name: '简洁', hint: '只保留自己的气泡' },
+] as const;
+
 const panelNames = { left: '左栏', center: '中栏', right: '右栏', canvas: '聊天画布', cards: '右栏卡片' };
 function Slider({ label, value, min = 0, max = 100, unit = '%', onChange }: { label: string; value: number; min?: number; max?: number; unit?: string; onChange: (value: number) => void }) {
   return <label className="appearance-control"><span>{label}</span><input type="range" aria-label={label} min={min} max={max} value={value} onChange={event => onChange(Number(event.target.value))} /><output>{value}{unit}</output></label>;
@@ -46,13 +51,24 @@ export function AppearanceCustomizationView() {
   const imageInput = useRef<HTMLInputElement>(null), bundleInput = useRef<HTMLInputElement>(null);
   const patch = (next: Partial<typeof custom>) => updateAppearance({ customization: { ...custom, ...next } });
   const patchMode = (next: Partial<ModeCustomization>) => patch({ [theme]: { ...mode, ...next } });
+  const patchBubbles = (next: Partial<ModeCustomization['bubbles']>) => patchMode({ bubbles: { ...mode.bubbles, ...next } });
   async function task(action: () => Promise<void>) {
     setBusy(true); setNotice('');
     try { await action(); } catch (error) { setNoticeFeedback(error instanceof Error ? error.message : '操作失败，请重试。', 'error'); } finally { setBusy(false); }
   }
   return <div className="appearance-extra">
     {appearanceError && <p data-feedback={appearanceFeedbackTone} className="appearance-notice" role="status">{appearanceError}</p>}
-    <section className="appearance-card"><h2><MessageSquare size={18} />消息样式</h2><div className="appearance-message-style">{([{ id: 'bubble', name: '气泡', hint: '保留独立气泡与左右对话' }, { id: 'plain', name: '简洁', hint: '去掉气泡，自己在右、伙伴在左' }] as const).map(item => <button type="button" key={item.id} aria-pressed={custom.messageStyle === item.id} onClick={() => patch({ messageStyle: item.id })}><strong>{item.name}</strong><small>{item.hint}</small></button>)}</div><p className="appearance-hint">适用于单聊和群聊，所有主题均可使用。简洁模式默认加上阅读底色，可在聊天画布设置中覆盖。</p></section>
+    <section className="appearance-card">
+      <h2><MessageSquare size={18} />消息样式</h2>
+      <div className="appearance-message-style">
+        {messageStyles.map(({ id, name, hint }) => (
+          <button key={id} type="button" aria-pressed={custom.messageStyle === id} onClick={() => patch({ messageStyle: id })}>
+            <strong>{name}</strong><small>{hint}</small>
+          </button>
+        ))}
+      </div>
+      <p className="appearance-hint">单聊和群聊共用此设置。你的消息在右侧，伙伴的回复在左侧。</p>
+    </section>
     <details className="appearance-card"><summary><ImagePlus size={18} />自定义背景 · {theme === 'dark' ? '深色' : '浅色'}</summary>
       <p className="appearance-hint">这里修改当前显示模式，浅色和深色分别保存。切换上方显示模式可编辑另一套。PNG、JPEG、WebP，单张不超过 10 MB；导入后移动原文件不影响背景。</p>
       <label className="appearance-control"><span>显示背景图</span><SwitchInput aria-label="显示背景图" checked={mode.background.visible} onChange={event => patchMode({ background: { ...mode.background, visible: event.target.checked } })} /></label>
@@ -72,7 +88,20 @@ export function AppearanceCustomizationView() {
     <details className="appearance-card"><summary><PanelsTopLeft size={18} />三栏与消息外观 · {theme === 'dark' ? '深色' : '浅色'}</summary>
       <p className="appearance-hint">只调整底色，文字与按钮不会一起变淡。0% 完全透明，100% 不透明；磨砂独立控制。未开启的项目继续使用主题默认。</p>
       {PANEL_ZONES.map(zone => <Surface key={zone} name={panelNames[zone]} value={mode.panels[zone]} defaultColor={theme === 'dark' ? '#202c40' : '#f8faf7'} change={value => patchMode({ panels: { ...mode.panels, [zone]: value } })} />)}
-      {custom.messageStyle === 'bubble' && <><Surface name="自己的气泡" value={mode.bubbles.mine} defaultColor={theme === 'dark' ? '#354655' : '#e8eff0'} blur={false} change={mine => patchMode({ bubbles: { ...mode.bubbles, mine } })} /><Surface name="伙伴的气泡" value={mode.bubbles.partner} defaultColor={theme === 'dark' ? '#202c40' : '#f8faf7'} blur={false} change={partner => patchMode({ bubbles: { ...mode.bubbles, partner } })} /><label className="appearance-control"><span>自定义气泡圆角</span><SwitchInput aria-label="自定义气泡圆角" checked={mode.bubbles.radius !== null} onChange={event => patchMode({ bubbles: { ...mode.bubbles, radius: event.target.checked ? 12 : null } })} /></label>{mode.bubbles.radius !== null && <Slider label="气泡圆角" max={32} unit="px" value={mode.bubbles.radius} onChange={radius => patchMode({ bubbles: { ...mode.bubbles, radius } })} />}</>}
+      <Surface name="自己的气泡" value={mode.bubbles.mine} defaultColor={theme === 'dark' ? '#354655' : '#e8eff0'}
+        blur={false} change={mine => patchBubbles({ mine })} />
+      {custom.messageStyle === 'bubble' && (
+        <Surface name="伙伴的气泡" value={mode.bubbles.partner} defaultColor={theme === 'dark' ? '#202c40' : '#f8faf7'}
+          blur={false} change={partner => patchBubbles({ partner })} />
+      )}
+      <label className="appearance-control">
+        <span>自定义气泡圆角</span>
+        <SwitchInput aria-label="自定义气泡圆角" checked={mode.bubbles.radius !== null}
+          onChange={event => patchBubbles({ radius: event.target.checked ? 12 : null })} />
+      </label>
+      {mode.bubbles.radius !== null && (
+        <Slider label="气泡圆角" max={32} unit="px" value={mode.bubbles.radius} onChange={radius => patchBubbles({ radius })} />
+      )}
       <div className="appearance-actions"><button className="secondary-button" type="button" onClick={() => { const defaults = normalizeMode(null, theme); patchMode({ panels: defaults.panels, bubbles: defaults.bubbles }); }}>恢复此模式的面板与气泡</button></div>
     </details>
     <details className="appearance-card"><summary><Code size={18} />自定义 CSS · 高级</summary><CssEditor key={custom.css} css={custom.css} enabled={custom.cssEnabled} save={(css, cssEnabled) => patch({ css, cssEnabled })} /></details>

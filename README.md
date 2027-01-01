@@ -26,7 +26,7 @@
 
 [下载 v1.2.0-beta.4](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.2.0-beta.4) · [本次更新](docs/releases/1.2.0-beta.4.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
 
-当前源码为 `v1.4.0-beta.3`，[伙伴创作](docs/partner-creations.md) 支持在一条回复里穿插文字、局部装饰和互动内容。单聊关闭气泡后，双方消息靠两侧排列，共用聊天区背景。详见[本轮更新](docs/releases/1.4.0-beta.3.md)。上方公开下载仍为 `v1.2.0-beta.4`。从旧版升级且使用接回伙伴的用户，请先阅读[群聊与工具迁移说明](docs/releases/1.3.0-beta.2.md)。
+当前源码为 `v1.4.0-beta.4`，[伙伴创作](docs/partner-creations.md) 支持在一条回复里穿插文字、局部装饰和互动内容。单聊和群聊的「简洁」模式仅保留自己右侧的气泡，伙伴的正文直接显示在背景上。详见[本轮更新](docs/releases/1.4.0-beta.4.md)。上方公开下载仍为 `v1.2.0-beta.4`。从旧版升级且使用接回伙伴的用户，请先阅读[群聊与工具迁移说明](docs/releases/1.3.0-beta.2.md)。
 
 星丛是一款面向长期 AI 伙伴与多 Agent 协作的 Windows 桌面应用。
 

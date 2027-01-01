@@ -22,9 +22,17 @@ describe('appearance overrides', () => {
     expect(css).not.toContain('opacity:'); expect(css).not.toContain('.studio-center');
     expect(customizationCss(c, 'dark')).toBe('');
   });
-  it('does not reintroduce bubble backgrounds in plain mode', () => {
-    const c = normalizeCustomization({ messageStyle: 'plain', light: { bubbles: { mine: { color: '#ffffff' }, radius: 32 } } });
-    expect(customizationCss(c, 'light')).not.toContain('message-bubble');
+  it('keeps my custom bubble and preview in plain mode and restores the partner style when switching back', () => {
+    const c = normalizeCustomization({ messageStyle: 'plain', light: { bubbles: {
+      mine: { color: '#ffffff', opacity: 75 }, partner: { color: '#223344' }, radius: 32,
+    } } });
+    const plain = customizationCss(c, 'light');
+    expect(plain).toContain('.message-row--mine .message-bubble, .appearance-preview-mine');
+    expect(plain).toContain('rgba(255, 255, 255, 0.75)');
+    expect(plain).toContain('border-radius:32px');
+    expect(plain).not.toContain('.appearance-preview .message-bubble');
+    expect(plain).not.toContain('34, 51, 68');
+    expect(customizationCss({ ...c, messageStyle: 'bubble' }, 'light')).toContain('34, 51, 68');
   });
   it.each(['@import "https://example.test/a.css";', '.x{background:url(https://example.test/a)}', '.x{background:u\\72l/**/(https://example.test/a)}', '.x{background:image-set("https://example.test/a" 1x)}'])('rejects resource loading before CSS parsing: %s', css => {
     expect(() => compileCustomCss(css)).toThrow(/不支持/);
