@@ -73,6 +73,19 @@ describe('partner creations', () => {
     }
   });
 
+  it('never runs example HTML, partial replies, non-chat content or cancelled web cards', () => {
+    const web = '```asterium-html\n<button>示例</button>\n```';
+    const view = render(turn({ ...base, content: web, isStreaming:true }));
+    expect(screen.getByText('正在准备卡片…')).toBeVisible();
+    for (const sample of [turn({ ...base, content:web }, false), turn({ ...base, content:web, runState:'cancelled' }),
+      turn({ ...base, content:web.slice(0,-3) }), turn({ ...base, content:web.replace('asterium-html','html') }),
+      <MarkdownContent key="user" creationScope="test" className="message-content--user">{web}</MarkdownContent>]) {
+      view.rerender(sample);
+      expect(view.container.querySelector('pre code')).toBeVisible();
+      expect(view.container.querySelector('iframe,button,.creation-web')).toBeNull();
+    }
+  });
+
   it('can mix short notes and columns and keeps HTML literal', async () => {
     const markup = '<img src=x onerror=alert(1)>';
     const blocks = [{ text: markup, shape: 'pill' }, { columns: [{ text: 'A', art: [{ d: 'M0 0L5 4Z', fill: '#ffbb66' }] }, { text: 'B' }] }];
@@ -81,6 +94,42 @@ describe('partner creations', () => {
     expect(view.container.querySelectorAll('.creation-columns .creation-note')).toHaveLength(2);
     expect(view.container.querySelector('img,iframe,script')).toBeNull();
     expect(view.container.querySelector('.creation-columns path')).toHaveAttribute('fill', '#ffbb66');
+  });
+
+  it('renders top-level columns with four meters and keeps the button changes aligned', async () => {
+    const card = {
+      scene: 'moon', title: '月球基地', text: '准备出发',
+      columns: [{ text: '基地\n补给充足' }, { text: '飞船\n正在充电' }],
+      meters: ['水', '食物', '氧气', '电量'].map((name, i) => ({ name, value: [100, 95, 98, 35][i] })),
+      buttons: [
+        { label: '起飞', say: '出发啦', change: [0, 0, 0, -15] },
+        { label: '充电', say: '充电中', change: [0, 0, 0, 40] },
+        { label: '补氧', say: '满了', change: [0, 0, 2, 0] },
+      ],
+    };
+    const content = '试试看\n\n```asterium\n' + JSON.stringify(card) + '\n```\n\n再见';
+    const view = render(turn({ ...base, content }));
+    expect(await screen.findByText('月球基地')).toBeVisible();
+    await screen.findByText(/进度暂时无法保存/);
+    expect(view.container.querySelectorAll('.creation-columns .creation-note')).toHaveLength(2);
+    const values = () => screen.getAllByRole('meter').map(el => Number(el.getAttribute('aria-valuenow')));
+    expect(values()).toEqual([100, 95, 98, 35]);
+    for (const [i, button] of card.buttons.entries()) {
+      fireEvent.click(screen.getByRole('button', { name: button.label }));
+      expect(screen.getByText(button.say)).toBeVisible();
+      expect(values()).toEqual([100, 95, i === 2 ? 100 : 98, [20, 60, 60][i]]);
+    }
+  });
+
+  it('counts shorthand columns as one final block with the same strict validation', () => {
+    const blocks = [{ text: '开头' }], columns = [{ text: '左' }, { text: '右' }];
+    const parse = (value: unknown) => parseCreation(JSON.stringify(value));
+    expect(parse({ blocks, columns })?.blocks).toEqual([...blocks, { columns }]);
+    expect(parse({ columns })).toEqual(parse({ blocks: [{ columns }] }));
+    expect(parse({ blocks: Array(11).fill(blocks[0]), columns })?.blocks).toHaveLength(12);
+    for (const invalid of [{ blocks: Array(12).fill(blocks[0]), columns }, { columns: [columns[0]] },
+      { columns: [...columns, ...columns] }, { columns: [...columns, { text: 'x', onClick: 'run()' }] },
+      { columns, html: 'x' }, { columns, blocks: null }]) expect(parse(invalid)).toBeUndefined();
   });
 
   it('rejects unsupported markup, CSS, executable actions and oversized payloads', () => {

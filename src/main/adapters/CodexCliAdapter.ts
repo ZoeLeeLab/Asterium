@@ -39,6 +39,7 @@ import {
   CodexEventMapper,
   approvalResponse,
   mapCodexApprovalRequest,
+  toolDescription,
   type CodexAppServerTransport,
   type CodexApprovalRequest,
   type CodexMappedEvent,
@@ -384,6 +385,12 @@ export async function listCodexModels(executablePath: string, workingDirectory: 
 
 const CODEX_HISTORY_PAGE_SIZE = 30;
 
+const historyToolLabels = new Map([
+  ['commandExecution', '运行命令'], ['fileChange', '修改文件'], ['imageView', '查看图片'],
+  ['webSearch', '搜索网页'], ['imageGeneration', '生成图片'], ['collabAgentToolCall', '调用协作代理'],
+  ['mcpToolCall', '调用工具'], ['dynamicToolCall', '调用工具'],
+]);
+
 export async function readCodexThreadHistory(
   executablePath: string,
   workingDirectory: string,
@@ -526,14 +533,14 @@ function parseCodexHistoryTurns(turns: unknown[]): import('../../shared/codexHis
         const body = item.content.flatMap(part => isRecord(part) && part.type === 'text' && typeof part.text === 'string' ? [part.text] : []).join('\n');
         return body.trim() ? [{ id, kind: 'user', text: body }] : [];
       }
-      const label = item.type === 'commandExecution' ? '运行命令'
-        : item.type === 'fileChange' ? '修改文件'
-        : item.type === 'mcpToolCall' || item.type === 'dynamicToolCall' ? text(item.tool) || '调用工具'
-        : item.type === 'webSearch' ? '搜索网页' : '';
+      // Keep the live classification without copying command lines, paths or tool output into history.
+      const type = text(item.type);
+      const label = historyToolLabels.get(type);
       if (!label) return [];
+      const toolName = toolDescription(type, item)?.name;
       const outcome = item.status === 'inProgress' ? 'running'
-        : item.status === 'failed' || item.status === 'declined' || item.status === 'interrupted' ? 'failure' : 'success';
-      return [{ id, kind: 'tool', label, state: outcome }];
+        : item.status === 'failed' || item.status === 'declined' || item.status === 'interrupted' || item.success === false ? 'failure' : 'success';
+      return [{ id, kind: 'tool', label, toolName, state: outcome }];
     });
     return { id: text(turn.id), state, startedAt, items };
   });

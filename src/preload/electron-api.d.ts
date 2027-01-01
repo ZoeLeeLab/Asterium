@@ -3,6 +3,7 @@ import type { DesktopBridge } from '../shared/desktopBridge';
 declare global {
   interface Window {
     asteriumQQ?: DesktopBridge['asteriumQQ'];
+    asteriumCreation?: DesktopBridge['asteriumCreation'];
     asteriumMail?: DesktopBridge['asteriumMail'];
     asteriumGroupBridge?: DesktopBridge['asteriumGroupBridge'];
     asteriumPartnerTools?: DesktopBridge['asteriumPartnerTools'];

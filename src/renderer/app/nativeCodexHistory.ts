@@ -173,7 +173,7 @@ function sameNativeTurn(before: CodexHistoryTurn, after: CodexHistoryTurn) {
     && before.items.length === after.items.length && before.items.every((item, index) => {
       const other = after.items[index];
       if (item.id !== other.id || item.kind !== other.kind) return false;
-      return item.kind === 'tool' && other.kind === 'tool' ? item.label === other.label && item.state === other.state
+      return item.kind === 'tool' && other.kind === 'tool' ? item.toolName === other.toolName && item.label === other.label && item.state === other.state
         : item.kind !== 'tool' && other.kind !== 'tool' && item.text === other.text;
     }));
 }
@@ -289,7 +289,19 @@ function renderAssistant(conversation: Conversation, turn: CodexHistoryTurn, ori
   const originalBody = visibleAssistantText(base.content);
   const nativeBody = visibleAssistantText(content);
   const sameBody = nativeBody.trim() === originalBody.trim();
-  if (original && sameBody && original.runState === state) return original;
+  if (original && sameBody && original.runState === state) {
+    if (!original.timeline?.some(row => row.kind === 'tool' && !row.toolName)) return original;
+    const names = new Map(items.flatMap(item => item.kind === 'tool' && item.toolName ? [[item.id, item.toolName] as const] : []));
+    let changed = false;
+    const timeline = original.timeline.map(row => {
+      if (row.kind !== 'tool' || row.toolName) return row;
+      const toolName = names.get(row.toolCallId);
+      if (!toolName) return row;
+      changed = true;
+      return { ...row, toolName };
+    });
+    return changed ? { ...original, timeline } : original;
+  }
   const originalTimeline = original?.timeline ?? [];
   const preservePrefix = Boolean(original && originalBody.trim() && nativeBody.startsWith(originalBody));
   let remainingPrefix = preservePrefix ? originalBody.length : 0;
@@ -301,7 +313,7 @@ function renderAssistant(conversation: Conversation, turn: CodexHistoryTurn, ori
   for (const item of items) {
     if (item.kind === 'tool') {
       if (remainingPrefix > 0 || (sameBody && original)) continue;
-      timeline.push({ id: item.id, sequence: ++sequence, kind: 'tool', toolCallId: item.id, summary: item.label,
+      timeline.push({ id: item.id, sequence: ++sequence, kind: 'tool', toolCallId: item.id, toolName: item.toolName, summary: item.label,
         state: item.state === 'running' && turn.state !== 'inProgress' ? 'failure' : item.state });
       continue;
     }

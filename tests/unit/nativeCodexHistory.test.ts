@@ -5,6 +5,20 @@ import { mergeNativeCodexMessages, mergePage } from '../../src/renderer/app/nati
 import { ASTERIUM_USER_ID } from '../../src/shared/identity';
 import type { Conversation } from '../../src/renderer/types/domain';
 
+it('preserves native tool classification when rendering imported or older turns', () => {
+  const conversation = { partnerId: 'fixture', messages: [] } as unknown as Conversation;
+  const turn: CodexHistoryTurn = { id: 'native', state: 'completed', items: [
+    { id: 'tool-a', kind: 'tool', label: '运行命令', toolName: 'commandExecution', state: 'success' },
+    { id: 'a', kind: 'assistant', text: '完成' },
+  ] };
+  const [message] = mergeNativeCodexMessages(conversation, [turn]);
+  expect(message.timeline?.[0]).toMatchObject({ toolName: 'commandExecution' });
+  const legacy = { ...message, timeline: message.timeline?.map(item => item.kind === 'tool' ? { ...item, toolName: undefined } : item) };
+  const [restored] = mergeNativeCodexMessages({ ...conversation, messages: [legacy] }, [turn]);
+  expect(restored.timeline?.[0]).toMatchObject({ toolName: 'commandExecution' });
+  expect(legacy.timeline?.[0]).toMatchObject({ toolName: undefined });
+});
+
 it('reuses unchanged native pages and turns while preserving pagination and thread identity', () => {
   const turns: CodexHistoryTurn[] = [{ id: 'turn-1', state: 'completed', startedAt: '2026-11-21T00:00:00Z', items: [
     { id: 'u', kind: 'user', text: '合成问题' }, { id: 'a', kind: 'assistant', text: '合成回复' },

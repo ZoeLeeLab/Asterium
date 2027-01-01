@@ -127,6 +127,9 @@ const commandPopoverAlignment = await page.locator('.composer-command-menu').eva
 });
 if (Math.abs(commandPopoverAlignment.menuLeft - commandPopoverAlignment.buttonLeft) > 1) throw new Error('Command popover is not left-aligned to its trigger');
 await page.getByRole('button', { name: '指令' }).click();
+const deliveryGroup = page.locator('details.timeline-tool-group').filter({ hasText: '写入文件 1 次 · 电脑操作 1 次' });
+await deliveryGroup.locator('summary').click();
+await deliveryGroup.locator('.timeline-operation--file_write').waitFor();
 if (!(await page.getByText(/把 runtime-notes\.md 写好了$/).count())) throw new Error('Created file was presented as a modification');
 const bubbleMetrics = await page.evaluate(() => {
   const userContent = document.querySelector('.message-row--mine .message-content--user');
@@ -272,11 +275,11 @@ if (await page.getByText(/ombre_brain|remember/).count()) throw new Error('Inter
 await page.screenshot({ path: `${output}/chat-runtime-light.png`, fullPage: true });
 const completedReasoning = page.locator('details.timeline-reasoning');
 if (await completedReasoning.count() !== 1 || !(await completedReasoning.innerText()).includes('3 段')) throw new Error('Interleaved reasoning did not fold into one summary');
-const commands = page.locator('details.timeline-tool-group');
+const commands = page.locator('details.timeline-tool-group').filter({ hasText: '运行命令 2 次' });
 if (await commands.count() !== 1 || !(await commands.innerText()).includes('运行命令 2 次')) throw new Error('Adjacent commands were not grouped');
 if (await commands.locator('.timeline-operation').count() || !await page.locator('.turn-timeline > .timeline-operation.state-failure').isVisible()) throw new Error('Collapsed group should only leave the failed command visible');
 await commands.locator('summary').click();
-await commands.locator('.timeline-operation').nth(1).waitFor();
+await commands.locator('.timeline-operation--command').nth(1).waitFor();
 await commands.locator('summary').click();
 await commands.locator('.timeline-tool-group__body').waitFor({ state: 'detached' });
 if (await completedReasoning.getAttribute('open') !== null) throw new Error('Completed reasoning should start collapsed');

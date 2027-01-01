@@ -10,7 +10,7 @@ export type CodexHistoryRequest = Omit<LocalThreadLifecycleRequest, 'threadIds' 
 export type CodexHistoryItem =
   | { id: string; kind: 'user'; text: string }
   | { id: string; kind: 'assistant'; text: string }
-  | { id: string; kind: 'tool'; label: string; state: 'success' | 'failure' | 'running' };
+  | { id: string; kind: 'tool'; label: string; toolName?: string; state: 'success' | 'failure' | 'running' };
 
 export interface CodexHistoryTurn {
   id: string;

@@ -8,6 +8,7 @@ import { createQQIntegration } from './qq/createQQIntegration';
 import { registerQQIpc } from './ipc/qqIpc';
 import type { QQService } from './qq/QQService';
 import type { QQRuntimeBridge } from './qq/QQRuntimeBridge';
+import { registerCreationIpc } from './ipc/creationIpc';
 import { registerMailIpc } from './ipc/mailIpc';
 import { MailAccountStore } from './mail/MailAccountStore';
 import { MailJobStore } from './mail/MailJobStore';
@@ -718,6 +719,8 @@ export function registerAgentIpc(ipcMain: IpcMain, getWindow: () => BrowserWindo
     bindSingleChat: partnerId => externalPartnerTools.bind(partnerId) }, requireSender);
   registerGroupBridgeIpc(ipcMain, groupBridgeHost, groupBridgeStartup, requireSender);
   registerMailIpc(ipcMain, mail, requireSender);
+  registerCreationIpc(ipcMain, requireSender, singleChatHistory, conversationWorkspaces,
+    [...protectedRoots, app.getPath('userData')], id => Boolean(studioRuntimeCatalog.partner(id)?.available));
 
   registerStudioRoundIpc(ipcMain, { studioOrchestration, contextHandoff, prepareStudioTurn, studioRooms, isStudioRoomMetadata }, requireSender);
 

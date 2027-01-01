@@ -118,6 +118,10 @@ const TOOL_PRESENTATIONS: Record<string, ToolPresentation> = {
 
   // Codex App Server 原生能力
   commandexecution: semantic('command', 'command'),
+  exec_command: semantic('command', 'command'),
+  write_stdin: semantic('command', 'command'),
+  apply_patch: semantic('file_write', 'file_write'),
+  view_image: semantic('file_read', 'file_read'),
   filechange: semantic('file_write', 'file_write'),
   imageview: semantic('file_read', 'file_read'),
   imagegeneration: semantic('tool', 'image_generation'),

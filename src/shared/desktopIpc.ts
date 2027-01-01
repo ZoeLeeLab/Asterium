@@ -1,4 +1,5 @@
 export const DESKTOP_IPC = {
+  creationRequest: 'asterium:creation:request',
   qqGet: 'asterium:qq:get', qqSave: 'asterium:qq:save', qqAccountAction: 'asterium:qq:account', qqPair: 'asterium:qq:pair', qqJobAction: 'asterium:qq:job', qqChanged: 'asterium:qq:changed', qqActivity: 'asterium:qq:activity',
   mailGet: 'asterium:mail:get', mailSaveAccount: 'asterium:mail:account:save', mailSaveSetup: 'asterium:mail:setup:save', mailTestAccount: 'asterium:mail:account:test',
   mailRemoveAccount: 'asterium:mail:account:remove', mailResyncAccount: 'asterium:mail:account:resync',
@@ -295,6 +296,7 @@ export const DESKTOP_IPC = {
 export type DesktopIpcChannel = typeof DESKTOP_IPC[keyof typeof DESKTOP_IPC];
 
 const DESKTOP_INVOKE_KEYS = [
+  'creationRequest',
   'chatGptOAuth',
   'environmentGet',
   'storageGet', 'storageChooseUserDataDirectory', 'storageChooseProjectRoot', 'storageResetProjectRoot', 'storageOpenProjectRoot',

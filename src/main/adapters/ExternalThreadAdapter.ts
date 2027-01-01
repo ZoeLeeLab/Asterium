@@ -1,4 +1,4 @@
-import { creationHostVisibleText, creationHostText } from '../runtime/PartnerCreationInstructions';
+import { creationHostText, hasCreationGuide } from '../runtime/PartnerCreationInstructions';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { AGENT_PROTOCOL_VERSION, type AdapterEventBase, type PartnerEvent, type SendMessageCommand } from '../../shared/agentProtocol';
@@ -34,7 +34,7 @@ export class ExternalThreadAdapter implements PartnerAdapter {
       const before = await this.client.read(this.threadId, signal);
       if (before.generating) throw new Error('EXTERNAL_THREAD_BUSY');
       const knownIds = new Set(before.messages.map(message => message.id));
-      const known = before.messages.some(message => message.role === 'user' && creationHostVisibleText(message.text) !== message.text);
+      const known = before.messages.some(message => message.role === 'user' && hasCreationGuide(message.text));
       const text = creationHostText(command, known);
       submitted = true;
       await this.client.send(this.threadId, text, signal);

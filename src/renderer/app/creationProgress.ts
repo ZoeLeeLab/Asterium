@@ -1,6 +1,6 @@
 import type { Progress } from '../components/chat/creation/creationSpec';
 
-// Only small numeric snapshots live here. Text and illustrations remain in the original message.
+// The host stores only numeric progress or a bounded JSON snapshot, never executable source.
 const storeName = 'progress';
 let opening: Promise<IDBDatabase> | undefined;
 
@@ -33,7 +33,7 @@ export async function loadCreationProgress(scope: string, slot: number, source: 
   const [conversation, message, segment] = JSON.parse(scope) as string[];
   const key = [conversation, message, segment, slot, digest];
   const saved: unknown = await transact('readonly', store => store.get(key));
-  return { saved, save: (value: Progress) => transact('readwrite', store => store.put(value, key)) };
+  return { saved, save: (value: Progress | string) => transact('readwrite', store => store.put(value, key)) };
 }
 
 export async function deleteCreationProgress(conversationId: string) {

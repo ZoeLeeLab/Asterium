@@ -110,6 +110,7 @@ describe('ApiAgentRuntime loop', () => {
       expect(request.tools).toHaveLength(0);
       const guides = request.messages.filter(m => String(m.content).includes('```asterium'));
       expect(guides).toHaveLength(1);
+      expect(guides[0].content).toContain('```asterium-html');
       expect(guides[0]).toMatchObject({ role: 'system', content: expect.stringContaining('不必每次用') });
       expect(request.messages.at(-1)).toMatchObject({ role: 'user', content: '月亮真好看' });
     }

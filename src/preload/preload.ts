@@ -59,6 +59,10 @@ contextBridge.exposeInMainWorld('asteriumQQ', {
   onChanged: listener => { const handler = () => listener(); ipcRenderer.on(AGENT_IPC.qqChanged, handler); return () => ipcRenderer.removeListener(AGENT_IPC.qqChanged, handler); },
   onActivity: listener => { const handler = (_event: unknown, value: import('../shared/qq').QQActivity) => listener(value); ipcRenderer.on(AGENT_IPC.qqActivity, handler); return () => ipcRenderer.removeListener(AGENT_IPC.qqActivity, handler); },
 } satisfies import('../shared/qq').AsteriumQQApi);
+contextBridge.exposeInMainWorld('asteriumCreation', {
+  request: (owner, input) => ipcRenderer.invoke(AGENT_IPC.creationRequest, owner, input),
+} satisfies import('../shared/creationWeb').CreationWebApi);
+
 contextBridge.exposeInMainWorld('asteriumMail', {
   get: () => ipcRenderer.invoke(AGENT_IPC.mailGet),
   saveAccount: input => ipcRenderer.invoke(AGENT_IPC.mailSaveAccount, input),

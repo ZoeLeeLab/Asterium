@@ -422,7 +422,7 @@ function grantedPermissions(value: unknown) {
   };
 }
 
-function toolDescription(type: string, item: JsonObject) {
+export function toolDescription(type: string, item: JsonObject) {
   if (type === 'userMessage') return null;
   if (type === 'commandExecution') return { name: 'commandExecution', label: safeText(item.command) ? `运行命令 ${safeText(item.command).slice(0, 100)}` : '运行命令', mutates: true };
   if (type === 'fileChange') return { name: 'fileChange', label: '修改文件', mutates: true };

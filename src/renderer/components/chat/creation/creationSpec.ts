@@ -16,7 +16,8 @@ const paper = z.object({
   align: z.enum(['left', 'center', 'right']).optional(),
   shape: z.enum(['bubble', 'note', 'pill']).optional(),
 }).strict();
-const panel = z.union([paper, z.object({ columns: z.array(paper).min(2).max(3) }).strict()]);
+const columns = z.array(paper).min(2).max(3);
+const panel = z.union([paper, z.object({ columns }).strict()]);
 const meter = z.object({ name: short, value: z.int().min(0).max(100), color: color.optional() }).strict();
 const button = z.object({
   label: short, say: z.union([line, z.array(line).min(1).max(10)]),
@@ -24,12 +25,16 @@ const button = z.object({
   icon: z.string().max(12).optional(),
 }).strict();
 
+const maxBlocks = 12;
 const spec = z.object({
-  blocks: z.array(panel).max(12).default([]),
+  blocks: z.array(panel).max(maxBlocks).default([]),
+  columns: columns.optional(),
   title: short.optional(), text: line.optional(), icon: z.string().max(12).optional(),
   scene: z.enum(['moon', 'meadow']).optional(), art: drawing.optional(),
   meters: z.array(meter).max(4).default([]), buttons: z.array(button).max(6).default([]),
-}).strict();
+}).strict().transform(({ blocks, columns, ...card }) => ({
+  ...card, blocks: columns ? [...blocks, { columns }] : blocks,
+})).refine(card => card.blocks.length <= maxBlocks);
 
 export type Creation = z.infer<typeof spec>;
 export type Paper = z.infer<typeof paper>;

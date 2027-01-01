@@ -50,7 +50,7 @@ describe('runtime wording through native events and persisted timelines', () => 
     expect(screen.queryByText(/PRIVATE_SYNTHETIC_MAIL|DO_NOT_DISPLAY|raw result|mcp_encoded|找到新邮件/)).not.toBeInTheDocument();
   });
 
-  it.each(['run_command', 'Bash', 'commandExecution'])('keeps %s distinct from actual desktop operations throughout progress and completion', toolName => {
+  it.each(['run_command', 'Bash', 'commandExecution', 'exec_command', 'functions.write_stdin'])('keeps %s distinct from actual desktop operations throughout progress and completion', async toolName => {
     const f = fixture();
     f.emit({ type: 'tool.started', toolCallId: 'command', toolName, summary: 'raw command', mutatesExternalState: true });
     f.emit({ type: 'tool.started', toolCallId: 'desktop', toolName: 'mcp__desktop__click', summary: 'raw desktop', mutatesExternalState: true });
@@ -62,7 +62,8 @@ describe('runtime wording through native events and persisted timelines', () => 
       f.emit({ type: 'tool.completed', toolCallId, summary: 'complete', outcome: 'success' });
     }
     view.rerender(<TurnTimeline {...props} message={f.message()} />);
-    expect(screen.getByText('合成伙伴运行完命令了')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('运行命令 1 次 · 电脑操作 1 次').closest('summary')!);
+    expect(await screen.findByText('合成伙伴运行完命令了')).toBeInTheDocument();
     expect(screen.getByText('合成伙伴从电脑里忙完回来了')).toBeInTheDocument();
   });
 

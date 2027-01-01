@@ -30,9 +30,11 @@ vi.mock('electron', () => ({
     requestSingleInstanceLock: () => true,
     whenReady: async () => undefined,
     on: (event: string, listener: (...args: never[]) => void) => fixture.appEvents.set(event, listener),
+    once: (event: string, listener: (...args: never[]) => void) => fixture.appEvents.set(event, listener),
     quit: fixture.quit,
     exit: fixture.exit,
   },
+  protocol: { registerSchemesAsPrivileged: vi.fn(), handle: vi.fn(), unhandle: vi.fn() },
   BrowserWindow: class { constructor() { return fixture.window; } static getAllWindows() { return []; } },
   ipcMain: {
     handle: (channel: string, handler: (event: { sender: object }) => unknown) => {

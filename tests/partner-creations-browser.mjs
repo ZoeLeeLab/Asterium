@@ -38,6 +38,7 @@ await runAutoTest(async () => {
           const emit = (type, data = {}) => listener({ protocolVersion: 2, partnerId, conversationId, clientMessageId, connectionSource,
             sessionId, runId, eventId: runId + '-' + (++sequence), sequence, occurredAt: new Date().toISOString(), type, ...data });
           const card = { blocks: [{ text: '月亮上搬来了一位新邻居，快来摸摸它的耳朵吧。', icon: '💌', bg: '#edeaff', ink: '#514671', shape: 'note', sign: '月光邮局 ✧' }],
+            columns: [{ text: '住址\n月亮背面' }, { text: '最喜欢\n胡萝卜尖' }],
             title: '月亮上的小兔子', scene: 'moon', text: '小兔子好像认出了你的脚步声。', meters: [{ name: '饱腹值', value: 55, color: '#e4a466' }, { name: '快乐值', value: 70, color: '#d986ac' }],
             buttons: [{ label: '🥕 喂一口', say: '咔嚓！它把最甜的胡萝卜尖留给了你。', change: [15, 0] }, { label: '♡ 摸耳朵', say: '它又把另一只耳朵递了过来。', change: [0, 12] }, { label: '✧ 收集星光', say: '口袋里有 {n} 颗星砂啦。', change: [-10, 18] }] };
           const block = '```asterium\n' + JSON.stringify(card) + '\n```';
@@ -69,6 +70,9 @@ await runAutoTest(async () => {
     const cards = page.locator('.partner-creation');
     const feed = cards.first().getByRole('button', { name: /喂一口/ });
     await feed.click();
+    const columns = cards.first().locator('.creation-columns .creation-note');
+    assert.equal(await columns.count(), 2);
+    assert.ok(await columns.evaluateAll(([left, right]) => left.offsetTop === right.offsetTop && left.offsetLeft < right.offsetLeft));
     await cards.first().getByText('70/100', { exact: true }).first().waitFor();
     await cards.last().getByText('55/100').waitFor();
     await cards.first().getByRole('button', { name: /摸耳朵/ }).click();

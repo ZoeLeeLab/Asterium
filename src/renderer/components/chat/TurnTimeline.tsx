@@ -78,7 +78,7 @@ export function TurnTimeline({ creationConversationId, message, delegationReceip
   const liveText = message.isStreaming && blocks.at(-1);
   function creationScope(text: string, segment: string) {
     if (!creationConversationId || !text.includes('```asterium') || message.error || message.runState === 'failed' || message.runState === 'cancelled') return;
-    return cacheParse ? JSON.stringify([creationConversationId, message.id, segment]) : 'pending';
+    return cacheParse ? JSON.stringify([creationConversationId, message.id, segment, message.authorId]) : 'pending';
   }
 
   if (!timeline?.length) return <div className="turn-timeline">
@@ -118,7 +118,8 @@ function ActionGroup({ rows, partnerName, onOpenArtifact }: {
   const groups = actions.map(actionGroupCategory);
   const repeated = actions.length === 3 && groups.every(group => group.key === groups[0].key);
   const commandPair = actions.length === 2 && groups.every(group => group.semantic === 'command');
-  if (actions.length <= 3 && !repeated && !commandPair) return <>{rows.map(renderRow)}</>;
+  const consecutive = actions.length >= 2 && actions.every(action => action.state === 'success');
+  if (actions.length <= 3 && !repeated && !commandPair && !consecutive) return <>{rows.map(renderRow)}</>;
 
   const counts = new Map<string, number>();
   for (const { label } of groups) counts.set(label, (counts.get(label) ?? 0) + 1);
@@ -360,7 +361,12 @@ function buildTimelineBlocks(timeline: TurnTimelineItem[], coalescedTimeline: Tu
   };
   const flushActions = () => {
     if (!pendingActions.length) return;
-    // Keep consecutive commands together even in a short mixed segment.
+    if (pendingActions.every(action => action.state === 'success')) {
+      pushActions(pendingActions);
+      pendingActions = [];
+      return;
+    }
+    // Keep consecutive commands together even in a short mixed segment while running.
     let start = 0;
     let commandStart = 0;
     for (let i = 0; i <= pendingActions.length; i++) {

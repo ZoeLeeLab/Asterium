@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, screen, shell, Tray } from 'electron';
+import { guardCreationNavigation, registerCreationFrame } from './creation/creationFrame';
+import { app, protocol, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, screen, shell, Tray } from 'electron';
 import { DESKTOP_IPC } from '../shared/desktopIpc';
 import { canShowDesktopNotification, DesktopNotifications } from './settings/DesktopNotifications';
 import { GeneralSettingsStore } from './settings/GeneralSettingsStore';
@@ -25,6 +26,7 @@ import type { DesktopNotificationMessage } from '../shared/notificationCards';
 import { createNotificationCardWindow } from './settings/notificationCardWindow';
 
 app.setName(BETA_APP_NAME);
+protocol.registerSchemesAsPrivileged([{ scheme: 'asterium-card', privileges: { standard: true } }]);
 const environment = (() => {
   try {
     if (app.commandLine.getSwitchValue('asterium-background-services')) throw new Error('ASTERIUM_PROFILE_BACKGROUND_FLAG_INVALID');
@@ -165,6 +167,7 @@ function createWindow() {
     },
   });
 
+  guardCreationNavigation(mainWindow.webContents);
   installAppearanceRecovery(mainWindow);
   installWindowsScreenshotShortcut(mainWindow);
   mainWindow.on('focus', () => notificationCards.clear());
@@ -211,6 +214,8 @@ app.on('second-instance', () => { void app.whenReady().then(() => { if (!mainWin
 app.on('before-quit', event => { if (!lifecycle.canExit) { event.preventDefault(); void lifecycle.quit(); } });
 
 app.whenReady().then(async () => {
+  registerCreationFrame(protocol);
+  app.once('will-quit', () => protocol.unhandle('asterium-card'));
   if (process.platform === 'win32') app.setAppUserModelId(environment.appUserModelId);
   try { await generalSettings.get(); } catch { console.error('GENERAL_SETTINGS_LOAD_FAILED'); }
   if (process.env.ASTERIUM_STARTUP_SMOKE === '1') {

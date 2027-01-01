@@ -64,14 +64,15 @@ describe('user-facing runtime presentation', () => {
     fireEvent.click(screen.getByRole('button', { name: '仅本次无沙箱运行' }));
     expect(resolve).toHaveBeenCalledWith('allow_once');
   });
-  it('uses native wrapped arguments and late Claude input to distinguish task and automation actions', () => {
+  it('uses native wrapped arguments and late Claude input to distinguish task and automation actions', async () => {
     render(<TurnTimeline message={{ ...baseMessage, timeline: [
       { id: 'codex', sequence: 1, kind: 'tool', toolCallId: 'codex', toolName: 'asterium_task', summary: 'native item', state: 'success', detail: '{"type":"dynamicToolCall","arguments":"{\\"action\\":\\"submit_review\\"}"}' },
       { id: 'claude-start', sequence: 2, kind: 'tool', toolCallId: 'claude', toolName: 'mcp__asterium__asterium_automation', summary: 'start', state: 'running', detail: '{}' },
       { id: 'claude-progress', sequence: 3, kind: 'tool', toolCallId: 'claude', toolName: 'mcp__asterium__asterium_automation', summary: 'input', state: 'running', detail: '{"action":"pause"}' },
       { id: 'claude-end', sequence: 4, kind: 'tool', toolCallId: 'claude', toolName: 'mcp__asterium__asterium_automation', summary: 'output', state: 'success', detail: '{"saved":true}' },
     ] }} partnerName="本地伙伴" onResolveAuthorization={vi.fn()} onResolveUserInput={vi.fn()} onOpenArtifact={vi.fn()} />);
-    expect(screen.getByText('本地伙伴提交了复核结果')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('项目任务 1 次 · 自动化任务 1 次').closest('summary')!);
+    expect(await screen.findByText('本地伙伴提交了复核结果')).toBeInTheDocument();
     expect(screen.getByText('本地伙伴暂停了任务')).toBeInTheDocument();
   });
   it('retains a dynamic MCP action across progress, completion and reload without exposing its encoded execution name', () => {
@@ -266,6 +267,19 @@ describe('user-facing runtime presentation', () => {
     expect(body.textContent).toMatch(/检查目录\s*检查文件\s*检查结果/);
   });
 
+  it('collects Codex CLI commands, patch and image calls in one expandable sequence', async () => {
+    const timeline: NonNullable<Message['timeline']> = ['functions.exec_command','write_stdin','apply_patch','view_image']
+      .map((toolName, index) => ({ kind:'tool', id:toolName, toolCallId:toolName, toolName, summary:'合成工具', state:'success', sequence:index+1 }));
+    const view = render(<TurnTimeline message={{ ...baseMessage, timeline }} partnerName="合成伙伴" onResolveAuthorization={vi.fn()} onResolveUserInput={vi.fn()} onOpenArtifact={vi.fn()} />);
+    const summary = screen.getByText('运行命令 2 次 · 写入文件 1 次 · 读取文件 1 次');
+    expect(view.container.querySelectorAll('.timeline-tool-group')).toHaveLength(1);
+    fireEvent.click(summary);
+    expect(await screen.findAllByText('合成伙伴运行完命令了')).toHaveLength(2);
+    expect(view.container.querySelector('.timeline-operation--file_write')).toBeVisible();
+    expect(view.container.querySelector('.timeline-operation--file_read')).toBeVisible();
+    expect(screen.queryByText('处理好了')).toBeNull();
+  });
+
   it('preserves reply boundaries, and splits a command group when one operation fails', () => {
     const timeline: NonNullable<Message['timeline']> = [
       { kind: 'reasoning', id: 'first', sequence: 1, summary: '摘要', state: 'success', detail: '先检查' },
@@ -373,7 +387,7 @@ describe('user-facing runtime presentation', () => {
     expect(screen.queryByText(/K:\\\\workspace/)).not.toBeInTheDocument();
   });
 
-  it('hides internal MCP calls and keeps user-visible MCP effects in plain language', () => {
+  it('hides internal MCP calls and keeps user-visible MCP effects in plain language', async () => {
     render(<TurnTimeline
       message={{
         ...baseMessage,
@@ -391,11 +405,12 @@ describe('user-facing runtime presentation', () => {
 
     expect(screen.queryByText(/ombre_brain|remember/)).not.toBeInTheDocument();
     expect(screen.queryByText(/mail|send_message/)).not.toBeInTheDocument();
-    expect(screen.getByText('本地伙伴把消息发出去了')).toBeVisible();
+    fireEvent.click(screen.getByText('发送消息 1 次 · 查资料 1 次').closest('summary')!);
+    expect(await screen.findByText('本地伙伴把消息发出去了')).toBeVisible();
     expect(screen.getByText('本地伙伴冲浪回来了')).toBeVisible();
   });
 
-  it('folds three repeated operations while keeping a separate short mixed segment inline', async () => {
+  it('folds successful mixed operations separately from the previous command segment', async () => {
     const timeline: NonNullable<Message['timeline']> = [
       ...['first', 'second', 'third'].map((id, sequence) => ({
         id, sequence, kind: 'tool' as const, toolCallId: id, toolName: 'commandExecution', summary: '运行命令', state: 'success' as const,
@@ -410,7 +425,9 @@ describe('user-facing runtime presentation', () => {
     const summary = screen.getByText('运行命令 3 次').closest('summary')!;
     expect(summary.parentElement).not.toHaveAttribute('open');
     expect(within(summary.parentElement!).queryByText('测试伙伴运行完命令了')).not.toBeInTheDocument();
-    expect(screen.getByText('测试伙伴看完 文件 了')).toBeVisible();
+    const mixed = screen.getByText('读取文件 1 次 · 查资料 1 次 · 画图 1 次').closest('summary')!;
+    fireEvent.click(mixed);
+    expect(await screen.findByText('测试伙伴看完 文件 了')).toBeVisible();
     expect(screen.getByText('测试伙伴冲浪回来了')).toBeVisible();
     expect(screen.getByText('测试伙伴把图片画好了')).toBeVisible();
     fireEvent.click(summary);
@@ -474,7 +491,7 @@ describe('user-facing runtime presentation', () => {
     expect(onOpenArtifact).toHaveBeenCalledWith('artifact-delivery');
   });
 
-  it('uses explicit local tool labels and never exposes unknown code names', () => {
+  it('uses explicit local tool labels and never exposes unknown code names', async () => {
     render(<TurnTimeline
       message={{
         ...baseMessage,
@@ -490,13 +507,14 @@ describe('user-facing runtime presentation', () => {
       onOpenArtifact={vi.fn()}
     />);
 
-    expect(screen.getByText('测试伙伴看完目录了')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('查看目录 1 次 · 搜索文件 1 次 · 其他工具 1 次').closest('summary')!);
+    expect(await screen.findByText('测试伙伴看完目录了')).toBeInTheDocument();
     expect(screen.getByText('测试伙伴找到相关文件了')).toBeInTheDocument();
     expect(screen.getByText('处理好了')).toBeInTheDocument();
     expect(screen.queryByText(/list_directory|search_files|vendor_secret_action/)).not.toBeInTheDocument();
   });
 
-  it('presents deletion, image generation, and collaboration as user-facing actions', () => {
+  it('presents deletion, image generation, and collaboration as user-facing actions', async () => {
     render(<TurnTimeline
       message={{
         ...baseMessage,
@@ -512,7 +530,8 @@ describe('user-facing runtime presentation', () => {
       onOpenArtifact={vi.fn()}
     />);
 
-    expect(screen.getByText('测试助手把 old.txt 删掉了')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('删除内容 1 次 · 画图 1 次 · 协作 1 次').closest('summary')!);
+    expect(await screen.findByText('测试助手把 old.txt 删掉了')).toBeInTheDocument();
     expect(screen.getByText('测试助手把图片画好了')).toBeInTheDocument();
     expect(screen.getByText('测试助手和小弟一起处理好了')).toBeInTheDocument();
     expect(screen.queryByText(/delete_path|imageGeneration|spawn_agent/)).not.toBeInTheDocument();

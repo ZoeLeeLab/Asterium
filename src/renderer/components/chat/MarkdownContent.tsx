@@ -111,6 +111,7 @@ function MermaidDiagramRender({ source, theme }: { source: string; theme: 'defau
 }
 
 const CreationContext = createContext<{ scope: string; markdown: string } | undefined>(undefined);
+const WebCreation = lazy(() => import('./creation/WebCreation').then(module => ({ default: module.WebCreation })));
 const PartnerCreation = lazy(() => import('./creation/PartnerCreation').then(module => ({ default: module.PartnerCreation })));
 
 const markdownComponents: Components = {
@@ -122,13 +123,15 @@ const markdownComponents: Components = {
       if (/(?:^|\s)language-mermaid(?:\s|$)/.test(code.props.className ?? '')) {
         return <MermaidDiagram source={textFromNode(code.props.children).replace(/\n$/, '')} />;
       }
-      if (context && code.props.className === 'language-asterium') {
+      const isWeb = code.props.className === 'language-asterium-html';
+      if (context && (isWeb || code.props.className === 'language-asterium')) {
         const placeholder = <span role="status">正在准备卡片…</span>;
         if (context.scope === 'pending') return placeholder;
         const start = node?.position?.start.offset, end = node?.position?.end.offset;
         // Markdown accepts incomplete fences. Only activate an explicitly closed block.
-        if (start !== undefined && end !== undefined && /^```asterium[ \t]*\r?\n[\s\S]*\n[ \t]*```[ \t]*$/.test(context.markdown.slice(start, end))) {
-          return <Suspense fallback={placeholder}><PartnerCreation scope={context.scope} slot={start}
+        if (start !== undefined && end !== undefined && /^```asterium(?:-html)?[ \t]*\r?\n[\s\S]*\n[ \t]*```[ \t]*$/.test(context.markdown.slice(start, end))) {
+          const Card = isWeb ? WebCreation : PartnerCreation;
+          return <Suspense fallback={placeholder}><Card key={context.scope + ':' + start} scope={context.scope} slot={start}
             source={textFromNode(code.props.children).trim()} fallback={<pre>{codeBlock}</pre>} /></Suspense>;
         }
       }

@@ -128,6 +128,20 @@ it('reads visible model choices and supported effort from the selected runtime a
   expect(transport.connected).toBe(false);
 });
 
+it('maps historical Codex operations to live names without leaking command text, paths or arguments', async () => {
+  const transport = new FakeTransport();
+  const items = ['commandExecution', 'fileChange', 'imageView', 'webSearch', 'contextCompaction', 'dynamicToolCall', 'mcpToolCall']
+    .map((type, n) => ({ id: 'fixture-' + n, type, tool: 'mail_read', server: 'fixture', path: 'private-data',
+      command: 'private-data', arguments: 'private-data', status: n === 1 ? 'failed' : 'completed' }));
+  vi.spyOn(transport, 'request').mockResolvedValue({ data: [{ id: 'native-turn', status: 'completed', items }] });
+  const page = await readCodexThreadHistory('fixture-cli', '.', 'fixture-thread', undefined, () => transport);
+  expect(page.turns[0].items.map(i => i.kind === 'tool' && i.toolName)).toEqual([
+    'commandExecution', 'fileChange', 'imageView', 'webSearch', 'mail_read', 'mcp__fixture__mail_read',
+  ]);
+  expect(page.turns[0].items[1]).toMatchObject({ state: 'failure' });
+  expect(JSON.stringify(page)).not.toContain('private-data');
+});
+
 it('reads the requested original thread through paginated history without starting or resuming a turn', async () => {
   const transport = new FakeTransport();
   const request = vi.spyOn(transport, 'request').mockResolvedValue({

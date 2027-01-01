@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "scope": "Production bundle tracing preparation baseline plus retained conservative runtime/peer closure, upstream prebundled notices and vendored/installer texts. Claude Agent SDK dependency removed; not an exact binary SBOM. Project-owned code is separately MPL-2.0; this corpus does not grant project rights or certify release clearance.",
   "sourceReviewDate": "2026-12-15",
-  "packageLockSha256": "cc96e25da52274c58567f3fc6586495839edd0b524d28eb12850295ee9f96529",
+  "packageLockSha256": "a1885a66c42918cdc42449b653dd049fa7d4f3c2dfbabe3682fcc9291995e917",
   "aggregateSha256": "f53039e98470cf9ed5ec3cef2a8adcb87be26ca9bd04c64563b23349da2646ab",
   "components": [
     {
