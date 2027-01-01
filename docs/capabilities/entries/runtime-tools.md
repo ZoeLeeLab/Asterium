@@ -13,6 +13,11 @@
   "status": "stable",
   "codeEntries": [
     "src/main/runtime/AsteriumRuntimeTools.ts",
+    "src/main/creation/CreationAccess.ts",
+    "src/main/creation/creationFrame.ts",
+    "src/main/creation/frameRuntime.js",
+    "src/main/ipc/creationIpc.ts",
+    "src/renderer/components/chat/creation/WebCreation.tsx",
     "src/main/runtime/PartnerCreationInstructions.ts",
     "src/renderer/components/chat/creation/PartnerCreation.tsx",
     "src/renderer/app/creationProgress.ts",
@@ -74,6 +79,9 @@
     "tests/api-providers-acceptance.mjs",
     "tests/renderer/TurnTimelinePresentation.test.tsx",
     "tests/renderer/PartnerCreation.test.tsx",
+    "tests/creation-web-electron.mjs",
+    "tests/unit/creationAccess.test.ts",
+    "tests/unit/creationIpc.test.ts",
     "tests/partner-creations-browser.mjs",
     "tests/renderer/AutomationsView.test.tsx",
     "tests/unit/agentProtocol.test.ts",
@@ -124,13 +132,14 @@
     "docs/agent-ipc-final-service-extraction.md",
     "docs/agent-ipc-final-service-granularity.md",
     "docs/agent-ipc-final-service-verification-20261124.md",
+    "docs/releases/1.4.0-beta.2.md",
     "docs/partner-creations.md",
     "docs/mail-connections.md",
     "docs/mail-implementation.md",
     "docs/conversation-workspace-and-memory-details.md",
     "docs/releases/1.2.0-beta.1.md"
   ],
-  "lastVerifiedCommit": "91cc923251ddc93ef5145498aa7861babf2eb4bb"
+  "lastVerifiedCommit": "e63a68addd3950c3673f0b23479a6e80998b956d"
 }
 ---
 
