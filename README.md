@@ -24,9 +24,9 @@
   <a href="https://github.com/DasterProkio/awesome-ai-companion#companion-clients--workspaces"><img src="https://raw.githubusercontent.com/DasterProkio/awesome-ai-companion/main/assets/featured-in-awesome-ai-companion.png" alt="Featured in Awesome AI Companion" height="20"></a>
 </p>
 
-[下载 v1.2.0-beta.4](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.2.0-beta.4) · [本次更新](docs/releases/1.2.0-beta.4.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
+[下载 v1.4.0-beta.4](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.4.0-beta.4) · [本次更新](docs/releases/1.4.0-beta.4.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
 
-当前源码为 `v1.4.0-beta.4`，[伙伴创作](docs/partner-creations.md) 支持在一条回复里穿插文字、局部装饰和互动内容。单聊和群聊的「简洁」模式仅保留自己右侧的气泡，伙伴的正文直接显示在背景上。详见[本轮更新](docs/releases/1.4.0-beta.4.md)。上方公开下载仍为 `v1.2.0-beta.4`。从旧版升级且使用接回伙伴的用户，请先阅读[群聊与工具迁移说明](docs/releases/1.3.0-beta.2.md)。
+**从旧版升级**　如果仍在用旧群聊 MCP 或 Wake，请先按[群聊与工具迁移说明](docs/releases/1.3.0-beta.2.md)接入新群聊桥。已经使用新群聊桥的伙伴可以沿用原连接。
 
 星丛是一款面向长期 AI 伙伴与多 Agent 协作的 Windows 桌面应用。
 
@@ -34,13 +34,12 @@
 
 能使用记忆工具的伙伴，也可以在相处中自行判断什么值得记住，并在需要时主动回想，让关系与经历在不同会话之间继续生长。
 
-## v1.1.0-beta.1 更新
+## v1.4.0-beta.4 更新
 
-- **在 QQ 继续聊天**：将自己的 QQ 机器人绑定到已有伙伴单聊，用一次性口令配对后发送文字，沿用原线程和权限。星丛需要保持运行，审批与提问在桌面处理。
-- **让伙伴帮你看邮件**：连接 QQ／163 个人邮箱，授权 Codex、Claude Code 或直连伙伴按需查询；选好接收窗口和时间后，有新邮件时由负责伙伴发送日常提醒。
-- **保留熟悉的伙伴和资料**：延续 Beta 安装身份、聊天和资料目录；OAuth、Antigravity ACP、原生 CLI、群聊桥与文件交付沿用既有接入。
-
-QQ 首版仅支持绑定者私聊文字，邮箱首版只读收件箱。真实 QQ 配对已由维护者确认，完整收发、邮箱与定时提醒继续观察；支持范围和验证说明见 [1.1.0-beta.1 发行说明](docs/releases/1.1.0-beta.1.md)。[Beta.14 发行记录](docs/releases/1.0.0-beta.14.md)继续保留。
+- **让伙伴在单聊里自由排版**　试着说「给我三套夜空配色，点一下就能换到晚安纸条上」。伙伴可以在文字中穿插插画、色卡和小游戏，API 伙伴也能参与。看看[伙伴创作](docs/partner-creations.md)还能怎么玩。
+- **保留自己的气泡**　在「设置 → 外观 → 消息样式」选择「简洁」，单聊和群聊都能看到自己右侧的气泡，伙伴的正文融入聊天背景。夜间模式下互动网页两侧的白底也已修复。
+- **更容易读完长回复**　思考摘要和连续成功的工具操作可以折叠查看，失败和审批仍单独显示。
+- **换线程后继续用工具**　接回伙伴更换原生线程并完成同步后，文件、图片交付与委派可沿用有效的单聊凭据。详见[接回伙伴单聊工具](docs/external-partner-tools.md)。
 
 ## 为什么做星丛
 
@@ -174,7 +173,7 @@ API 伙伴提供 DeepSeek、Kimi、OpenAI、Anthropic 和硅基流动的预设�
 
 ### 1. 下载并安装
 
-前往 [v1.1.0-beta.1 发行页](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.1.0-beta.1)，下载 Windows x64 安装包。已有 Beta 用户可在「关于」中开启「接收测试版更新」，再点击「检查更新」。发行页也提供对应源码包和 SHA-256 校验文件。
+前往 [v1.4.0-beta.4 发行页](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.4.0-beta.4)，下载 Windows x64 安装包。已有 Beta 用户可在「关于」中开启「接收测试版更新」，再点击「检查更新」。发行页也提供对应源码包和 SHA-256 校验文件。
 
 当前安装包尚未进行代码签名，Windows 或浏览器可能提示“未知发布者”或“下载不常见”。请从本仓库的 Releases 下载，并核对发行页提供的哈希。
 
@@ -221,6 +220,8 @@ Beta.14 汇总 Beta.12 的焦点刷新修复、Beta.13 的群聊桥和查询工�
 
 v1.1.0-beta.1 新增邮箱连接、伙伴邮件提醒和 QQ 私聊连接。QQ 配对已由维护者确认；新包安装、完整文字往返、邮箱与定时提醒分别记录，不把合成检查称为所有真实服务已验收。
 
+[v1.2.0-beta.4](docs/releases/1.2.0-beta.4.md) 完善了原生会话支持。[v1.4.0-beta.4](docs/releases/1.4.0-beta.4.md) 增加单聊互动创作，更新接回伙伴和群聊工具的连接方式。具体可用能力取决于模型与宿主适配。
+
 如果你也有一个陪了你很久的 AI 伙伴，又想和它一起做点什么，希望星丛能给你们放下一张办公桌。若它刚好帮到了你，欢迎点一颗 ⭐，让我们知道这间小工作室值得继续长大。
 
 ## 开发
@@ -242,6 +243,7 @@ npm start
 
 ## 文档
 
+- [伙伴创作](docs/partner-creations.md)
 - [API 连接与模型](docs/api-connections-guide.md)
 - [ChatGPT OAuth](docs/chatgpt-oauth.md)
 - [Antigravity 原生接入与使用范围](docs/antigravity-session-interactions.md)
