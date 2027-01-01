@@ -26,7 +26,10 @@
     "src/renderer/components/chat/creation/runtime/framePool.ts",
     "src/renderer/pages/ChatPage.tsx",
     "src/renderer/styles/appearance-customization.css",
+    "src/renderer/app/appearanceCustomization.ts",
+    "src/renderer/components/settings/AppearanceCustomizationView.tsx",
     "src/renderer/components/chat/creation/WebCreation.tsx",
+    "src/renderer/components/chat/creation/webCreation.css",
     "src/main/runtime/PartnerCreationInstructions.ts",
     "src/renderer/components/chat/creation/PartnerCreation.tsx",
     "src/renderer/app/creationProgress.ts",
@@ -89,6 +92,8 @@
     "tests/renderer/TurnTimelinePresentation.test.tsx",
     "tests/renderer/HybridLayout.test.tsx",
     "tests/long-chat-browser.mjs",
+    "tests/unit/appearanceCustomization.test.ts",
+    "tests/studio-browser-smoke.mjs",
     "tests/renderer/PartnerCreation.test.tsx",
     "tests/creation-web-electron.mjs",
     "tests/unit/creationAccess.test.ts",
@@ -145,12 +150,13 @@
     "docs/agent-ipc-final-service-verification-20261124.md",
     "docs/releases/1.4.0-beta.2.md",
     "docs/partner-creations.md",
+    "docs/appearance-customization.md",
     "docs/mail-connections.md",
     "docs/mail-implementation.md",
     "docs/conversation-workspace-and-memory-details.md",
     "docs/releases/1.2.0-beta.1.md"
   ],
-  "lastVerifiedCommit": "b53e39220aa501bda9e20a4015c6e6e008e3ad45"
+  "lastVerifiedCommit": "4d13f535c1246bffe814640e3d9edd24fdebfb5b"
 }
 ---
 
@@ -177,7 +183,9 @@ CLI 子进程单独关闭后台自更新，不更改用户全局设置，仍由�
 
 桌面单聊及其重答声明可显示卡片。主进程 `src/main/runtime/PartnerCreationInstructions.ts` 按会话范围提供可选排版说明，伙伴可按语境自行选择，`/创作` 可明确请求。API 和 Claude Code 使用系统上下文，Codex 在启动或续聊时提供，文本宿主在合适的消息中附加说明。群聊、工作室和其他渠道不主动附加。`MarkdownContent` 只在单聊伙伴正文中激活创作内容。`asterium` 保留旧 JSON 卡片，兼容顶层分栏。`asterium-html` 在 `src/renderer/components/chat/creation/WebCreation.tsx` 按可见性加载独立的沙箱页面，支持内联 HTML、CSS、JavaScript、SVG 和 Canvas。`src/renderer/app/creationProgress.ts` 使用 IndexedDB，按对话、消息、正文段、位置与内容区分存档，点击不回传模型。详见[伙伴创作](../../partner-creations.md)。
 
-开发分支 `1.4.0-beta.3` 新增行内 `ui:` 和 `asterium-ui`。`src/shared/creation/markup.ts` 限制语法与规模，`src/renderer/components/chat/creation/native/NativeLayout.tsx` 绘制局部内容，同条回复的变量可联动并在本地保存。点击复制只写入按钮展示的值。读取图片沿用工作区授权。`creation/runtime/framePool.ts` 限制活跃网页数量。本轮代码核验绑定见上方 lastVerifiedCommit，使用合成数据验证交互、重载恢复与长对话切换，真实模型表现待验收。
+开发分支 `1.4.0-beta.3` 新增行内 `ui:` 和 `asterium-ui`。`src/shared/creation/markup.ts` 限制语法与规模，`src/renderer/components/chat/creation/native/NativeLayout.tsx` 绘制局部内容，同条回复的变量可联动并在本地保存。点击复制只写入按钮展示的值。读取图片沿用工作区授权。`creation/runtime/framePool.ts` 限制活跃网页数量。使用合成数据验证交互、重载恢复与长对话切换。
+
+从 1.4.0-beta.4 起，单聊和群聊的简洁模式保留自己的气泡和外观覆盖。伙伴正文使用透明背景，伙伴绘制的装饰仍按内容渲染。外观设置预览与对话共用样式，切换模式不改变历史内容或工具权限。已用合成数据核验单聊、群聊与设置预览。在 Electron 中核验夜间启动和深浅色切换时互动网页两侧透明、作品底色和互动进度保留，代码绑定见上方 lastVerifiedCommit。
 
 `src/main/creation/creationFrame.ts` 只提供固定页面，通过独立消息端口传递内容。卡片不直接获得桌面桥。点击请求经 `src/main/ipc/creationIpc.ts` 和 `src/main/creation/CreationAccess.ts` 校验来源、伙伴、当前单聊、工作区和权限，每次显示真实目标并要求确认，重查绑定。允许受限公开 HTTPS 文本读取、工作区目录与文本和图片读取、有限文本写入。只读和计划模式禁止写入。
 
