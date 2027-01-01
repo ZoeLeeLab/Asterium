@@ -20,7 +20,7 @@ await runAutoTest(async () => {
       build:{ target:'node22', outDir:out, emptyOutDir:false, lib:{ entry:path.resolve(entry), formats:['cjs'], fileName:()=>name }, rollupOptions:{ external } } });
   }
   const html = `<style>
-    body{font:14px/1.6 system-ui;color:#302f4c;background:#f6f4fc;padding:22px 24px;border-radius:18px}
+    main{max-width:560px;margin:auto;font:14px/1.6 system-ui;color:#302f4c;background:#f6f4fc;padding:22px 24px;border-radius:18px}
     header,footer,#steps{display:flex;align-items:center;gap:8px}
     header{justify-content:space-between} small{color:#716a91;font:11px monospace;letter-spacing:1.5px}
     h3{margin:0;font-size:20px} #steps{margin:18px 0 12px}
@@ -31,7 +31,7 @@ await runAutoTest(async () => {
     svg{position:absolute;right:10px;bottom:4px;width:126px}
     footer{margin-top:15px} #next{background:#fff;color:#49406f;font-weight:bold}
   </style>
-  <header><h3>✦ 月球邮局</h3><small>ORBITAL POST &nbsp; / &nbsp; 03</small></header>
+  <main><header><h3>✦ 月球邮局</h3><small>ORBITAL POST &nbsp; / &nbsp; 03</small></header>
   <div id="steps"><button>月球</button><button>水星</button><button>木星</button></div>
   <article>
     <svg viewBox="0 0 140 100" aria-hidden="true">
@@ -43,7 +43,7 @@ await runAutoTest(async () => {
     </svg>
     <small id="stop"></small><br><b id="where"></b><p id="note"></p>
   </article>
-  <footer><button id="next">下一站 →</button><button id="read">读取示例</button><output></output></footer>
+  <footer><button id="next">下一站 →</button><button id="read">读取示例</button><output></output></footer></main>
   <script>
     let n = asterium.state ?? 0;
     function draw(){
@@ -62,6 +62,7 @@ await runAutoTest(async () => {
   const entry = path.resolve('src/renderer/fixture-card.tsx').replaceAll('\\','/');
   const source = '给你留了三封信，想从哪一站开始读？\n\n' + '```asterium-html\n' + html + '\n```\n\n下次回来，我们还从这里出发。';
   const fixture = `import React from 'react'; import {createRoot} from 'react-dom/client';
+    import './styles/themes.css';
     import {MarkdownContent} from './components/chat/MarkdownContent';
     const root = createRoot(document.getElementById('root'));
     window.showBatch = () => root.render(<MarkdownContent creationScope='["chat-id","batch","body","partner-id"]'>{${JSON.stringify(Array.from({length:6},(_,i) => '```asterium-html\n<button>互动 '+i+'</button>\n```').join('\n\n'))}}</MarkdownContent>);
@@ -71,7 +72,7 @@ await runAutoTest(async () => {
     build:{target:'esnext', outDir:out, emptyOutDir:false, lib:{entry,formats:['iife'],name:'CardTest',fileName:()=> 'render.js',cssFileName:'render'},
       rollupOptions:{output:{codeSplitting:false}}} });
   const csp = (await readFile('src/renderer/index.html','utf8')).match(/<meta http-equiv="Content-Security-Policy"[^>]*>/)[0];
-  await writeFile(path.join(out,'index.html'), `<!doctype html><meta charset="utf-8">${csp}<link rel="stylesheet" href="render.css"><style>body{margin:22px 30px;font:16px/1.75 system-ui;color:#38344c}p{margin:15px 0}</style><div id="root"></div><script src="render.js"></script>`);
+  await writeFile(path.join(out,'index.html'), `<!doctype html><html data-theme="dark"><meta charset="utf-8">${csp}<link rel="stylesheet" href="render.css"><style>.creation-web{background:#426694}body{margin:22px 30px;font:16px/1.75 system-ui;color:#38344c}p{margin:15px 0}</style><div id="root"></div><script src="render.js"></script>`);
   const main = path.join(out,'check.cjs');
   await writeFile(main,`
     const {app,protocol,BrowserWindow,ipcMain}=require('electron');
@@ -126,6 +127,25 @@ await runAutoTest(async () => {
     await page.waitForFunction(()=>document.querySelector('iframe')?.offsetHeight > 140);
     await frame.locator('#next').press('Enter');
     await frame.getByText('日出观测台').waitFor();
+    // A mismatched iframe scheme paints an opaque canvas even with transparent computed styles.
+    const box = await page.locator('iframe').boundingBox();
+    for (const theme of ['dark','light','dark','light']) {
+      await page.evaluate(value=>{ document.documentElement.dataset.theme=value; },theme);
+      assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),theme);
+      const strip = await page.screenshot({scale:'css',clip:{x:Math.round(box.x),y:Math.round(box.y)+30,width:Math.round(box.width),height:1}});
+      const pixels = await page.evaluate(async bytes=>{
+        const bitmap = await window.createImageBitmap(new Blob([Uint8Array.from(bytes)],{type:'image/png'}));
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        const ctx = canvas.getContext('2d',{willReadFrequently:true});
+        ctx.drawImage(bitmap,0,0);
+        bitmap.close();
+        return [10,Math.floor(canvas.width/2),canvas.width-10].map(x=> Array.from(ctx.getImageData(x,0,1,1).data));
+      },Array.from(strip));
+      const backdrop = [66,102,148,255];
+      assert.deepEqual(pixels,[backdrop,[246,244,252,255],backdrop],theme+' card and transparent margins');
+      assert.equal(await frame.locator('#where').innerText(),'日出观测台');
+    }
     await frame.locator('#read').press('Enter');
     await frame.getByText('读到了').waitFor();
     // Explicitly wait for the IDB transaction, including the card-to-parent port hop.
@@ -150,11 +170,15 @@ await runAutoTest(async () => {
     await page.evaluate(()=>window.showBatch());
     await page.waitForFunction(()=>document.querySelectorAll('iframe').length===3);
     await page.waitForFunction(()=>document.querySelectorAll('.creation-web > button').length===3);
-    await page.getByText('继续互动').last().click();
-    await page.frameLocator('iframe').last().getByText('互动 5').waitFor();
+    // Observer callbacks can start the six works in any order. Verify the work we actually resume.
+    const pausedIndex = await page.locator('.creation-web').evaluateAll(items=>items.findIndex(item=>item.querySelector('button')));
+    assert.ok(pausedIndex >= 0);
+    const pausedWork = page.locator('.creation-web').nth(pausedIndex);
+    await pausedWork.getByText('继续互动').click();
+    await pausedWork.frameLocator('iframe').getByText('互动 '+pausedIndex).waitFor();
     assert.equal(await page.locator('iframe').count(),3);
     await page.evaluate(()=>{document.documentElement.style.fontSize='22px'; document.body.style.fontSize='22px'; document.documentElement.dataset.theme='dark';});
-    await page.frameLocator('iframe').last().locator('body').evaluate(async body=>{
+    await pausedWork.frameLocator('iframe').locator('body').evaluate(async body=>{
       for(let i=0;i<30;i++){
         if(getComputedStyle(body).fontSize==='22px')return;
         await new Promise(resolve=>requestAnimationFrame(resolve));

@@ -10,6 +10,8 @@
   height: 88px;
   display: block;
   border: 0;
+  /* Match the embedded document so Chromium keeps its transparent canvas in dark themes. */
+  color-scheme: normal;
   background: transparent;
 }
 .creation-web-error { color: var(--text-secondary); font-size: .92em; }
