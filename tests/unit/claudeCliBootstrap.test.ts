@@ -118,6 +118,17 @@ describe('Claude CLI bootstrap transport', () => {
     } finally { await adapter.dispose(); }
   });
 
+  it('adds optional cards to the resumed system context only', async () => {
+    const adapter = new ClaudeCodeAdapter('claude.exe', 'K:\\qa', undefined, undefined, [], undefined, memoryController());
+    const input = { ...command(), sessionId: 'native-thread', replyFormat: 'asterium' as const };
+    for await (const event of adapter.sendMessage(input)) expect(event.type).toBeTruthy();
+    const call = sdk.query.mock.calls.at(-1)![0];
+    expect(call.prompt).toBe('原始消息');
+    expect(call.options.systemPrompt.append).toContain('```asterium');
+    expect(input.sessionBootstrap?.content).not.toContain('```asterium');
+    await adapter.dispose();
+  });
+
   it('puts the exact snapshot in system append, preserving user input and reusing it on resume', async () => {
     const controller = memoryController();
     const adapter = new ClaudeCodeAdapter('claude.exe', 'K:\\qa', undefined, undefined, [], undefined, controller);

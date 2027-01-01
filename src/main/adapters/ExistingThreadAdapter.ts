@@ -1,3 +1,4 @@
+import { creationHostText } from '../runtime/PartnerCreationInstructions';
 import { randomUUID } from 'node:crypto';
 import { cyberBossChatAttachmentError, cyberBossChatAttachmentHint, isCyberBossChatImage } from '../../shared/cyberBossChatAttachments';
 import type { PartnerAdapter } from './PartnerAdapter';
@@ -29,6 +30,7 @@ export class ExistingThreadAdapter implements PartnerAdapter {
   };
 
   private followup?: { controller: AbortController; done: Promise<void> };
+  private creationSessionId?: string;
   private replyRoute?: { command: SendMessageCommand; threadId: string };
 
   constructor(
@@ -154,10 +156,11 @@ export class ExistingThreadAdapter implements PartnerAdapter {
       stream = this.client.events(controller.signal)[Symbol.asyncIterator]();
       pending = stream.next();
       void pending.catch(() => undefined);
+      const text = creationHostText(command, this.creationSessionId === threadId);
       if (hasFiles) {
-        await this.client.sendChatWithFiles({ text: command.content.text, clientMessageId: command.clientMessageId, mediaIds, attachmentIds, threadId });
+        await this.client.sendChatWithFiles({ text, clientMessageId: command.clientMessageId, mediaIds, attachmentIds, threadId });
       } else {
-        await this.client.sendMessage(command.content.text, command.clientMessageId, mediaIds);
+        await this.client.sendMessage(text, command.clientMessageId, mediaIds);
       }
       yield event({ type: 'message.accepted' });
       for (;;) {
@@ -195,6 +198,7 @@ export class ExistingThreadAdapter implements PartnerAdapter {
           for (const claim of parsed.claims) yield event({ type: 'file.produced', artifactId: `cyberboss-message-image-${++imageCounter}`, name: claim.name, artifactRef: 'registry-pending', mediaType: claim.mediaType, source: claim.source, registrationMethod: 'message_image' });
           yield event({ type: 'work.status', state: 'idle', summary: '外部伙伴已完成回复。' });
           firstReplyDelivered = true;
+          if (text !== command.content.text && threadId === this.threadId) this.creationSessionId = threadId;
           yield event({ type: 'run.completed', finishReason: 'end_turn' });
           return;
         }

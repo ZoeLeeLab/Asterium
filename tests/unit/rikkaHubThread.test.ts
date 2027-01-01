@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
+import { creationHostText, creationHostVisibleText, creationInstructions } from '../../src/main/runtime/PartnerCreationInstructions';
 import { ExternalThreadAdapter } from '../../src/main/adapters/ExternalThreadAdapter';
 import { normalizeExternalThreadUrl } from '../../src/main/adapters/ExternalThreadTransport';
 import { RikkaHubClient } from '../../src/main/adapters/RikkaHubClient';
@@ -20,6 +21,42 @@ const command: SendMessageCommand = {
   conversationId: 'test-chat', partnerId: 'test-rikkahub', connectionSource: 'existing_thread', sessionId: id,
   content: { type: 'text', text: '星丛的新消息' },
 };
+
+it('preserves raw prompts in history and offers the desktop card format only on eligible messages', () => {
+  const desktop = { ...command, replyFormat: 'asterium' as const };
+  expect(creationInstructions(command)).toBe('');
+  expect(creationInstructions({ ...desktop, route: { scope: 'workspace', projectId: 'synthetic' } })).toBe('');
+  expect(creationInstructions({ ...desktop, route: { scope: 'group', roomId: 'r', roundId: 'a', bindingGeneration: 1, inputThroughSeq: 2 } })).toBe('');
+  for (const text of ['/compact', '/new', '/创作家', '', '好'.repeat(7900)]) {
+    expect(creationHostText({ ...desktop, content: { type: 'text', text } }, false)).toBe(text);
+  }
+  for (const text of ['今天好累', '/创作 推荐一张卡片']) {
+    const input = { ...desktop, content: { type: 'text' as const, text } };
+    const framed = creationHostText(input, false);
+    expect(framed).toContain('```asterium');
+    expect(creationHostVisibleText(framed)).toBe(text);
+    expect(creationHostText(input, true)).toBe(text.startsWith('/') ? framed : text);
+  }
+});
+
+it('matches the decorated outbound text and uses the original message for subsequent sends', async () => {
+  const messages: import('../../src/shared/externalThreads').ExternalThreadMessage[] = [];
+  const client = {
+    read: async () => ({ threadId: id, generating: false, messages: [...messages] }),
+    send: async (_thread: string, text: string) => {
+      messages.push({ id: String(messages.length), role: 'user', text, occurredAt: when });
+      messages.push({ id: String(messages.length), role: 'assistant', text: '好呀', occurredAt: when });
+    },
+  };
+  for (let i = 0; i < 2; i++) {
+    const adapter = new ExternalThreadAdapter(client, id, 'RikkaHub');
+    const events = [];
+    for await (const event of adapter.sendMessage({ ...command, clientMessageId: 'turn-' + i, replyFormat: 'asterium' })) events.push(event);
+    expect(events.at(-1)?.type).toBe('run.completed');
+  }
+  expect(messages[0].text).toContain('```asterium');
+  expect(messages[2].text).toBe(command.content.text);
+});
 
 it('selects the RikkaHub branch and sends once to the same existing conversation', async () => {
   let posts = 0;

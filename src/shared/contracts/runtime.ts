@@ -134,6 +134,8 @@ export interface AsteriumRuntimeContextInput {
 export interface SendMessageCommand extends CommandBase {
   type: 'message.send';
   clientMessageId: ClientMessageId;
+  /** Desktop single-chat renderer can display declarative cards alongside Markdown. */
+  replyFormat?: 'asterium';
   /** Stable visible user-message identity. Present for ordinary single-chat sends. */
   messageId?: string;
   /** Exact visible user message used to make current-turn source capture race-free. */

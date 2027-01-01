@@ -1,3 +1,4 @@
+import { creationHostText } from '../runtime/PartnerCreationInstructions';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { AGENT_PROTOCOL_VERSION, type AdapterEventBase, type CancelRunCommand, type PartnerEvent, type ResolveAuthorizationCommand, type ResolveUserInputCommand, type SendMessageCommand, type SendGuidanceCommand } from '../../shared/agentProtocol';
@@ -44,6 +45,7 @@ export class AntigravityAdapter implements PartnerAdapter {
 
   private client?: AntigravityAcpClient;
   private sessionId?: string;
+  private creationSessionId?: string;
   private models: AntigravityModelCatalog = { models: [] };
   private imageSupported = false;
   private permissionPolicy?: AntigravityPermissionPolicy;
@@ -130,6 +132,8 @@ export class AntigravityAdapter implements PartnerAdapter {
       }
       phase = 'attachments';
       const prompt = await antigravityPrompt(command, this.imageSupported, this.resolveAttachment);
+      const userText = creationHostText(command, sessionId === this.creationSessionId, 100_000);
+      prompt[0].text = userText;
       if (active.cancelled) {
         yield event({ type: 'run.cancelled', reason: 'Antigravity 对话已停止。' });
         return;
@@ -230,6 +234,8 @@ export class AntigravityAdapter implements PartnerAdapter {
             if (compactCommand && update.end.stopReason === 'end_turn' && !permissions.denied) yield event({ type: 'tool.completed', toolCallId: commandToolId,
               outcome: 'success', summary: '官方已结束 /compact', detail: '官方 CLI 正常结束了这条命令。若没有文字说明或压缩统计，星丛不推断具体缩减量。聊天记录保留。' });
             if (!outputLength && !produced && !(compactCommand && update.end.stopReason === 'end_turn' && !permissions.denied)) throw new Error(permissions.denied ? 'ANTIGRAVITY_PERMISSION_DENIED' : 'ANTIGRAVITY_ACP_EMPTY');
+            if (compactCommand) this.creationSessionId = undefined;
+            else if (userText !== command.content.text) this.creationSessionId = sessionId;
             yield event({ type: 'run.completed', finishReason: 'end_turn' });
           }
           return;

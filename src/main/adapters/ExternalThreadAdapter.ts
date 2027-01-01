@@ -1,3 +1,4 @@
+import { creationHostVisibleText, creationHostText } from '../runtime/PartnerCreationInstructions';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { AGENT_PROTOCOL_VERSION, type AdapterEventBase, type PartnerEvent, type SendMessageCommand } from '../../shared/agentProtocol';
@@ -33,15 +34,17 @@ export class ExternalThreadAdapter implements PartnerAdapter {
       const before = await this.client.read(this.threadId, signal);
       if (before.generating) throw new Error('EXTERNAL_THREAD_BUSY');
       const knownIds = new Set(before.messages.map(message => message.id));
+      const known = before.messages.some(message => message.role === 'user' && creationHostVisibleText(message.text) !== message.text);
+      const text = creationHostText(command, known);
       submitted = true;
-      await this.client.send(this.threadId, command.content.text, signal);
+      await this.client.send(this.threadId, text, signal);
       yield event({ type: 'message.accepted' });
       yield event({ type: 'work.status', state: 'thinking', summary: `${this.serviceName} 伙伴正在回复…` });
       for (;;) {
         const after = await this.client.read(this.threadId, signal);
         if (!after.generating) {
           const added = after.messages.filter(message => !knownIds.has(message.id));
-          const user = added.findIndex(message => message.role === 'user' && message.text.trim() === command.content.text.trim());
+          const user = added.findIndex(message => message.role === 'user' && message.text.trim() === text.trim());
           const reply = user === -1 ? undefined : added[user + 1];
           if (reply?.role === 'assistant') {
             if (added.filter(message => message.role === 'user').length !== 1) throw new Error('EXTERNAL_THREAD_CHANGED');

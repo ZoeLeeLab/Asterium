@@ -58,6 +58,7 @@ export function isAgentCommand(value: unknown): value is AgentCommand {
     case 'message.send': {
       const content = value.content;
       return hasString(value, 'clientMessageId')
+        && (value.replyFormat === undefined || (value.replyFormat === 'asterium' && (!value.route || (isRecord(value.route) && value.route.scope === 'single'))))
         && (value.messageId === undefined || hasString(value, 'messageId'))
         && isSingleChatSourceMessage(value.sourceMessage)
         && (value.sessionId === undefined || typeof value.sessionId === 'string')

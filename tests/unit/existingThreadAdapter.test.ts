@@ -11,6 +11,34 @@ function responseStream(text: string) {
 }
 
 describe('ExistingThreadAdapter', () => {
+  it('introduces optional cards once on a successful connection, retrying after a failed reply', async () => {
+    const client = new CyberBossBridgeClient({ serviceUrl: 'https://cyberboss.example.invalid', secret: 'synthetic' });
+    const sent = vi.spyOn(client, 'sendMessage').mockResolvedValue(undefined);
+    vi.spyOn(client, 'checkSession').mockResolvedValue({ threadId });
+    let index = 0;
+    vi.spyOn(client, 'events').mockImplementation(async function* () {
+      const clientMessageId = 'message-' + index++;
+      const base = { event: 'chat' as const, status: '', createdAt: '', media: [], clientMessageId };
+      yield { ...base, id: 'user-' + index, role: 'user', text: '在吗' } as const;
+      if (index === 1) yield { ...base, id: 'error', role: 'error', text: '合成错误' } as const;
+      else yield { ...base, id: 'reply-' + index, role: 'assistant', text: '在呀' } as const;
+    });
+    const adapter = new ExistingThreadAdapter(client, threadId);
+    try {
+      for (let i = 0; i < 3; i++) {
+        const command: SendMessageCommand = {
+          protocolVersion: AGENT_PROTOCOL_VERSION, type: 'message.send', commandId: 'cmd-' + i, partnerId: 'external', conversationId: 'conversation',
+          connectionSource: 'existing_thread', clientMessageId: 'message-' + i, sessionId: threadId, content: { type: 'text', text: '在吗' }, replyFormat: 'asterium',
+        };
+        const events = [];
+        for await (const event of adapter.sendMessage(command)) events.push(event);
+        expect(events.at(-1)?.type).toBe(i ? 'run.completed' : 'run.failed');
+        expect(command.content.text).toBe('在吗');
+      }
+      expect(sent.mock.calls.map(call => call[0])).toEqual([expect.stringContaining('```asterium'), expect.stringContaining('```asterium'), '在吗']);
+    } finally { await adapter.dispose(); }
+  });
+
   it.each(['accepted', 'upload failed', 'thread changed'] as const)(
     'sends image-only messages through the media API, including %s', async (scenario) => {
       const bytes = new Uint8Array([137, 80, 78, 71]);

@@ -16,7 +16,7 @@ export function regenerateClaude({ conversation, partner, editedContent, dispatc
   dispatch({ type: 'replaceLastTurn', conversationId: conversation.id, messages: conversation.messages.slice(0, conversation.messages.indexOf(user)),
     sessionId: conversation.sessionId, restoreOnFailure: true });
   dispatch({ type: 'sendChatMessage', conversationId: conversation.id, message });
-  const command: SendMessageCommand = { protocolVersion: AGENT_PROTOCOL_VERSION, type: 'message.send', commandId: 'command-' + crypto.randomUUID(),
+  const command: SendMessageCommand = { protocolVersion: AGENT_PROTOCOL_VERSION, type: 'message.send', replyFormat: 'asterium', commandId: 'command-' + crypto.randomUUID(),
     partnerId: partner.id, conversationId: conversation.id, connectionSource: 'local_cli', clientMessageId, sessionId: conversation.sessionId,
     messageId: message.id, sourceMessage: { messageId: message.id, authorType: 'user', authorId: ASTERIUM_USER_ID, content,
       createdAt: message.createdAt, occurredAt: message.occurredAt },

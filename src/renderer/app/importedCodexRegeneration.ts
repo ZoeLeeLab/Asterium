@@ -19,7 +19,7 @@ export function regenerateImportedCodex({ conversation, view, partner, editedCon
   dispatch({ type: 'replaceLastTurn', conversationId: conversation.id,
     messages: conversation.messages.filter(item => item.id !== user.id && item.runId !== turnId && item.id !== assistant.id), sessionId: conversation.sessionId, restoreOnFailure: true });
   dispatch({ type: 'sendChatMessage', conversationId: conversation.id, message });
-  const command: SendMessageCommand = { protocolVersion: AGENT_PROTOCOL_VERSION, type: 'message.send', commandId: 'command-' + crypto.randomUUID(),
+  const command: SendMessageCommand = { protocolVersion: AGENT_PROTOCOL_VERSION, type: 'message.send', replyFormat: 'asterium', commandId: 'command-' + crypto.randomUUID(),
     partnerId: partner.id, conversationId: conversation.id, connectionSource: 'local_cli', clientMessageId, messageId: message.id,
     sourceMessage: { messageId: message.id, authorType: 'user', authorId: ASTERIUM_USER_ID, content, createdAt: message.createdAt, occurredAt: message.occurredAt ?? now.toISOString() },
     sessionId: conversation.sessionId, codexRegenerate: { turnId, ...(editedContent !== undefined ? { replacementText: content } : {}) },

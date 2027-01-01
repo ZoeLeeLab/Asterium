@@ -1,3 +1,4 @@
+import { deleteCreationProgress } from './creationProgress';
 import { conversationWorkspaceFailure } from '../../shared/conversationWorkspace';
 import { regenerateImportedCodex } from './importedCodexRegeneration';
 import { regenerateClaude } from './claudeRegeneration';
@@ -233,7 +234,10 @@ export async function sendSingleChatMessage({
     if (getLifecycles) try {
       const [result] = await getLifecycles(nativeLifecycleRequest(partner, [conversation.sessionId], conversation.partnerRootGrantId ?? partner.partnerRootGrantId, conversation.importedCodexThread ? conversation.id : undefined));
       if (!result || result.state !== 'active') {
-        if (result?.state === 'deleted') void bridge.attachments?.deleteConversation(conversationId).catch(() => undefined);
+        if (result?.state === 'deleted') {
+          void bridge.attachments?.deleteConversation(conversationId).catch(() => undefined);
+          void deleteCreationProgress(conversationId).catch(() => undefined);
+        }
         dispatch({
           type: 'syncNativeThreadLifecycle',
           conversationId,
@@ -299,7 +303,7 @@ export async function sendSingleChatMessage({
     }
     const command = {
       protocolVersion: AGENT_PROTOCOL_VERSION,
-      type: 'message.send',
+      type: 'message.send', replyFormat: 'asterium',
       commandId: makeId('command'),
       partnerId: partner.id,
       conversationId,
@@ -330,7 +334,7 @@ export async function sendSingleChatMessage({
     }
     const command = {
       protocolVersion: AGENT_PROTOCOL_VERSION,
-      type: 'message.send',
+      type: 'message.send', replyFormat: 'asterium',
       commandId: makeId('command'),
       partnerId: partner.id,
       conversationId,
@@ -379,7 +383,7 @@ export async function sendSingleChatMessage({
   }
   const command = {
     protocolVersion: AGENT_PROTOCOL_VERSION,
-    type: 'message.send',
+    type: 'message.send', replyFormat: 'asterium',
     commandId: makeId('command'),
     partnerId: partner.id,
     conversationId,
@@ -453,7 +457,7 @@ export function regenerateSingleChatTurn({ state, dispatch, bridge, conversation
   if (partner.sourceMode === 'api_partner') {
     if (!partner.credentialRef || !bridge.agents?.sendApiMessage) return fail({ code: 'API_CREDENTIAL_REQUIRED', message: '请先在伙伴管理中配置 API Key。', stage: 'authorization', retryable: true });
     const command = {
-      protocolVersion: AGENT_PROTOCOL_VERSION, type: 'message.send', commandId: makeId('command'), partnerId: partner.id, conversationId,
+      protocolVersion: AGENT_PROTOCOL_VERSION, type: 'message.send', replyFormat: 'asterium', commandId: makeId('command'), partnerId: partner.id, conversationId,
       connectionSource: partner.sourceMode, clientMessageId, sessionId: conversation.sessionId, content: { type: 'text', text: runtimeContent },
       messageId,
       sourceMessage,
@@ -492,7 +496,7 @@ export function regenerateSingleChatTurn({ state, dispatch, bridge, conversation
     const previousCodexTurnId = codexTurn(context);
     const canForkCodex = Boolean(partner.adapterType === 'codex_cli' && conversation.sessionId && previousCodexTurnId);
     const command = {
-      protocolVersion: AGENT_PROTOCOL_VERSION, type: 'message.send', commandId: makeId('command'), partnerId: partner.id, conversationId,
+      protocolVersion: AGENT_PROTOCOL_VERSION, type: 'message.send', replyFormat: 'asterium', commandId: makeId('command'), partnerId: partner.id, conversationId,
       connectionSource: partner.sourceMode, clientMessageId,
       messageId, sourceMessage,
       sessionId: canForkCodex ? conversation.sessionId : undefined,

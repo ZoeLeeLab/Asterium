@@ -18,6 +18,7 @@ import { StartupStatus } from '../components/ui/StartupStatus';
 import { useLocation } from 'react-router-dom';
 
 import type { ApiPartner, Conversation, ConversationArtifact, ExistingThreadPartner, GroupChat, LocalCliPartner, Message, MessageQuote, Partner, Project, ProjectFile, PrototypeAction, PrototypeState, TaskItem, ThemeMode, TurnOperationCategory, TurnTimelineItem, UserProfile } from '../types/domain';
+import { deleteCreationProgress } from './creationProgress';
 import { formatMessageWithQuote } from './messageQuote';
 import { friendlyRuntimeErrorMessage } from './runtimeErrorPresentation';
 import { CODEX_THREAD_IN_USE } from '../../shared/codexThreadInUse';
@@ -1833,6 +1834,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
                   await window.asteriumAttachments?.deleteConversation(conversation.conversationId);
                 }
               }
+              if (state === 'deleted') void deleteCreationProgress(conversation.conversationId).catch(() => undefined);
               updates.push(update);
             }
           }
@@ -1922,6 +1924,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
         if (partner.sourceMode === 'api_partner') await window.asteriumAgents?.deleteApiSession?.(partner.id, conversation.id);
         await window.asteriumAttachments?.deleteConversation(conversationId);
       }
+      void deleteCreationProgress(conversationId).catch(() => undefined);
       clearAttachmentDraft(`chat:${conversationId}`);
       dispatch({ type: 'deleteConversationPermanently', conversationId });
     }

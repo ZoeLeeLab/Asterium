@@ -70,6 +70,8 @@
     "tests/unit/apiAgentRuntime.test.ts",
     "tests/api-providers-acceptance.mjs",
     "tests/renderer/TurnTimelinePresentation.test.tsx",
+    "tests/renderer/PartnerCreation.test.tsx",
+    "tests/partner-creations-browser.mjs",
     "tests/renderer/AutomationsView.test.tsx",
     "tests/unit/agentProtocol.test.ts",
     "tests/unit/claudeCliBootstrap.test.ts",
@@ -119,6 +121,7 @@
     "docs/agent-ipc-final-service-extraction.md",
     "docs/agent-ipc-final-service-granularity.md",
     "docs/agent-ipc-final-service-verification-20261124.md",
+    "docs/partner-creations.md",
     "docs/mail-connections.md",
     "docs/mail-implementation.md",
     "docs/conversation-workspace-and-memory-details.md",
@@ -146,6 +149,12 @@ CLI 子进程单独关闭后台自更新，不更改用户全局设置，仍由�
 本轮将群聊用户附件交给既有本地/API 运行通道，conversation_files 的附件列表按 Main 当前绑定的群聊及输入边界提供。单轮原生/多模态输入最多附带上下文中最近 10 个唯一附件，公开历史与查询仍保留附件引用。工具、审批与会话格式继续沿用，不增加模型权限；具体文件理解与真实协作待新候选验收。
 
 首版补齐阶段曾绑定代码提交 `a4a5ace1446b0a2601099cae337c21fbb56a8fb8`，此前来源 `2b084045c0f923bba54127d0cb3366a730df55f5` 保留在历史中。全套检查及新包验收结果另见独立候选报告。
+
+## 伙伴创作（单聊试用）
+
+桌面单聊及其重答声明可显示卡片。主进程 `src/main/runtime/PartnerCreationInstructions.ts` 按会话范围提供可选排版说明，伙伴可按语境自行选择，`/创作` 可明确请求。API 和 Claude Code 使用系统上下文，Codex 在启动或续聊时提供，文本宿主在合适的消息中附加说明。群聊、工作室和其他渠道不主动附加。仅伙伴正文经 `MarkdownContent` 识别完整的 asterium 代码块，`src/renderer/components/chat/creation/` 校验声明并按需展示文字、插画、仪表和按钮。`src/renderer/app/creationProgress.ts` 使用独立的 IndexedDB 数值记录，按对话、消息、正文段、位置与内容区分，点击不回传模型，不执行任意脚本，不增加文件、网络或工具权限。详见[伙伴创作](../../partner-creations.md)。
+
+本轮为未发布源码增量，合成验证与真实模型验收分开记录。上方 lastVerifiedCommit 仍对应此前聊天时间线，创作功能待代码提交后绑定。待核验入口包括 `src/main/runtime/PartnerCreationInstructions.ts`、`src/renderer/components/chat/creation/PartnerCreation.tsx` 和 `src/renderer/app/creationProgress.ts`。
 
 ## 聊天操作记录
 

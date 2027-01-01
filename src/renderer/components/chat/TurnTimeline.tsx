@@ -34,6 +34,7 @@ interface DelegationReceipt {
 }
 
 interface TurnTimelineProps {
+  creationConversationId?: string;
   message: Message;
   delegationReceipts?: DelegationReceipt[];
   partnerName: string;
@@ -66,7 +67,7 @@ type TimelineBlock =
 
 const emptyReceipts: readonly DelegationReceipt[] = [];
 
-export function TurnTimeline({ message, delegationReceipts, partnerName, pendingAuthorization, pendingUserInput, onResolveAuthorization, onResolveUserInput, onOpenArtifact, onLocalArtifactLink, onLocalArtifactContextMenu, onArtifactContextMenu, onQuoteSelection }: TurnTimelineProps) {
+export function TurnTimeline({ creationConversationId, message, delegationReceipts, partnerName, pendingAuthorization, pendingUserInput, onResolveAuthorization, onResolveUserInput, onOpenArtifact, onLocalArtifactLink, onLocalArtifactContextMenu, onArtifactContextMenu, onQuoteSelection }: TurnTimelineProps) {
   const timeline = message.timeline;
   const receipts = delegationReceipts?.length ? delegationReceipts : emptyReceipts;
   const completed = message.runState === 'completed';
@@ -75,10 +76,14 @@ export function TurnTimeline({ message, delegationReceipts, partnerName, pending
   const blocks = useMemo(() => timeline?.length ? buildTimelineBlocks(timeline, coalescedTimeline, receipts, completed) : [],
     [timeline, coalescedTimeline, receipts, completed]);
   const liveText = message.isStreaming && blocks.at(-1);
+  function creationScope(text: string, segment: string) {
+    if (!creationConversationId || !text.includes('```asterium') || message.error || message.runState === 'failed' || message.runState === 'cancelled') return;
+    return cacheParse ? JSON.stringify([creationConversationId, message.id, segment]) : 'pending';
+  }
 
   if (!timeline?.length) return <div className="turn-timeline">
     {receipts.map(receipt => <Fragment key={receipt.id}>{receipt.card}</Fragment>)}
-    {visibleAssistantText(message.content) && <SelectableMessageText className="assistant-quote-source" onSelection={onQuoteSelection}><MarkdownContent cacheParse={cacheParse} streaming={message.isStreaming} onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{visibleAssistantText(message.content)}</MarkdownContent></SelectableMessageText>}
+    {visibleAssistantText(message.content) && <SelectableMessageText className="assistant-quote-source" onSelection={onQuoteSelection}><MarkdownContent creationScope={creationScope(message.content, 'body')} cacheParse={cacheParse} streaming={message.isStreaming} onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{visibleAssistantText(message.content)}</MarkdownContent></SelectableMessageText>}
     {message.toolNote && <details className="timeline-entry state-success"><summary><Check size={15} /><span>{message.toolNote}</span></summary></details>}
     {message.error && <div data-feedback="error" className="timeline-entry timeline-entry--error state-failure"><CircleAlert size={15} /><span>{friendlyErrorLabel(message.error.message, partnerName, message.error)}</span></div>}
   </div>;
@@ -91,7 +96,7 @@ export function TurnTimeline({ message, delegationReceipts, partnerName, pending
     {blocks.map((block) => {
       if (block.kind === 'text') {
         const text = visibleAssistantText(block.text);
-        return text ? <SelectableMessageText key={block.id} className="assistant-quote-source turn-text-segment" onSelection={onQuoteSelection}><MarkdownContent cacheParse={cacheParse} streaming={liveText === block} onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{text}</MarkdownContent></SelectableMessageText> : null;
+        return text ? <SelectableMessageText key={block.id} className="assistant-quote-source turn-text-segment" onSelection={onQuoteSelection}><MarkdownContent creationScope={creationScope(text, block.id)} cacheParse={cacheParse} streaming={liveText === block} onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{text}</MarkdownContent></SelectableMessageText> : null;
       }
       if (block.kind === 'reasoning') return <ReasoningRow key={block.id} segments={block.segments} partnerName={partnerName} />;
       if (block.kind === 'delegation') return <Fragment key={block.receipt.id}>{block.receipt.card}</Fragment>;

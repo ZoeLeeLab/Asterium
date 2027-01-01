@@ -1,3 +1,4 @@
+import { creationGuide, creationInstructions, creationHostText } from '../runtime/PartnerCreationInstructions';
 import { groupQueryTools, groupHistoryQuerySchema } from '../../shared/groupQuery';
 import { mailToolDefinitions, mailToolNames } from '../../shared/mail';
 import { codexHistoryMessageId, visibleNativeUserText, type CodexHistoryHit, type CodexHistoryPage, type CodexHistorySearchPage, type CodexHistorySearchRequest } from '../../shared/codexHistory';
@@ -763,6 +764,7 @@ export class CodexCliAdapter implements PartnerAdapter {
   };
   private client?: CodexAppServerTransport;
   private readonly loadedThreads = new Set<string>();
+  private readonly creationThreads = new Map<string, string>();
   private readonly threadModels = new Map<string, string>();
   private readonly active = new Map<string, ActiveRun>();
   private readonly pendingApprovals = new Map<string, PendingApproval>();
@@ -809,10 +811,12 @@ export class CodexCliAdapter implements PartnerAdapter {
     const runtimeWorkspaceDirectories = [...this.additionalDirectories];
     const client = await this.ensureClient();
     const resolvedAttachments = await resolveCommandAttachments(command, this.resolveAttachment);
+    const creation = creationInstructions(command);
+    const startup = command.sessionBootstrap?.developerContent ?? command.sessionBootstrap?.content ?? formatAsteriumMemoryBriefing(command.runtimeContext);
     const thread = command.sessionId && command.forkFromTurnId
       ? await this.forkThread(client, command.sessionId, command.forkFromTurnId, runtimeWorkspaceDirectories)
       : await this.bindThread(client, command.sessionId, runtimeTools, runtimeWorkspaceDirectories,
-        command.sessionBootstrap?.developerContent ?? command.sessionBootstrap?.content ?? formatAsteriumMemoryBriefing(command.runtimeContext));
+        [startup, creation].filter(Boolean).join('\n\n'));
     const sessionId = thread.id;
     const routeKey = journalKey(command.partnerId, command.conversationId, sessionId);
     const mapper = new CodexEventMapper();
@@ -844,7 +848,11 @@ export class CodexCliAdapter implements PartnerAdapter {
     };
 
     const disposeMessage = client.onMessage((message) => {
-      if (messageBelongsToThread(message, sessionId)) queue.push({ kind: 'raw', message });
+      if (!messageBelongsToThread(message, sessionId)) return;
+      if (message.method === 'item/completed' && isRecord(message.params?.item) && message.params.item.type === 'contextCompaction') {
+        this.creationThreads.delete(sessionId);
+      }
+      queue.push({ kind: 'raw', message });
     });
     const disposeClose = client.onClose((error) => queue.fail(error));
 
@@ -853,10 +861,31 @@ export class CodexCliAdapter implements PartnerAdapter {
         threadId: sessionId,
         items: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: command.managedPersonaUpdate.content }] }],
       });
+      // Resumes and forks must keep their original developer instructions and tools.
+      // Add only the static format hint, once per loaded thread, without a model turn.
+      let inputCommand = command;
+      if (!command.sessionId && creation) this.creationThreads.set(sessionId, creation);
+      const known = this.creationThreads.get(sessionId);
+      if (creation && (!known || (creation !== creationGuide && creation !== known))) {
+        try {
+          await client.request('thread/inject_items', {
+            threadId: sessionId,
+            items: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: creation }] }],
+          });
+          this.creationThreads.set(sessionId, creation);
+        } catch (error) {
+          // Do not append text on transient or ambiguous failures, or replace native regeneration input.
+          const unsupported = error instanceof Error && /unsupported|not supported|method not found|unknown (method|variant)|not implemented/i.test(error.message);
+          if (unsupported && !codexRegenerationInput(command)) {
+            const text = creationHostText(command, Boolean(known), 100_000);
+            if (text !== command.content.text) inputCommand = { ...command, content: { type: 'text', text } };
+          }
+        }
+      }
       const turnParams = {
         threadId: sessionId,
         cwd: this.workingDirectory,
-        input: codexRegenerationInput(command) ?? [{ type: 'text', text: codexTurnText(command, attachmentPrompt(resolvedAttachments)) }],
+        input: codexRegenerationInput(command) ?? [{ type: 'text', text: codexTurnText(inputCommand, attachmentPrompt(resolvedAttachments)) }],
         clientUserMessageId: command.clientMessageId,
         ...(await this.turnExecutionSettings(client, command, thread.model, runtimeWorkspaceDirectories)),
         ...this.runtimeWorkspaceRoots(runtimeWorkspaceDirectories, resolvedAttachments.map((item) => path.dirname(item.path))),
@@ -864,6 +893,7 @@ export class CodexCliAdapter implements PartnerAdapter {
       const result = await client.request<{ turn?: { id?: unknown } }>('turn/start', turnParams);
       runId = text(result?.turn?.id);
       if (!runId) throw new Error('CODEX_TURN_ID_MISSING');
+      if (inputCommand !== command) this.creationThreads.set(sessionId, creation);
       nativeTurnId = runId;
       const selectedModel = command.execution?.codexModel?.model;
       if (selectedModel) this.threadModels.set(sessionId, selectedModel);
@@ -1283,7 +1313,10 @@ export class CodexCliAdapter implements PartnerAdapter {
           turnId = incoming;
         }
         if (turnId && params.turnId && params.turnId !== turnId) return;
-        if (message.method === 'item/completed' && isRecord(params.item) && params.item.type === 'contextCompaction') compacted = true;
+        if (message.method === 'item/completed' && isRecord(params.item) && params.item.type === 'contextCompaction') {
+          compacted = true;
+          this.creationThreads.delete(sessionId);
+        }
         if (message.method === 'error' && params.willRetry !== true) finish(new Error('COMPACT_NATIVE_FAILED'));
         if (message.method === 'turn/completed' && isRecord(params.turn) && text(params.turn.id) === turnId) {
           if (params.turn.status !== 'completed') finish(new Error('COMPACT_NATIVE_FAILED'));
@@ -1299,6 +1332,7 @@ export class CodexCliAdapter implements PartnerAdapter {
   private async ensureClient(signal?: AbortSignal) {
     if (this.client?.connected) return this.client;
     this.loadedThreads.clear();
+    this.creationThreads.clear();
     this.threadModels.clear();
     const client = this.createTransport(this.executablePath, this.workingDirectory);
     try {
@@ -1313,6 +1347,7 @@ export class CodexCliAdapter implements PartnerAdapter {
       if (this.client === client) {
         this.client = undefined;
         this.loadedThreads.clear();
+        this.creationThreads.clear();
         this.threadModels.clear();
       }
     });
@@ -1381,6 +1416,7 @@ export class CodexCliAdapter implements PartnerAdapter {
     const client = this.client;
     this.client = undefined;
     this.loadedThreads.clear();
+    this.creationThreads.clear();
     this.threadModels.clear();
     this.active.clear();
     this.pendingApprovals.clear();

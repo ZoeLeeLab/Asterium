@@ -163,6 +163,15 @@ describe('Antigravity ACP text chat', () => {
     expect(ordinary.at(-1)).toMatchObject({ type: 'run.failed', error: { code: 'ANTIGRAVITY_ACP_EMPTY' } });
   });
 
+  it('supplies the reply format on the first successful desktop prompt only', async () => {
+    const input = { ...command, replyFormat: 'asterium' as const };
+    for await (const event of adapter.sendMessage(input)) expect(event.type).not.toBe('run.failed');
+    for await (const event of adapter.sendMessage({ ...input, sessionId: 'synthetic-session', clientMessageId: 'again' })) expect(event.type).not.toBe('run.failed');
+    const prompts = fixture.calls.filter(c => c.method === 'session/prompt').map(c => c.params.prompt);
+    expect(JSON.stringify(prompts[0])).toContain('```asterium');
+    expect(prompts[1]).toEqual([command.content]);
+  });
+
   it('steers only the current live run without replaying or interrupting the prompt', async () => {
     fixture.stayPending = true;
     const iterator = adapter.sendMessage(command)[Symbol.asyncIterator]();

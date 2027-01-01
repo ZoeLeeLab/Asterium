@@ -413,6 +413,23 @@ describe('CodexCliAdapter', () => {
     expect(transport.requests.filter((r) => r.method === 'turn/start')).toHaveLength(1);
   });
 
+  it('offers optional reply cards once per loaded Codex thread without duplicating turns or changing user text', async () => {
+    const transport = new FakeTransport();
+    const adapter = new CodexCliAdapter('codex.exe', 'K:\\qa', () => transport);
+    for (const [i, id] of [undefined, 'thread-1', 'old-thread', 'old-thread'].entries()) {
+      await collect(adapter.sendMessage({ ...command(id, 'fixture-' + i), replyFormat: 'asterium' }));
+    }
+    expect(transport.requests.filter(r => r.method === 'thread/start').map(r => r.params?.developerInstructions)).toEqual([expect.stringContaining('```asterium')]);
+    const updates = transport.requests.filter(r => r.method === 'thread/inject_items');
+    expect(updates).toHaveLength(1);
+    expect(updates[0].params?.threadId).toBe('old-thread');
+    expect(JSON.stringify(updates[0].params?.items)).toContain('```asterium');
+    const turns = transport.requests.filter(r => r.method === 'turn/start');
+    expect(turns).toHaveLength(4);
+    for (const turn of turns) expect(turn.params?.input).toEqual([{ type: 'text', text: '你好' }]);
+    await adapter.dispose();
+  });
+
   it('registers mail on new threads without replacing an existing native thread', async () => {
     const transport = new FakeTransport(), mail = vi.fn(async () => '[]');
     const controller = { status: vi.fn(async () => '{}'), workspace: vi.fn(async () => '{}'), update: vi.fn(), mail };
@@ -471,6 +488,21 @@ describe('CodexCliAdapter', () => {
     expect(methods).not.toContain('thread/resume');
     expect(transport.requests.find((request) => request.method === 'thread/inject_items')?.params).toEqual({ threadId: 'thread-1', items: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: '当前人设同步' }] }] });
     expect(transport.requests.filter((request) => request.method === 'turn/start').at(-1)?.params?.input).toEqual([{ type: 'text', text: '你好' }]);
+    await adapter.dispose();
+  });
+
+  it.each(['unsupported', 'transport uncertain'])('keeps the original thread when optional card instructions fail (%s)', async (reason) => {
+    const transport = new FakeTransport();
+    const original = transport.request.bind(transport);
+    vi.spyOn(transport, 'request').mockImplementation((method, params) => method === 'thread/inject_items' ? Promise.reject(new Error(reason)) : original(method, params));
+    const adapter = new CodexCliAdapter('codex.exe', 'K:\\qa', () => transport);
+    const input = { ...command('existing'), replyFormat: 'asterium' as const };
+    await collect(adapter.sendMessage(input));
+    expect(input.content.text).toBe('你好');
+    expect(transport.requests.filter(r => r.method === 'turn/start').map(r => r.params?.input)).toEqual([
+      [{ type: 'text', text: reason === 'unsupported' ? expect.stringContaining('```asterium') : '你好' }],
+    ]);
+    expect(transport.requests.some(r => r.method === 'thread/start')).toBe(false);
     await adapter.dispose();
   });
 

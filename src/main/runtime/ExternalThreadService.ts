@@ -1,3 +1,4 @@
+import { creationHostVisibleText } from './PartnerCreationInstructions';
 import type { SendMessageCommand, SendMessageReceipt } from '../../shared/agentProtocol';
 import { externalThreadNames, type ExternalThreadConnection, type ExternalThreadSite } from '../../shared/externalThreads';
 import type { PartnerAdapter } from '../adapters/PartnerAdapter';
@@ -24,7 +25,13 @@ export function createExternalThreadService({ credentials, runCoordinator, start
 
   return {
     list: async (site: ExternalThreadSite) => (await connect(site)).list(),
-    read: async (connection: ExternalThreadConnection) => (await connect(connection)).read(connection.threadId),
+    read: async (connection: ExternalThreadConnection) => {
+      const snapshot = await (await connect(connection)).read(connection.threadId);
+      for (const item of snapshot.messages) {
+        if (item.role === 'user') item.text = creationHostVisibleText(item.text);
+      }
+      return snapshot;
+    },
     send: (connection: ExternalThreadConnection, command: SendMessageCommand) => {
       if (command.sessionId !== connection.threadId || command.attachments?.length
         || (command.route && command.route.scope !== 'single') || !command.content.text.trim()) {

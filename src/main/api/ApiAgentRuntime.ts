@@ -1,3 +1,4 @@
+import { creationInstructions } from '../runtime/PartnerCreationInstructions';
 import { withHandoffContext } from '../../shared/contextHandoff';
 import { INLINE_TOOL_OUTPUT_BYTES } from '../../shared/toolOutput';
 import { randomUUID } from 'node:crypto';
@@ -666,6 +667,8 @@ async function buildProviderMessages(command: SendMessageCommand, session: ApiAg
   const messages: ApiProviderMessage[] = [];
   const bootstrapSystemPrompt = session.bootstrapSystemPrompt ?? command.apiContext?.systemPrompt;
   if (bootstrapSystemPrompt) messages.push({ role: 'system', content: bootstrapSystemPrompt });
+  const creation = creationInstructions(command);
+  if (creation) messages.push({ role: 'system', content: creation });
   if (options.toolsEnabled !== false && !session.bootstrapVersion && options.tools?.definitions.some((tool) => tool.name === 'deliver_file')) messages.push({ role: 'system', content: DELIVERY_INSTRUCTION });
   if (options.toolsEnabled !== false && !session.bootstrapVersion && options.tools?.definitions.some((tool) => tool.name === 'asterium_workspace' || tool.name === 'submit_workflow_draft' || tool.name === 'search_memory' || tool.name === 'project_notebook')) messages.push({ role: 'system', content: runtimeToolInstructions(
     Boolean(options.tools.definitions.some((tool) => tool.name === 'mention_partner')),

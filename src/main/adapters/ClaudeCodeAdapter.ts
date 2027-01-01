@@ -1,3 +1,4 @@
+import { creationInstructions } from '../runtime/PartnerCreationInstructions';
 import { groupQueryTools, groupHistoryQuerySchema } from '../../shared/groupQuery';
 import { claudeRegeneration, assertClaudeRegenerationUnchanged } from './ClaudeRegenerationNative';
 import { mailToolDefinitions, mailReadSchema, mailSearchSchema } from '../../shared/mail';
@@ -244,6 +245,8 @@ export class ClaudeCodeAdapter implements PartnerAdapter {
       args: [app?.isPackaged ? path.join(process.resourcesPath, 'deliverFileMcp.cjs') : path.join(process.cwd(), 'src', 'main', 'adapters', 'deliverFileMcp.cjs')],
       env: { ELECTRON_RUN_AS_NODE: '1', ASTERIUM_DELIVERY_TOKEN: deliveryToken },
     } } }), { encoding: 'utf8', mode: 0o600 });
+    const creation = creationInstructions(command);
+    if (creation) args.push('--append-system-prompt', creation);
     args.push('--mcp-config', mcpConfigPath, '--allowedTools', 'mcp__asterium_delivery__deliver_file');
     const readableDirectories = [...new Set([...this.additionalDirectories, ...resolvedAttachments.map((item) => path.dirname(item.path))])];
     if (readableDirectories.length) args.push('--add-dir', ...readableDirectories);
@@ -354,7 +357,7 @@ export class ClaudeCodeAdapter implements PartnerAdapter {
       ...this.additionalDirectories,
       ...resolvedAttachments.map((item) => path.dirname(item.path)),
     ].map(canonicalPath));
-    const bootstrapContext = claudeBootstrapContext(command);
+    const bootstrapContext = [claudeBootstrapContext(command), creationInstructions(command)].filter(Boolean).join('\n\n');
     // Keep this query on the controller it started with. Retrying the same
     // workspace thread replaces the adapter controller only for the new query.
     const runtimeTools = this.runtimeTools;

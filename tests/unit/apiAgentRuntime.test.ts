@@ -96,6 +96,26 @@ function textRound(text: string): ApiProviderStreamEvent[] {
 }
 
 describe('ApiAgentRuntime loop', () => {
+  it('offers optional cards in desktop single chat without tools or rewriting the API history', async () => {
+    const requests: ApiProviderRequest[] = [];
+    const store = new ApiAgentSessionStore(await tempDirectory());
+    const runtime = new ApiAgentRuntime({ provider: scriptedProvider([textRound('晚安'), textRound('好梦'), textRound('早')], requests), toolsEnabled: false, sessionStore: store });
+    const desktop = { ...command(), content: { type: 'text' as const, text: '月亮真好看' }, replyFormat: 'asterium' as const };
+    const first = await collect(runtime.sendMessage(desktop));
+    const sessionId = first[0].sessionId;
+    await collect(runtime.sendMessage({ ...desktop, clientMessageId: 'second', sessionId }));
+    await collect(runtime.sendMessage({ ...command(), clientMessageId: 'other-channel', sessionId }));
+    expect(requests).toHaveLength(3);
+    for (const request of requests.slice(0, 2)) {
+      expect(request.tools).toHaveLength(0);
+      const guides = request.messages.filter(m => String(m.content).includes('```asterium'));
+      expect(guides).toHaveLength(1);
+      expect(guides[0]).toMatchObject({ role: 'system', content: expect.stringContaining('不必每次用') });
+      expect(request.messages.at(-1)).toMatchObject({ role: 'user', content: '月亮真好看' });
+    }
+    expect(JSON.stringify(requests[2].messages)).not.toContain('```asterium');
+    expect(JSON.stringify(await store.load('partner-1', 'conversation-1'))).not.toContain('```asterium');
+  });
   it('gives the API only reference metadata until it requests a chunk of the current attachment', async () => {
     const root = await tempDirectory();
     const target = path.join(root, 'private-reference.txt');

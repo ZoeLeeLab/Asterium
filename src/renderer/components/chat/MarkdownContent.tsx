@@ -1,4 +1,5 @@
 import { Check, Copy } from 'lucide-react';
+import { createContext, lazy, Suspense, useContext } from 'react';
 import { isValidElement, memo, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import ReactMarkdown, { defaultUrlTransform, type Components, type UrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -109,12 +110,28 @@ function MermaidDiagramRender({ source, theme }: { source: string; theme: 'defau
   </figure>;
 }
 
+const CreationContext = createContext<{ scope: string; markdown: string } | undefined>(undefined);
+const PartnerCreation = lazy(() => import('./creation/PartnerCreation').then(module => ({ default: module.PartnerCreation })));
+
 const markdownComponents: Components = {
   img: () => null,
-  pre: ({ children: codeBlock }) => {
+  pre: function CodeBlock({ children: codeBlock, node }) {
+    const context = useContext(CreationContext);
     const code = Array.isArray(codeBlock) ? codeBlock[0] : codeBlock;
-    if (isValidElement<{ className?: string; children?: ReactNode }>(code) && /(?:^|\s)language-mermaid(?:\s|$)/.test(code.props.className ?? '')) {
-      return <MermaidDiagram source={textFromNode(code.props.children).replace(/\n$/, '')} />;
+    if (isValidElement<{ className?: string; children?: ReactNode }>(code)) {
+      if (/(?:^|\s)language-mermaid(?:\s|$)/.test(code.props.className ?? '')) {
+        return <MermaidDiagram source={textFromNode(code.props.children).replace(/\n$/, '')} />;
+      }
+      if (context && code.props.className === 'language-asterium') {
+        const placeholder = <span role="status">正在准备卡片…</span>;
+        if (context.scope === 'pending') return placeholder;
+        const start = node?.position?.start.offset, end = node?.position?.end.offset;
+        // Markdown accepts incomplete fences. Only activate an explicitly closed block.
+        if (start !== undefined && end !== undefined && /^```asterium[ \t]*\r?\n[\s\S]*\n[ \t]*```[ \t]*$/.test(context.markdown.slice(start, end))) {
+          return <Suspense fallback={placeholder}><PartnerCreation scope={context.scope} slot={start}
+            source={textFromNode(code.props.children).trim()} fallback={<pre>{codeBlock}</pre>} /></Suspense>;
+        }
+      }
     }
     return <pre>{codeBlock}</pre>;
   },
@@ -142,6 +159,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   cacheParse = false,
   streaming = false,
   deferLongParse = false,
+  creationScope,
   studioReferences = noStudioAnnotations,
   studioReferenceAuthors = noStudioAnnotations,
   studioMentions = noStudioAnnotations,
@@ -154,6 +172,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   cacheParse?: boolean;
   streaming?: boolean;
   deferLongParse?: boolean;
+  creationScope?: string;
   studioReferences?: StudioMessageReference[];
   studioReferenceAuthors?: string[];
   studioMentions?: StudioRenderedMention[];
@@ -217,7 +236,15 @@ export const MarkdownContent = memo(function MarkdownContent({
       urlTransform={rendersLocalLinks ? chatLinkUrlTransform : undefined}
     >{tree ? '' : source}</ReactMarkdown>;
   }, [annotations, components, isUserMessage, plain, remarkPlugins, rendersLocalLinks, source, tree]);
-  return <div className={`markdown-content ${className}`.trim()}>{body}</div>;
+  const creation = useMemo(() => {
+    if (!creationScope || isUserMessage) return;
+    if (creationScope === 'pending') return { scope: creationScope, markdown: '' };
+    if (source !== children || (source.match(/```asterium/g)?.length ?? 0) > 8) return;
+    return { scope: creationScope, markdown: source };
+  }, [creationScope, isUserMessage, source, children]);
+  return <div className={`markdown-content ${className}`.trim()}>
+    {creation ? <CreationContext.Provider value={creation}>{body}</CreationContext.Provider> : body}
+  </div>;
 });
 
 interface HastNode {
