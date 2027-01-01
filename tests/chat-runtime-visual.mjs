@@ -18,7 +18,9 @@ await fixtureServer.listen();
 const root = `http://127.0.0.1:${fixtureServer.httpServer.address().port}`;
 try {
   const { createTestState } = await fixtureServer.ssrLoadModule(path.resolve('tests/fixtures/applicationState.ts'));
-  await page.addInitScript(state => localStorage.setItem('asterium.prototype.v7', JSON.stringify(state)), createTestState());
+  await page.addInitScript(state => {
+    if (!localStorage.getItem('asterium.prototype.v7')) localStorage.setItem('asterium.prototype.v7', JSON.stringify(state));
+  }, createTestState());
 } finally { /* The managed finalizer closes the fixture server after the browser. */ }
 await page.addInitScript(() => {
   const artifactNames = ['runtime-notes.md', '界面检查.html', '需求说明.docx', '测试数据.xlsx', '演示文稿.pptx', '交付截图.png', '构建记录.txt', '最终清单.pdf'];
@@ -42,14 +44,15 @@ await page.evaluate(() => {
   const state = JSON.parse(localStorage.getItem('asterium.prototype.v7'));
   const conversation = state.conversations.find((item) => item.partnerId === state.activePartnerId) ?? state.conversations[0];
   const visualPartner = state.partners.find((item) => item.id === conversation.partnerId);
-  Object.assign(visualPartner, { sourceMode: 'local_cli', connectionKind: 'local_codex', adapterType: 'codex_cli', location: 'local' });
+  Object.assign(visualPartner, { isPrototype: false, sourceMode: 'local_cli', connectionKind: 'local_codex', adapterType: 'codex_cli', location: 'local' });
   state.activeConversationId = conversation.id;
   state.activePartnerId = conversation.partnerId;
   conversation.title = 'Runtime 视觉验收';
+  conversation.sessionId = 'visual-authorization-session';
   conversation.isPinned = true;
   conversation.unreadCompletedAt = '2026-09-30T12:00:00.000Z';
   conversation.messages = [
-    { id: 'visual-user', authorId: 'asterium:user:local', content: '请检查这个项目，\n并把结果整理成 **Markdown 文件**。', createdAt: '10:14', status: 'delivered' },
+    { id: 'visual-user', clientMessageId: 'visual-authorization-message', authorId: 'asterium:user:local', content: '请检查这个项目，\n并把结果整理成 **Markdown 文件**。', createdAt: '10:14', status: 'delivered' },
     { id: 'visual-agent', authorId: conversation.partnerId, content: '## 检查完成\n\n项目已经通过类型检查与测试，可以继续下一阶段。', createdAt: '10:15', startedAt: '2026-09-14T10:12:00.000Z', completedAt: '2026-09-14T10:14:36.000Z', runId: 'visual-run', runState: 'completed', timeline: [
       { id: 'e1', sequence: 1, kind: 'reasoning', summary: 'Codex 正在思考…', state: 'success', detail: '先确认项目结构，再依次检查依赖、类型和测试。' },
       { id: 'e2-start', sequence: 2, kind: 'tool', toolCallId: 't1', toolName: 'Read', category: 'file_read', summary: '正在读取 package.json…', state: 'success', detail: '{\n  "path": "package.json"\n}' },
@@ -58,6 +61,9 @@ await page.evaluate(() => {
       { id: 'e3-start', sequence: 4, kind: 'tool', toolCallId: 't2', toolName: 'Bash', category: 'command', summary: '正在运行 npm run typecheck…', state: 'success', detail: '> npm run typecheck' },
       { id: 'e3-progress', sequence: 5, kind: 'tool', toolCallId: 't2', toolName: 'Bash', category: 'command', summary: '命令正在运行…', state: 'success', detail: '> tsc --noEmit' },
       { id: 'e3-end', sequence: 6, kind: 'tool', toolCallId: 't2', toolName: 'Bash', category: 'command', summary: '类型检查通过', state: 'success', detail: 'Found 0 errors.' },
+      { id: 'e3-review', sequence: 6.1, kind: 'reasoning', summary: '检查测试环境', state: 'success', detail: '接下来检查测试环境。' },
+      { id: 'e3-env', sequence: 6.2, kind: 'tool', toolCallId: 't2-env', toolName: 'Bash', category: 'command', summary: '环境检查通过', state: 'success' },
+      { id: 'e3-fail', sequence: 6.3, kind: 'tool', toolCallId: 't2-fail', toolName: 'Bash', category: 'command', summary: '检查失败', state: 'failure' },
       { id: 'e4-start', sequence: 7, kind: 'tool', toolCallId: 't3', toolName: 'mcp__ombre_brain__remember', category: 'mcp', summary: '正在调用 MCP ombre_brain…', state: 'success', detail: '{\n  "tool": "remember"\n}' },
       { id: 'e4-end', sequence: 8, kind: 'tool', toolCallId: 't3', toolName: 'mcp__ombre_brain__remember', category: 'mcp', summary: 'MCP ombre_brain 调用完成', state: 'success', detail: '记忆检索完成。' },
       { id: 'e5', sequence: 9, kind: 'reasoning', summary: 'Codex 进入第 2 段思考…', state: 'success', detail: '检查已经通过，接下来整理交付文件。' },
@@ -264,10 +270,19 @@ if (artifactBox) await page.mouse.move(artifactBox.x + artifactBox.width - 3, ar
 if (!(await artifactList.evaluate((list) => list.classList.contains('artifact-list--scrollbar')))) throw new Error('Artifact scrollbar did not reveal near the right edge');
 if (await page.getByText(/ombre_brain|remember/).count()) throw new Error('Internal MCP names leaked into the user-facing runtime');
 await page.screenshot({ path: `${output}/chat-runtime-light.png`, fullPage: true });
-const completedReasoning = page.locator('details.timeline-reasoning').first();
+const completedReasoning = page.locator('details.timeline-reasoning');
+if (await completedReasoning.count() !== 1 || !(await completedReasoning.innerText()).includes('3 段')) throw new Error('Interleaved reasoning did not fold into one summary');
+const commands = page.locator('details.timeline-tool-group');
+if (await commands.count() !== 1 || !(await commands.innerText()).includes('运行命令 2 次')) throw new Error('Adjacent commands were not grouped');
+if (await commands.locator('.timeline-operation').count() || !await page.locator('.turn-timeline > .timeline-operation.state-failure').isVisible()) throw new Error('Collapsed group should only leave the failed command visible');
+await commands.locator('summary').click();
+await commands.locator('.timeline-operation').nth(1).waitFor();
+await commands.locator('summary').click();
+await commands.locator('.timeline-tool-group__body').waitFor({ state: 'detached' });
 if (await completedReasoning.getAttribute('open') !== null) throw new Error('Completed reasoning should start collapsed');
 await completedReasoning.locator('summary').click();
 if (await completedReasoning.getAttribute('open') === null) throw new Error('Reasoning detail did not expand');
+await completedReasoning.getByText('接下来检查测试环境。').waitFor();
 await page.screenshot({ path: `${output}/chat-runtime-details-light.png`, fullPage: true });
 const runtimePreview = page.locator('.turn-timeline [title="预览 runtime-notes.md"]');
 if (!(await runtimePreview.isVisible())) throw new Error('Runtime delivery preview is not independently visible');

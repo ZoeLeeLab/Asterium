@@ -54,11 +54,12 @@ type ReasoningItem = Extract<ProcessItem, { kind: 'reasoning' }>;
 type FileItem = Extract<ProcessItem, { kind: 'file' }>;
 type ActionItem = Extract<ProcessItem, { kind: 'tool' | 'computer' }>;
 type ActionRow = ActionItem & { history: ActionItem[]; files: FileItem[] };
-type ProcessRow = Exclude<ProcessItem, ActionItem> | ActionRow;
+type ProcessRow = Exclude<ProcessItem, ActionItem | ReasoningItem> | ActionRow;
 type ActionClusterRow = ActionRow | FileItem;
+type ReasoningBlock = { kind: 'reasoning'; id: string; segments: ReasoningItem[][] };
 type TimelineBlock =
   | { kind: 'text'; id: string; text: string }
-  | { kind: 'reasoning'; id: string; row: ReasoningItem }
+  | ReasoningBlock
   | { kind: 'actions'; id: string; rows: ActionClusterRow[] }
   | { kind: 'delegation'; receipt: DelegationReceipt }
   | { kind: 'entry'; id: string; row: Exclude<ProcessItem, ActionItem | ReasoningItem | FileItem> };
@@ -92,7 +93,7 @@ export function TurnTimeline({ message, delegationReceipts, partnerName, pending
         const text = visibleAssistantText(block.text);
         return text ? <SelectableMessageText key={block.id} className="assistant-quote-source turn-text-segment" onSelection={onQuoteSelection}><MarkdownContent cacheParse={cacheParse} streaming={liveText === block} onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{text}</MarkdownContent></SelectableMessageText> : null;
       }
-      if (block.kind === 'reasoning') return <ReasoningRow key={block.id} row={block.row} partnerName={partnerName} />;
+      if (block.kind === 'reasoning') return <ReasoningRow key={block.id} segments={block.segments} partnerName={partnerName} />;
       if (block.kind === 'delegation') return <Fragment key={block.receipt.id}>{block.receipt.card}</Fragment>;
       if (block.kind === 'actions') return <ActionGroup key={block.id} rows={block.rows} partnerName={partnerName} onOpenArtifact={onOpenArtifact} />;
       return <TimelineRow key={block.id} row={block.row} partnerName={partnerName} messageError={message.error} pendingAuthorization={pendingAuthorization} pendingUserInput={pendingUserInput} onResolveAuthorization={onResolveAuthorization} onResolveUserInput={onResolveUserInput} onOpenArtifact={onOpenArtifact} />;
@@ -105,34 +106,31 @@ function ActionGroup({ rows, partnerName, onOpenArtifact }: {
   partnerName: string;
   onOpenArtifact: (artifactId: string) => void;
 }) {
-  const [hasOpened, setHasOpened] = useState(false);
+  const [open, setOpen] = useState(false);
   const renderRow = (row: ActionClusterRow) => <TimelineRow key={row.id} row={row} partnerName={partnerName}
     onResolveAuthorization={() => undefined} onResolveUserInput={() => undefined} onOpenArtifact={onOpenArtifact} />;
   const actions = rows.filter((row): row is ActionRow => row.kind !== 'file');
   const groups = actions.map(actionGroupCategory);
   const repeated = actions.length === 3 && groups.every(group => group.key === groups[0].key);
-  if (actions.length <= 3 && !repeated) return <>{rows.map(renderRow)}</>;
+  const commandPair = actions.length === 2 && groups.every(group => group.semantic === 'command');
+  if (actions.length <= 3 && !repeated && !commandPair) return <>{rows.map(renderRow)}</>;
 
   const counts = new Map<string, number>();
   for (const { label } of groups) counts.set(label, (counts.get(label) ?? 0) + 1);
   const label = [...counts].map(([name, count]) => `${name} ${count} 次`).join(' · ');
   const running = actions.filter(row => row.state === 'running').length;
-  const failed = actions.filter(row => row.state === 'failure').length;
-  const state = running ? 'running' : failed ? 'failure' : 'success';
+  const state = running ? 'running' : 'success';
 
   return <>
-    <details className={`timeline-tool-group state-${state}`} onToggle={event => {
-      if (!hasOpened && event.currentTarget.open) setHasOpened(true);
-    }}>
+    <details className={`timeline-tool-group state-${state}`} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
       <summary>
         <span>
           {label}
           {running > 0 && <span className="timeline-tool-group__running"> · 正在执行 {running} 条</span>}
-          {failed > 0 && <span className="timeline-tool-group__failure"> · {failed} 次失败</span>}
         </span>
         <OutcomeIcon state={state} /><ChevronDown size={12} />
       </summary>
-      <div className="timeline-tool-group__body">{hasOpened && actions.map(renderRow)}</div>
+      {open && <div className="timeline-tool-group__body">{actions.map(renderRow)}</div>}
     </details>
     {rows.filter(row => row.kind === 'file').map(renderRow)}
   </>;
@@ -172,9 +170,9 @@ const actionGroupLabels: Record<ToolSemantic, string> = {
 function actionGroupCategory(row: ActionRow) {
   const { category, semantic } = actionPresentation(row);
   const label = actionGroupLabels[semantic];
-  if (semantic !== 'generic') return { label, key: label };
+  if (semantic !== 'generic') return { label, key: label, semantic };
   const name = row.kind === 'tool' ? row.presentationName ?? row.toolName : undefined;
-  return { label: category === 'mcp' ? 'MCP 工具' : label, key: name?.toLowerCase() || row.toolCallId };
+  return { label: category === 'mcp' ? 'MCP 工具' : label, key: name?.toLowerCase() || row.toolCallId, semantic };
 }
 
 function OutcomeIcon({ state }: { state: 'running' | 'success' | 'failure' }) {
@@ -200,7 +198,6 @@ function TimelineRow({ row, partnerName = '伙伴', messageError, pendingAuthori
   }
   if (row.kind === 'user_input') return <UserInputRow key={row.requestId} row={row} active={pendingUserInput?.requestId === row.requestId} onResolve={(answers, customAnswers) => onResolveUserInput(answers, customAnswers, row.requestId)} />;
   if (row.kind === 'plan') return <details className={`timeline-entry timeline-entry--plan state-${row.state}`} open={row.state === 'running'}><summary><ListTodo size={15} /><span>{row.summary}</span>{row.detail && <ChevronDown size={13} />}</summary>{row.detail && <pre>{row.detail}</pre>}</details>;
-  if (row.kind === 'reasoning') return <ReasoningRow row={row} partnerName={partnerName} />;
   if (row.kind === 'tool' || row.kind === 'computer') return <OperationRow row={row} partnerName={partnerName} onOpenArtifact={onOpenArtifact} />;
   if (row.kind === 'error') return <div data-feedback="error" className="timeline-entry timeline-entry--error state-failure"><CircleAlert size={15} /><span>{friendlyErrorLabel(row.summary, partnerName, messageError)}</span></div>;
   return <div className={`timeline-entry timeline-entry--status state-${row.state}`}><OutcomeIcon state={row.state} /><span>{friendlyStatusLabel(row.summary, row.state, partnerName)}</span></div>;
@@ -256,28 +253,31 @@ function authorizationRiskLabel(risk: Extract<ProcessRow, { kind: 'authorization
   return risk === 'high' ? '高风险' : risk === 'low' ? '低风险' : '需留意';
 }
 
-function ReasoningRow({ row, partnerName }: { row: ReasoningItem; partnerName: string }) {
-  const label = row.state === 'running' ? partnerName + '正在思考…' : row.state === 'failure' ? '思考中断' : '想好了';
-  if (!row.detail) return <div className={`timeline-reasoning timeline-reasoning--plain state-${row.state}`}><span>{label}</span>{row.state !== 'success' && <OutcomeIcon state={row.state} />}</div>;
-  return <ReasoningDetails key={row.state} row={row} label={label} detail={row.detail} />;
-}
-
-function ReasoningDetails({ row, label, detail }: { row: ReasoningItem; label: string; detail: string }) {
+function ReasoningRow({ segments, partnerName }: { segments: ReasoningItem[][]; partnerName: string }) {
   const [open, setOpen] = useState(false);
-  return <details className={`timeline-reasoning timeline-reasoning--visible state-${row.state}`} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary><span>{label}</span>{row.state !== 'success' && <OutcomeIcon state={row.state} />}<ChevronDown size={12} /></summary>
-    {open && <div className="timeline-reasoning__body"><MarkdownContent streaming={row.state === 'running'} cacheParse={row.state === 'success'} deferLongParse>{detail}</MarkdownContent></div>}
+  const last = segments.at(-1)!.at(-1)!;
+  const { state } = last;
+  const label = state === 'running' ? partnerName + '正在思考…' : state === 'failure' ? '思考中断' : '想好了';
+  // Don't concatenate hidden deltas. One expanded body shares one Markdown worker.
+  const detail = useMemo(() => open
+    ? segments.map(segment => segment.reduce<string | undefined>((text, row) => mergeDetail(text, row.detail), undefined)).join('\n\n')
+    : undefined, [open, segments]);
+  if (!last.detail) return <div className={`timeline-reasoning timeline-reasoning--plain state-${state}`}><span>{label}</span><OutcomeIcon state={state} /></div>;
+  return <details className={`timeline-reasoning timeline-reasoning--visible state-${state}`} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary><span>{label}{segments.length > 1 && ` · ${segments.length} 段`}</span>{state !== 'success' && <OutcomeIcon state={state} />}<ChevronDown size={12} /></summary>
+    {detail && <div className="timeline-reasoning__body"><MarkdownContent streaming={state === 'running'} cacheParse={state === 'success'} deferLongParse>{detail}</MarkdownContent></div>}
   </details>;
 }
 
 function OperationRow({ row, partnerName, onOpenArtifact }: { row: ActionRow; partnerName: string; onOpenArtifact: (artifactId: string) => void }) {
-  const category = actionCategory(row);
   const presentation = actionPresentation(row);
+  const { category, semantic } = presentation;
   const meta = categoryMeta(category);
   const Icon = meta.icon;
   const fileNames = operationFileNames(row);
   const fileWriteKind = category === 'file_write' ? operationFileWriteKind(row) : undefined;
-  const label = runtimeOperationLabel(category, presentation.semantic, row.state, partnerName, fileNames, fileWriteKind, operationDetailValue(row.detail, 'action'), presentation.failureLabel);
+  const action = ['workspace', 'notebook', 'task_contract', 'automation'].includes(semantic) ? operationDetailValue(row.detail, 'action') : undefined;
+  const label = runtimeOperationLabel(category, semantic, row.state, partnerName, fileNames, fileWriteKind, action, presentation.failureLabel);
   const previewFile = row.files.length === 1 ? row.files[0] : undefined;
   return <div className={`timeline-operation timeline-operation--plain timeline-operation--${category} state-${row.state}`}>
     <Icon size={13} />
@@ -290,7 +290,10 @@ function OperationRow({ row, partnerName, onOpenArtifact }: { row: ActionRow; pa
 }
 
 function actionPresentation(row: ActionItem) {
-  return row.kind === 'computer' ? toolPresentation('computer') : toolPresentation(row.presentationName ?? row.toolName, operationDetailValue(row.detail, 'action'));
+  if (row.kind === 'computer') return toolPresentation('computer');
+  const name = row.presentationName ?? row.toolName;
+  // Only automation reports need input inspection to decide visibility.
+  return toolPresentation(name, /asterium_automation$/i.test(name?.trim() ?? '') ? operationDetailValue(row.detail, 'action') : undefined);
 }
 
 function actionCategory(row: ActionItem): TurnOperationCategory {
@@ -311,7 +314,9 @@ function categoryMeta(category: TurnOperationCategory) {
 
 function buildTimelineBlocks(timeline: TurnTimelineItem[], coalescedTimeline: TurnTimelineItem[], delegationReceipts: readonly DelegationReceipt[], completed: boolean): TimelineBlock[] {
   const blocks: TimelineBlock[] = [];
-  let pendingActions: Array<ActionItem | FileItem> = [];
+  let pendingActions: ActionItem[] = [];
+  let reasoning: ReasoningBlock | undefined;
+  let previousReasoning: ReasoningItem | undefined;
   const authorizationToolIds = new Set(timeline.flatMap((item) => item.kind === 'authorization' && item.toolCallId ? [item.toolCallId] : []));
   const suppressedActionIds = new Set(coalescedTimeline.flatMap((item) => {
     if (item.kind !== 'tool') return [];
@@ -345,18 +350,51 @@ function buildTimelineBlocks(timeline: TurnTimelineItem[], coalescedTimeline: Tu
   }
   const placedReceipts = new Set<string>();
 
+  const pushActions = (items: Array<ActionItem | FileItem>) => {
+    if (items.length) blocks.push({ kind: 'actions', id: `actions-${items[0].id}`, rows: buildActionRows(items, linkedFiles) });
+  };
   const flushActions = () => {
     if (!pendingActions.length) return;
-    blocks.push({
-      kind: 'actions',
-      id: `actions-${pendingActions[0].id}`,
-      rows: buildActionRows(pendingActions, linkedFiles),
-    });
+    // Keep consecutive commands together even in a short mixed segment.
+    let start = 0;
+    let commandStart = 0;
+    for (let i = 0; i <= pendingActions.length; i++) {
+      const item = pendingActions[i];
+      if (item && actionPresentation(item).semantic === 'command') continue;
+      if (i - commandStart >= 2) {
+        pushActions(pendingActions.slice(start, commandStart));
+        pushActions(pendingActions.slice(commandStart, i));
+        start = i;
+      }
+      commandStart = i + 1;
+    }
+    pushActions(pendingActions.slice(start));
     pendingActions = [];
   };
 
   for (const item of coalescedTimeline) {
-    if (item.kind === 'reasoning' && !item.detail) continue;
+    if (item.kind === 'reasoning') {
+      if (item.state === 'failure') {
+        flushActions();
+        blocks.push({ kind: 'reasoning', id: item.id, segments: [[item]] });
+        previousReasoning = undefined;
+        continue;
+      }
+      if (!item.detail) continue;
+      // Keep a single stable disclosure per reply. Interleaved summaries do
+      // not split commands, and adjacent streaming fragments stay together.
+      if (!reasoning) {
+        reasoning = { kind: 'reasoning', id: item.id, segments: [] };
+        blocks.push(reasoning);
+      }
+      if (previousReasoning && previousReasoning.reasoningId === item.reasoningId && previousReasoning.summary === item.summary) {
+        reasoning.segments.at(-1)!.push(item);
+      } else reasoning.segments.push([item]);
+      previousReasoning = item;
+      continue;
+    }
+    const afterReasoning = Boolean(previousReasoning);
+    previousReasoning = undefined;
     if (item.kind === 'status' && /已完成回复[。.]?$/.test(item.summary)) continue;
     if (item.kind === 'status' && authorizationSummaries.has(item.summary.trim())) continue;
     if (item.kind === 'status' && /^(?:授权已确认，.+继续工作…|已拒绝授权，.+正在调整(?:方案)?…)$/.test(item.summary)) continue;
@@ -369,10 +407,11 @@ function buildTimelineBlocks(timeline: TurnTimelineItem[], coalescedTimeline: Tu
         && actionPresentation(item).semantic === 'delegate_dispatch'
         ? receiptsByCall.get(item.toolCallId)
         : undefined;
-      if (receipt) flushActions();
-      pendingActions.push(item);
-      if (receipt) {
+      if (item.kind === 'file' || item.state === 'failure' || receipt) {
         flushActions();
+        pushActions([item]);
+      } else pendingActions.push(item);
+      if (receipt) {
         blocks.push({ kind: 'delegation', receipt });
         placedReceipts.add(receipt.id);
       }
@@ -382,18 +421,8 @@ function buildTimelineBlocks(timeline: TurnTimelineItem[], coalescedTimeline: Tu
 
     const previous = blocks.at(-1);
     if (item.kind === 'text') {
-      if (previous?.kind === 'text') previous.text += item.text;
+      if (previous?.kind === 'text' && !afterReasoning) previous.text += item.text;
       else blocks.push({ kind: 'text', id: item.id, text: item.text });
-      continue;
-    }
-    if (item.kind === 'reasoning') {
-      if (previous?.kind === 'reasoning') {
-        previous.row = {
-          ...previous.row,
-          state: item.state,
-          detail: mergeDetail(previous.row.detail, item.detail),
-        };
-      } else blocks.push({ kind: 'reasoning', id: item.id, row: item });
       continue;
     }
     blocks.push({ kind: 'entry', id: item.id, row: item });

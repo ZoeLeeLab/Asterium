@@ -82,7 +82,7 @@ describe('runtime wording through native events and persisted timelines', () => 
     expect(screen.queryByText(/opaque-fixture|Native operation|找到相关文件/)).not.toBeInTheDocument();
   });
 
-  it('keeps prior generic failures for newly classified ACP and mailbox operations', async () => {
+  it('keeps ACP and mailbox failures visible without opening a group', () => {
     const f = fixture(), mapper = new AntigravityNativeEvents();
     for (const kind of ['execute', 'delete', 'search']) mapper.update({ sessionUpdate: 'tool_call', toolCallId: kind, title: 'Native failure', kind, status: 'failed' }).forEach(f.emit);
     f.emit({ type: 'tool.started', toolCallId: 'mail-direct', toolName: 'mail_search', summary: 'mail', mutatesExternalState: false });
@@ -90,10 +90,9 @@ describe('runtime wording through native events and persisted timelines', () => 
     f.emit({ type: 'tool.started', toolCallId: 'mail-mcp', toolName: 'mcp__asterium__mail_read', summary: 'mail', mutatesExternalState: false });
     f.emit({ type: 'tool.completed', toolCallId: 'mail-mcp', summary: 'mail failed', outcome: 'failure' });
     render(<TurnTimeline {...callbacks()} message={f.message()} />);
-    const group = screen.getByText(/5 次失败/).closest('details')!;
-    fireEvent.click(within(group).getByText(/5 次失败/));
-    expect(await within(group).findAllByText('没有处理好')).toHaveLength(4);
-    expect(within(group).getByText('工具使用失败')).toBeInTheDocument();
+    expect(document.querySelector('.timeline-tool-group')).toBeNull();
+    expect(screen.getAllByText('没有处理好')).toHaveLength(4);
+    expect(screen.getByText('工具使用失败')).toBeVisible();
   });
 
   it('keeps mixed command/desktop groups folded and counts them separately', async () => {

@@ -235,6 +235,83 @@ describe('user-facing runtime presentation', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
+  it('collects interleaved summaries once without splitting commands or swallowing a failure or approval', async () => {
+    const resolve = vi.fn();
+    const command = (n: number, state: 'success' | 'failure' | 'running' = 'success') => ({
+      kind: 'tool' as const, id: 'cmd-' + n, toolCallId: 'cmd-' + n, sequence: n, summary: '执行', toolName: 'commandExecution', state,
+    });
+    const summary = (n: number, detail: string) => ({
+      kind: 'reasoning' as const, id: 'r-' + n, sequence: n, summary: '摘要', state: 'success' as const, detail,
+    });
+    const pending = { action: 'run_command' as const, authorizationId: 'auth', toolCallId: 'cmd-10', summary: '确认合成操作', risk: 'medium' as const, targets: [] };
+    const timeline: NonNullable<Message['timeline']> = [
+      summary(1, '**检查'), summary(2, '目录**'), command(3), summary(4, '检查文件'), command(5),
+      command(6, 'failure'), command(7), summary(8, '检查结果'), command(9),
+      command(10, 'running'), { kind: 'authorization', id: 'auth', sequence: 11, ...pending, state: 'running' },
+      command(12), { kind: 'reasoning', id: 'interrupted', sequence: 13, summary: '思考', state: 'failure' },
+    ];
+    const view = render(<TurnTimeline message={{ ...baseMessage, timeline }} pendingAuthorization={pending} partnerName="合成伙伴"
+      onResolveAuthorization={resolve} onResolveUserInput={vi.fn()} onOpenArtifact={vi.fn()} />);
+    expect(view.container.querySelectorAll('.timeline-reasoning--visible')).toHaveLength(1);
+    expect(screen.getAllByText('运行命令 2 次')).toHaveLength(2);
+    expect(screen.getByText('合成伙伴运行完命令了')).toBeVisible();
+    expect(screen.getByText('思考中断')).toBeVisible();
+    expect(screen.getByText('电脑操作没有完成')).toBeVisible();
+    expect(screen.getByText('需要你的确认').closest('details')).toBeNull();
+    expect(view.container.querySelector('.timeline-reasoning__body, .timeline-tool-group__body')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '允许一次' }));
+    expect(resolve).toHaveBeenCalledWith('allow_once');
+    fireEvent.click(screen.getByText('想好了 · 3 段'));
+    const body = (await screen.findByText('检查目录')).closest('.timeline-reasoning__body')!;
+    expect(body.textContent).toMatch(/检查目录\s*检查文件\s*检查结果/);
+  });
+
+  it('preserves reply boundaries, and splits a command group when one operation fails', () => {
+    const timeline: NonNullable<Message['timeline']> = [
+      { kind: 'reasoning', id: 'first', sequence: 1, summary: '摘要', state: 'success', detail: '先检查' },
+      { kind: 'tool', id: 'one', sequence: 2, toolCallId: 'one', toolName: 'Bash', summary: '执行', state: 'success' },
+      { kind: 'text', id: 'note', sequence: 3, text: '已检查完。' },
+      { kind: 'reasoning', id: 'second', sequence: 4, summary: '摘要', state: 'success', detail: '再验证' },
+      { kind: 'text', id: 'more', sequence: 5, text: '继续验证。' },
+      { kind: 'tool', id: 'two', sequence: 6, toolCallId: 'two', toolName: 'Bash', summary: '执行', state: 'success' },
+      { kind: 'tool', id: 'three', sequence: 7, toolCallId: 'three', toolName: 'Bash', summary: '执行', state: 'running' },
+    ];
+    const props = { partnerName: '合成伙伴', onResolveAuthorization: vi.fn(), onResolveUserInput: vi.fn(), onOpenArtifact: vi.fn() };
+    const view = render(<TurnTimeline {...props} message={{ ...baseMessage, timeline }} />);
+    expect(screen.getByText('想好了 · 2 段')).toBeVisible();
+    expect(screen.getByText('已检查完。')).toBeVisible();
+    expect(screen.getByText('继续验证。')).toBeVisible();
+    expect(screen.getByText('合成伙伴运行完命令了')).toBeVisible();
+    expect(screen.getByText(/正在执行 1 条/)).toBeVisible();
+    view.rerender(<TurnTimeline {...props} message={{ ...baseMessage, timeline: [...timeline,
+      { kind: 'tool', id: 'end', sequence: 8, toolCallId: 'three', toolName: 'Bash', summary: '失败', state: 'failure' },
+    ] }} />);
+    expect(screen.getByText('电脑操作没有完成')).toBeVisible();
+    expect(view.container.querySelector('.timeline-tool-group')).toBeNull();
+    expect(screen.getAllByText('合成伙伴运行完命令了')).toHaveLength(2);
+  });
+
+  it('keeps a long stream compact, with the expanded state stable across updates', async () => {
+    const timeline: NonNullable<Message['timeline']> = [];
+    const props = { partnerName: '合成伙伴', onResolveAuthorization: vi.fn(), onResolveUserInput: vi.fn(), onOpenArtifact: vi.fn() };
+    const renderTurn = () => <TurnTimeline {...props} message={{ ...baseMessage, timeline: [...timeline], isStreaming: true }} />;
+    const view = render(renderTurn());
+    for (let i = 0; i < 100; i++) {
+      timeline.push({ kind: 'reasoning', id: 'r' + i, sequence: i * 2, summary: '思考', detail: '合成摘要' + i, state: 'success' },
+        { kind: 'tool', id: 'c' + i, toolCallId: 'c' + i, sequence: i * 2 + 1, summary: '执行', toolName: 'Bash', state: 'success' });
+      if (i % 10 === 9) view.rerender(renderTurn());
+    }
+    expect(view.container.querySelector('.turn-timeline')!.childElementCount).toBe(2);
+    expect(view.container.querySelectorAll('.timeline-operation, .timeline-reasoning__body')).toHaveLength(0);
+    fireEvent.click(screen.getByText('想好了 · 100 段'));
+    await screen.findByText('合成摘要99');
+    timeline.push({ kind: 'reasoning', id: 'latest', sequence: 200, summary: '最后一步', detail: '最新摘要', state: 'running' });
+    view.rerender(renderTurn());
+    expect(screen.getByText('合成伙伴正在思考… · 101 段').closest('details')).toHaveAttribute('open');
+    expect(await screen.findByText('最新摘要')).toBeVisible();
+    expect(screen.getByText('运行命令 100 次')).toBeVisible();
+  });
+
   it('turns file tool logs into one friendly, previewable operation', () => {
     const onOpenArtifact = vi.fn();
     render(<TurnTimeline
@@ -345,9 +422,10 @@ describe('user-facing runtime presentation', () => {
     const timeline: NonNullable<Message['timeline']> = [
       { id: 'read', sequence: 1, kind: 'tool', toolCallId: 'read', toolName: 'read_file', summary: '读取文件', state: 'success' },
       { id: 'web', sequence: 2, kind: 'tool', toolCallId: 'web', toolName: 'mcp__fixture__web_search', summary: '查资料', state: 'success' },
-      { id: 'command', sequence: 3, kind: 'tool', toolCallId: 'command', toolName: 'Bash', summary: '运行命令', state: 'failure' },
+      { id: 'command', sequence: 3, kind: 'tool', toolCallId: 'command', toolName: 'Bash', summary: '运行命令', state: 'success' },
       { id: 'image', sequence: 4, kind: 'tool', toolCallId: 'image', toolName: 'imageGeneration', summary: '画图', state: 'running' },
-      { id: 'delivery', sequence: 5, kind: 'file', artifactId: 'output', name: '结果.md', summary: '交付文件', state: 'success' },
+      { id: 'failed', sequence: 5, kind: 'tool', toolCallId: 'failed', toolName: 'Bash', summary: '运行命令', state: 'failure' },
+      { id: 'delivery', sequence: 6, kind: 'file', artifactId: 'output', name: '结果.md', summary: '交付文件', state: 'success' },
     ];
     const props = { partnerName: '测试伙伴', onResolveAuthorization: vi.fn(), onResolveUserInput: vi.fn(), onOpenArtifact: vi.fn() };
     const view = render(<TurnTimeline {...props} message={{ ...baseMessage, timeline }} />);
@@ -355,19 +433,22 @@ describe('user-facing runtime presentation', () => {
     const details = summary.parentElement!;
     expect(details).not.toHaveAttribute('open');
     expect(within(summary).getByText(/正在执行 1 条/)).toBeVisible();
-    expect(within(summary).getByText(/1 次失败/)).toBeVisible();
+    expect(screen.getByText('电脑操作没有完成')).toBeVisible();
+    expect(screen.getByText('电脑操作没有完成').closest('details')).toBeNull();
     expect(screen.getByRole('button', { name: /结果\.md/ })).toBeVisible();
 
     fireEvent.click(summary);
     await waitFor(() => expect([...details.querySelectorAll('.timeline-operation > span')].map(row => row.textContent)).toEqual([
-      '测试伙伴看完 文件 了', '测试伙伴冲浪回来了', '电脑操作没有完成', '测试伙伴正在画图…',
+      '测试伙伴看完 文件 了', '测试伙伴冲浪回来了', '测试伙伴运行完命令了', '测试伙伴正在画图…',
     ]));
     view.rerender(<TurnTimeline {...props} message={{ ...baseMessage, timeline: [...timeline,
-      { id: 'image-end', sequence: 6, kind: 'tool', toolCallId: 'image', summary: '画图结束', state: 'success' },
+      { id: 'image-end', sequence: 7, kind: 'tool', toolCallId: 'image', summary: '画图结束', state: 'success' },
     ] }} />);
     expect(details).toHaveAttribute('open');
     expect(within(summary).queryByText(/正在执行/)).not.toBeInTheDocument();
-    expect(within(summary).getByText(/1 次失败/)).toBeVisible();
+    expect(screen.getByText('电脑操作没有完成')).toBeVisible();
+    fireEvent.click(summary);
+    await waitFor(() => expect(details.querySelector('.timeline-tool-group__body')).toBeNull());
   });
 
   it('hides status tools and turns deliver_file into only the independent delivery card', () => {
