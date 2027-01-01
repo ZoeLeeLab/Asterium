@@ -13,6 +13,9 @@
   "status": "stable",
   "codeEntries": [
     "src/main/runtime/AsteriumRuntimeTools.ts",
+    "src/main/runtime/PartnerCreationInstructions.ts",
+    "src/renderer/components/chat/creation/PartnerCreation.tsx",
+    "src/renderer/app/creationProgress.ts",
     "src/main/notebook/PartnerProjectNotebookService.ts",
     "src/main/api/ApiAgentRuntime.ts",
     "src/renderer/components/chat/toolPresentation.ts",
@@ -127,7 +130,7 @@
     "docs/conversation-workspace-and-memory-details.md",
     "docs/releases/1.2.0-beta.1.md"
   ],
-  "lastVerifiedCommit": "e34ec841ef2676e35a6b1435f0fe49d2ae3ae55d"
+  "lastVerifiedCommit": "91cc923251ddc93ef5145498aa7861babf2eb4bb"
 }
 ---
 
@@ -154,7 +157,7 @@ CLI 子进程单独关闭后台自更新，不更改用户全局设置，仍由�
 
 桌面单聊及其重答声明可显示卡片。主进程 `src/main/runtime/PartnerCreationInstructions.ts` 按会话范围提供可选排版说明，伙伴可按语境自行选择，`/创作` 可明确请求。API 和 Claude Code 使用系统上下文，Codex 在启动或续聊时提供，文本宿主在合适的消息中附加说明。群聊、工作室和其他渠道不主动附加。仅伙伴正文经 `MarkdownContent` 识别完整的 asterium 代码块，`src/renderer/components/chat/creation/` 校验声明并按需展示文字、插画、仪表和按钮。`src/renderer/app/creationProgress.ts` 使用独立的 IndexedDB 数值记录，按对话、消息、正文段、位置与内容区分，点击不回传模型，不执行任意脚本，不增加文件、网络或工具权限。详见[伙伴创作](../../partner-creations.md)。
 
-本轮为未发布源码增量，合成验证与真实模型验收分开记录。上方 lastVerifiedCommit 仍对应此前聊天时间线，创作功能待代码提交后绑定。待核验入口包括 `src/main/runtime/PartnerCreationInstructions.ts`、`src/renderer/components/chat/creation/PartnerCreation.tsx` 和 `src/renderer/app/creationProgress.ts`。
+本轮在合成会话中核验了自主排版说明、卡片交互与进度隔离。真实模型是否主动使用卡片、外部宿主的转发效果和安装体验仍待实际验收。
 
 ## 聊天操作记录
 
