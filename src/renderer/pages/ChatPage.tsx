@@ -643,17 +643,20 @@ export function ChatPage() {
     const root = messageListRef.current;
     if (!root || typeof MutationObserver === 'undefined') return;
     let pendingScroll: number | undefined;
-    const observer = new MutationObserver(() => {
+    const scheduleFollow = () => {
       if (!followLatestMessageRef.current || pendingScroll !== undefined) return;
       pendingScroll = window.requestAnimationFrame(() => {
         pendingScroll = undefined;
         if (followLatestMessageRef.current) root.scrollTop = root.scrollHeight;
       });
-    });
+    };
+    const observer = new MutationObserver(scheduleFollow);
+    root.addEventListener('creation-resize', scheduleFollow);
     observer.observe(root, { childList: true, subtree: true, characterData: true });
     messageListObserver.current = observer;
     return () => {
       observer.disconnect();
+      root.removeEventListener('creation-resize', scheduleFollow);
       messageListObserver.current = undefined;
       if (pendingScroll !== undefined) window.cancelAnimationFrame(pendingScroll);
     };
@@ -1776,7 +1779,13 @@ interface ChatMessageRow {
 
 function buildChatRows(conversation: Conversation | undefined, batches: DelegationBatchView[]): ChatMessageRow[] {
   if (!conversation) return [];
-  const rows = conversation.messages.map((message, index): ChatMessageRow => ({ key: `${message.id}:${index}`, message, batches: [] }));
+  // Prepending history should preserve existing DOM nodes and live frames.
+  const occurrences = new Map<string, number>();
+  const rows = conversation.messages.map((message): ChatMessageRow => {
+    const occurrence = occurrences.get(message.id) ?? 0;
+    occurrences.set(message.id, occurrence + 1);
+    return { key: JSON.stringify([message.id, occurrence]), message, batches: [] };
+  });
   const pendingRows = new Map<number, ChatMessageRow[]>();
 
   for (const batch of batches) {

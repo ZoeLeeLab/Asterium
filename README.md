@@ -26,7 +26,7 @@
 
 [下载 v1.2.0-beta.4](https://github.com/ZoeLeeLab/Asterium/releases/tag/v1.2.0-beta.4) · [本次更新](docs/releases/1.2.0-beta.4.md) · [查看全部版本](https://github.com/ZoeLeeLab/Asterium/releases) · [使用文档](#文档)
 
-当前源码为 `v1.4.0-beta.2`，[伙伴创作](docs/partner-creations.md) 支持在单聊中自由排版和制作互动网页，连续成功的工具操作从两次起折叠。当前为本地试用候选，详见[本轮更新](docs/releases/1.4.0-beta.2.md)。上方公开下载仍为 `v1.2.0-beta.4`。从旧版升级且使用接回伙伴的用户，请先阅读[群聊与工具迁移说明](docs/releases/1.3.0-beta.2.md)。
+当前源码为 `v1.4.0-beta.3`，[伙伴创作](docs/partner-creations.md) 支持在一条回复里穿插文字、局部装饰和互动内容。单聊关闭气泡后，双方消息靠两侧排列，共用聊天区背景。详见[本轮更新](docs/releases/1.4.0-beta.3.md)。上方公开下载仍为 `v1.2.0-beta.4`。从旧版升级且使用接回伙伴的用户，请先阅读[群聊与工具迁移说明](docs/releases/1.3.0-beta.2.md)。
 
 星丛是一款面向长期 AI 伙伴与多 Agent 协作的 Windows 桌面应用。
 
@@ -102,7 +102,7 @@ API 伙伴提供 DeepSeek、Kimi、OpenAI、Anthropic 和硅基流动的预设�
 
 伙伴忙起来时，同一条回复里的思考摘要会收在一起，连续成功的操作从两次起折叠成一行。想看过程，点开就能按顺序读。遇到操作失败或需要你确认的步骤，聊天里会单独显示。
 
-在开发分支的桌面单聊里，伙伴可以用 HTML、CSS 和 JavaScript 自己设计气泡、图文、交互时间轴或小游戏。照常聊天就可以，也能用「/创作」明确提出想法。作品可以在本机保存进度。点击后若想读取公开网页或访问工作区文件，还需要你确认。详见[伙伴创作试用说明](docs/partner-creations.md)。
+在开发分支的桌面单聊里，伙伴可以在一句话里点缀图案、给每句话配不同的底色，也可以让上面的选色按钮改变下方的图案。复杂的交互时间轴或小游戏仍可用 HTML、CSS 和 JavaScript 制作。照常聊天就可以，也能用「/创作」明确提出想法。作品可以在本机保存进度。点击后若想读取公开网页或访问工作区文件，还需要你确认。详见[伙伴创作试用说明](docs/partner-creations.md)。
 
 ### ✦ 建立伙伴工作室
 

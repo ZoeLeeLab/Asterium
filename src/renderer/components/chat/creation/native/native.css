@@ -1,0 +1,20 @@
+.reply-ui { display: flex; flex-direction: column; gap: .48em; align-items: flex-start; max-width: 100%; margin-block: .35em; overflow-wrap: anywhere; isolation: isolate; }
+.reply-ui-inline { display: inline-flex; flex-direction: row; flex-wrap: wrap; align-items: center; vertical-align: middle; margin: 0; }
+.reply-ui :is(span,button,img,svg,progress) { box-sizing: border-box; max-width: 100%; min-width: 0; }
+.reply-ui img { max-height: 420px; object-fit: contain; }
+.reply-ui svg { max-height: 480px; vertical-align: middle; }
+.reply-ui-box, .reply-ui-text { display: inline-block; white-space: pre-wrap; }
+.reply-ui :is(.reply-ui-row,.reply-ui-column,.reply-ui-grid) { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.reply-ui .reply-ui-column { flex-direction: column; align-items: flex-start; }
+.reply-ui .reply-ui-grid { display: grid; width: 100%; align-items: stretch; }
+.reply-ui button { font: inherit; text-align: inherit; color: inherit; background: var(--surface-soft); border: 1px solid var(--border); padding: .32em .75em; border-radius: 12px; cursor: pointer; transition: filter .16s ease; }
+.reply-ui button:hover { filter: brightness(.95); }
+.reply-ui button[aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -2px; }
+.reply-ui button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.reply-ui progress { accent-color: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .reply-ui [data-motion=pop] { animation: reply-pop .3s ease-out; }
+  .reply-ui [data-motion=fade] { animation: reply-fade .35s ease-out; }
+}
+@keyframes reply-pop { from { transform: scale(.9); opacity: .4; } }
+@keyframes reply-fade { from { opacity: .1; } }

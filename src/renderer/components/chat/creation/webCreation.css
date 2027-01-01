@@ -1,5 +1,5 @@
 .creation-web {
-  width: min(720px, 58vw);
+  width: 100%;
   max-width: 100%;
   min-height: 88px;
   margin-block: .45em;

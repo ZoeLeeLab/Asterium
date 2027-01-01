@@ -111,17 +111,36 @@ function MermaidDiagramRender({ source, theme }: { source: string; theme: 'defau
 }
 
 const CreationContext = createContext<{ scope: string; markdown: string } | undefined>(undefined);
+const NativeLayout = lazy(() => import('./creation/native/NativeLayout').then(module => ({ default: module.NativeLayout })));
 const WebCreation = lazy(() => import('./creation/WebCreation').then(module => ({ default: module.WebCreation })));
 const PartnerCreation = lazy(() => import('./creation/PartnerCreation').then(module => ({ default: module.PartnerCreation })));
 
 const markdownComponents: Components = {
   img: () => null,
+  code: function Code({node, children, className}) {
+    const context = useContext(CreationContext);
+    const start = node?.position?.start.offset, end = node?.position?.end.offset;
+    if (context && !className && typeof children === 'string' && children.startsWith('ui:<') &&
+        children.length <= 2048 && start !== undefined && end !== undefined &&
+        context.markdown.slice(start,end) === '`' + children + '`') {
+      return <Suspense fallback={null}><NativeLayout inline source={children.slice(3)} /></Suspense>;
+    }
+    return <code className={className}>{children}</code>;
+  },
   pre: function CodeBlock({ children: codeBlock, node }) {
     const context = useContext(CreationContext);
     const code = Array.isArray(codeBlock) ? codeBlock[0] : codeBlock;
     if (isValidElement<{ className?: string; children?: ReactNode }>(code)) {
       if (/(?:^|\s)language-mermaid(?:\s|$)/.test(code.props.className ?? '')) {
         return <MermaidDiagram source={textFromNode(code.props.children).replace(/\n$/, '')} />;
+      }
+      if (context && code.props.className === 'language-asterium-ui') {
+        const start = node?.position?.start.offset, end = node?.position?.end.offset;
+        const waiting = <span role="status">正在排版…</span>;
+        if (start !== undefined && end !== undefined && /^```asterium-ui[ \t]*\r?\n[\s\S]*\n[ \t]*```[ \t]*$/.test(context.markdown.slice(start,end))) {
+          return <Suspense fallback={waiting}><NativeLayout source={textFromNode(code.props.children).trim()} /></Suspense>;
+        }
+        if (context.scope === 'pending') return waiting;
       }
       const isWeb = code.props.className === 'language-asterium-html';
       if (context && (isWeb || code.props.className === 'language-asterium')) {
@@ -241,8 +260,8 @@ export const MarkdownContent = memo(function MarkdownContent({
   }, [annotations, components, isUserMessage, plain, remarkPlugins, rendersLocalLinks, source, tree]);
   const creation = useMemo(() => {
     if (!creationScope || isUserMessage) return;
-    if (creationScope === 'pending') return { scope: creationScope, markdown: '' };
-    if (source !== children || (source.match(/```asterium/g)?.length ?? 0) > 8) return;
+    if (creationScope === 'pending') return { scope: creationScope, markdown: source };
+    if (source !== children || (source.match(/```asterium(?!-ui)/g)?.length ?? 0) > 8) return;
     return { scope: creationScope, markdown: source };
   }, [creationScope, isUserMessage, source, children]);
   return <div className={`markdown-content ${className}`.trim()}>

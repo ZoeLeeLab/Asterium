@@ -1,4 +1,5 @@
 /* global window, document, getComputedStyle, requestAnimationFrame, cancelAnimationFrame, KeyboardEvent */
+import { hybridReply } from './fixtures/hybridReply.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
@@ -10,11 +11,12 @@ await runAutoTest(async () => {
   const config = { configFile: 'vite.renderer.config.ts', logLevel: 'error', cacheDir: autoTestOutput(), build: { outDir, emptyOutDir: false } };
   await build(config);
   const server = await preview({ ...config, preview: { host: '127.0.0.1', port: 0 } });
+  let context;
   try {
     const edgeRoot = process.env['ProgramFiles(x86)'] ?? process.env.ProgramFiles;
     const browser = await launchTestBrowser(chromium, { headless: true,
       ...(process.platform === 'win32' && edgeRoot ? { executablePath: path.join(edgeRoot, 'Microsoft', 'Edge', 'Application', 'msedge.exe') } : {}) });
-    const context = await browser.newContext({ viewport: { width: 1380, height: 860 } });
+    context = await browser.newContext({ viewport: { width: 1380, height: 860 } });
     const loader = await createTestViteServer({ configFile: 'vite.renderer.config.ts', server: { middlewareMode: true } });
     const { SingleChatHistoryStore } = await loader.ssrLoadModule(path.resolve('src/main/conversation/SingleChatHistoryStore.ts'));
     const history = new SingleChatHistoryStore(autoTestOutput());
@@ -29,15 +31,17 @@ await runAutoTest(async () => {
       return history.openRecent();
     });
     const page = await context.newPage();
-    const turns = 300;
+    const hybrid = process.env.ASTERIUM_AUTOTEST_HYBRID === '1';
+    const turns = hybrid ? Number(process.env.ASTERIUM_AUTOTEST_TURNS ?? 1000) : 300;
     const reasoningStress = process.env.ASTERIUM_AUTOTEST_REASONING_STRESS === '1';
-    await page.addInitScript(({ turnCount, reasoningStress }) => {
+    await page.addInitScript(({ turnCount, reasoningStress, hybrid, example }) => {
       const createdAt = '2026-09-07T09:00:00.000Z';
       const partnerId = 'fixture-partner', conversationId = 'fixture-chat', userId = 'asterium:user:local';
       const markdown = '## 示例回复\n\n这里有 **粗体**、列表和代码。\n\n- 项目一\n- 项目二\n\n| A | B |\n| --- | --- |\n| 示例 | 内容 |\n\n```ts\nconst value = 12;\n```';
+      const markup = hybrid ? '\n\n```asterium-ui\n<row><button add="n:1">点亮星光</button><value name="n"/></row>\n```\n\n一封 `ui:<text color="#856499">来信</text>`。' : '';
       const messages = Array.from({ length: turnCount * 2 }, (_, index) => ({
         id: `fixture-message-${index}`, authorId: index % 2 ? partnerId : userId, createdAt, status: 'delivered',
-        content: index % 2 ? `${markdown}\n\n示例 ${index}` : index === 0 ? '示例提问 0 独有检索词甲乙丙' : `示例提问 ${index}`,
+        content: hybrid && index === turnCount * 2 - 1 ? example : index % 2 ? `${markdown}${markup}\n\n示例 ${index}` : index === 0 ? '示例提问 0 独有检索词甲乙丙' : `示例提问 ${index}`,
         ...(index % 2 ? { runId: 'fixture-turn-' + Math.floor(index / 2), runState: 'completed' } : {}),
         ...(index === turnCount * 2 - 2 ? { clientMessageId: 'fixture-client-message' } : {}),
       }));
@@ -51,6 +55,16 @@ await runAutoTest(async () => {
         conversations: [{ id: conversationId, partnerId, title: '合成长对话', permissionMode: 'manual', planMode: 'default',
           sessionId: 'fixture-session', partnerRootGrantId: 'fixture-grant', updatedAt: createdAt, messages }],
       }));
+      if (hybrid) {
+        const stored = JSON.parse(localStorage.getItem('asterium.prototype.v7'));
+        const other = structuredClone(stored.partners[0]);
+        other.id = 'other';
+        other.publicIdentity.displayName = '另一位伙伴';
+        stored.partners.push(other);
+        stored.conversations.push({...stored.conversations[0], id:'other-chat', partnerId:other.id, title:'另一段合成对话',
+          sessionId:undefined, messages:[{id:'hello',authorId:other.id,createdAt,content:'在这里等你。',runState:'completed'}]});
+        localStorage.setItem('asterium.prototype.v7',JSON.stringify(stored));
+      }
       const fixture = window.__longChat = { polls: 0, sends: 0, deltas: 0, batches: [], historyReads: [] };
       window.asteriumDelegation = { list: async () => { fixture.polls++; return structuredClone(fixture.batches); } };
       window.asteriumConversations = {
@@ -111,17 +125,56 @@ await runAutoTest(async () => {
           send('run.completed');
         };
       };
-    }, { turnCount: turns, reasoningStress });
+    }, { turnCount: turns, reasoningStress, hybrid, example: hybridReply });
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/#/chat`);
     const viewport = page.getByRole('navigation', { name: '快速选择对话回合' });
     const marks = viewport.getByRole('button');
     await viewport.waitFor();
     const list = page.locator('.message-list');
     await list.getByText('原线程恢复的末尾。', { exact: true }).waitFor();
+    if (hybrid) {
+      await page.evaluate(() => document.documentElement.dataset.messageStyle = 'plain');
+      await page.setViewportSize({width:2560,height:1400});
+      const last = list.locator('.message-row').last();
+      await last.getByRole('button',{name:'雾蓝来信'}).click();
+      await last.getByRole('button',{name:/复制色号.*#bed8f2/}).waitFor();
+      assert.equal(await last.getByLabel('趴着的小羊').count(),1);
+      await page.evaluate(() => {
+        Object.defineProperty(navigator,'clipboard',{value:{writeText: async text => {window.__longChat.copied = text;}}});
+      });
+      await last.getByRole('button',{name:/复制色号/}).click();
+      await page.waitForFunction(() => window.__longChat.copied === '#bed8f2');
+      assert.equal(await list.locator('iframe').count(),0);
+      const stats = await list.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        const partner = el.querySelector('.message-row:not(.message-row--mine)').getBoundingClientRect();
+        const mine = el.querySelector('.message-row--mine').getBoundingClientRect();
+        return {left:partner.left-rect.left,right:rect.right-mine.right,
+          bg:getComputedStyle(el.closest('.message-canvas')).backgroundColor};
+      });
+      assert.ok(stats.left < 50 && stats.right < 50 && stats.bg === 'rgba(0, 0, 0, 0)', JSON.stringify(stats));
+      await page.screenshot({path:path.join(autoTestEvidence('hybrid'),'plain.png')});
+      await page.setViewportSize({width:1500,height:1000});
+      await page.evaluate(() => { document.documentElement.dataset.colorTheme = 'rainy-study'; document.documentElement.dataset.theme = 'dark'; });
+      await last.getByRole('button',{name:'午夜星河'}).click();
+      await last.getByRole('button',{name:/复制色号.*#424377/}).waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({path:path.join(autoTestEvidence('hybrid'),'rain.png')});
+      await page.evaluate(() => {
+        document.documentElement.dataset.messageStyle = 'bubble';
+        document.documentElement.dataset.colorTheme = 'asterium';
+        document.documentElement.dataset.theme = 'dark';
+      });
+      await page.setViewportSize({width:1160,height:840});
+      assert.ok(await last.evaluate(row => row.scrollWidth <= row.clientWidth + 1));
+      await page.screenshot({path:path.join(autoTestEvidence('hybrid'),'dark-bubble.png')});
+      await page.evaluate(() => { document.documentElement.dataset.messageStyle = 'plain'; document.documentElement.dataset.theme = 'light'; });
+      await page.setViewportSize({width:1380,height:860});
+    }
     assert.equal(await page.evaluate(() => window.__longChat.historyReads[0].threadId), 'fixture-session');
     assert.equal(await list.locator('.message-row').count(), 80);
     assert.equal(await marks.count(), 40);
-    assert.match(await marks.first().getAttribute('aria-label'), /^第 261 轮/);
+    assert.match(await marks.first().getAttribute('aria-label'), new RegExp('^第 ' + (turns - 39) + ' 轮'));
     assert.equal(await list.getByText(/独有检索词/).count(), 0);
 
     await page.getByRole('button', { name: '搜索当前对话', exact: true }).click();
@@ -132,11 +185,15 @@ await runAutoTest(async () => {
     await page.getByRole('button', { name: '回到底部', exact: true }).click();
     await list.getByText('原线程恢复的末尾。', { exact: true }).waitFor();
 
+    if (hybrid) await list.getByRole('button',{name:/复制色号.*#424377/}).waitFor();
     assert.equal(await page.getByRole('button', { name: '加载更早消息', exact: true }).count(), 0);
+    const previous = await list.locator('.message-row').last().elementHandle();
     await list.evaluate(element => element.scrollTop = 0);
     await list.hover();
     await page.mouse.wheel(0, -600);
     await page.waitForFunction(() => document.querySelectorAll('.message-list > .message-row').length >= 120);
+    assert.equal(await previous.evaluate(row => row.isConnected), true, 'prepending must preserve the last message node');
+    await previous.dispose();
     await marks.last().focus();
     await page.waitForFunction(() => {
       const rail = document.querySelector('.turn-navigator__viewport');
@@ -174,7 +231,7 @@ await runAutoTest(async () => {
     // The mock crosses the same serialization boundary on every poll. Changed receipts still appear and disappear.
     await page.evaluate(() => {
       window.__longChat.batches = [{ id: 'fixture-batch', conversationId: 'fixture-chat', partnerId: 'fixture-partner',
-        turnId: 'fixture-turn', messageId: 'fixture-message-598', requestId: 'fixture-request', createdAt: 0,
+        turnId: 'fixture-turn', messageId: document.querySelectorAll('.message-list [data-turn-id]').item(document.querySelectorAll('.message-list [data-turn-id]').length - 1).dataset.turnId, requestId: 'fixture-request', createdAt: 0,
         tasks: [{ id: 'fixture-task', targetPartnerId: 'fixture-partner', instruction: '示例委派', status: 'running' }] }];
     });
     const receipt = page.getByText('正在等小弟汇报回来', { exact: true });
@@ -192,6 +249,12 @@ await runAutoTest(async () => {
         const result = { tasks: [], frameGaps: [], compositions: 0, polls: window.__longChat.polls, deltas: window.__longChat.deltas };
         const observer = new PerformanceObserver(list => result.tasks.push(...list.getEntries().map(entry => entry.duration)));
         observer.observe({ type: 'longtask' });
+        const latencies = [];
+        const onInput = event => {
+          const start = event.timeStamp;
+          requestAnimationFrame(() => latencies.push(performance.now() - start));
+        };
+        document.addEventListener('input', onInput);
         const onComposition = () => { result.compositions++; };
         document.addEventListener('compositionupdate', onComposition);
         let last = performance.now();
@@ -200,12 +263,15 @@ await runAutoTest(async () => {
         frame = requestAnimationFrame(tick);
         window.__longChat.stopSample = () => {
           cancelAnimationFrame(frame);
+          document.removeEventListener('input', onInput);
+          latencies.sort((a,b) => a-b);
           document.removeEventListener('compositionupdate', onComposition);
           result.tasks.push(...observer.takeRecords().map(entry => entry.duration));
           observer.disconnect();
           return {
             polls: window.__longChat.polls - result.polls, deltas: window.__longChat.deltas - result.deltas,
             compositions: result.compositions, longTasksMs: result.tasks.map(Math.round),
+            inputNextFrameP95Ms: Math.round(latencies[Math.ceil(latencies.length * .95) - 1] ?? 0),
             worstFrameMs: Math.round(Math.max(0, ...result.frameGaps)),
           };
         };
@@ -277,10 +343,34 @@ await runAutoTest(async () => {
     assert.ok(await list.locator('.message-row').count() <= 240);
     await page.reload();
     await list.getByText(/片段 1。/).waitFor();
+    if (hybrid) {
+      page.setDefaultTimeout(8000);
+      async function selectChat(partner, title) {
+        const expand = page.getByRole('button', {name: '展开 ' + partner + ' 的对话', exact:true});
+        if (await expand.isVisible()) await expand.click();
+        else await page.getByRole('button', {name:title, exact:true}).click();
+      }
+      const heaps = [];
+      const counters = [];
+      for (let i=1; i<=25; i++) {
+        await selectChat('另一位伙伴','另一段合成对话');
+        await list.getByText('在这里等你。').waitFor();
+        assert.equal(await list.locator('.reply-ui, iframe').count(),0);
+        await selectChat('示例伙伴','合成长对话');
+        await list.getByRole('button',{name:/复制色号.*#424377/}).waitFor();
+        if (i%5 === 0) {
+          await cdp.send('HeapProfiler.collectGarbage');
+          heaps.push(Math.round((await cdp.send('Runtime.getHeapUsage')).usedSize/1024/1024));
+          counters.push(await cdp.send('Memory.getDOMCounters'));
+        }
+      }
+      console.log(JSON.stringify({switches:50,heapMiB:heaps,counters}));
+      assert.ok(heaps.at(-1) <= heaps[0] + 10);
+    }
     assert.equal(importCount, 1, 'the legacy snapshot must not re-run the migration');
-    await context.close();
-    await loader.close();
   } finally {
+    await context?.close();
+    server.httpServer.closeAllConnections?.();
     await new Promise((resolve, reject) => server.httpServer.close(error => error ? reject(error) : resolve()));
   }
 });

@@ -17,6 +17,8 @@ import {
   TerminalSquare,
   Wrench,
 } from 'lucide-react';
+import { useReplyLayout } from './creation/runtime/useReplyLayout';
+import { ReplyContext } from './creation/runtime/replyState';
 import { Fragment, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import type { Conversation, Message, TurnOperationCategory, TurnTimelineItem } from '../../types/domain';
 import { visibleAssistantText } from '../../app/messageQuote';
@@ -76,19 +78,20 @@ export function TurnTimeline({ creationConversationId, message, delegationReceip
   const blocks = useMemo(() => timeline?.length ? buildTimelineBlocks(timeline, coalescedTimeline, receipts, completed) : [],
     [timeline, coalescedTimeline, receipts, completed]);
   const liveText = message.isStreaming && blocks.at(-1);
+  const layout = useReplyLayout(message, creationConversationId, cacheParse, blocks);
   function creationScope(text: string, segment: string) {
-    if (!creationConversationId || !text.includes('```asterium') || message.error || message.runState === 'failed' || message.runState === 'cancelled') return;
+    if (!creationConversationId || (!text.includes('```asterium') && !text.includes('`ui:<')) || message.error || message.runState === 'failed' || message.runState === 'cancelled') return;
     return cacheParse ? JSON.stringify([creationConversationId, message.id, segment, message.authorId]) : 'pending';
   }
 
-  if (!timeline?.length) return <div className="turn-timeline">
+  if (!timeline?.length) return <ReplyContext.Provider value={layout}><div className="turn-timeline">
     {receipts.map(receipt => <Fragment key={receipt.id}>{receipt.card}</Fragment>)}
     {visibleAssistantText(message.content) && <SelectableMessageText className="assistant-quote-source" onSelection={onQuoteSelection}><MarkdownContent creationScope={creationScope(message.content, 'body')} cacheParse={cacheParse} streaming={message.isStreaming} onLocalArtifactLink={onLocalArtifactLink} onLocalArtifactContextMenu={onLocalArtifactContextMenu}>{visibleAssistantText(message.content)}</MarkdownContent></SelectableMessageText>}
     {message.toolNote && <details className="timeline-entry state-success"><summary><Check size={15} /><span>{message.toolNote}</span></summary></details>}
     {message.error && <div data-feedback="error" className="timeline-entry timeline-entry--error state-failure"><CircleAlert size={15} /><span>{friendlyErrorLabel(message.error.message, partnerName, message.error)}</span></div>}
-  </div>;
+  </div></ReplyContext.Provider>;
 
-  return <div className="turn-timeline" onContextMenu={onArtifactContextMenu && ((event) => {
+  return <ReplyContext.Provider value={layout}><div className="turn-timeline" onContextMenu={onArtifactContextMenu && ((event) => {
     if (event.defaultPrevented || !(event.target instanceof Element)) return;
     const id = event.target.closest<HTMLButtonElement>('button[data-artifact-id]')?.dataset.artifactId;
     if (id) onArtifactContextMenu(id, event);
@@ -103,7 +106,7 @@ export function TurnTimeline({ creationConversationId, message, delegationReceip
       if (block.kind === 'actions') return <ActionGroup key={block.id} rows={block.rows} partnerName={partnerName} onOpenArtifact={onOpenArtifact} />;
       return <TimelineRow key={block.id} row={block.row} partnerName={partnerName} messageError={message.error} pendingAuthorization={pendingAuthorization} pendingUserInput={pendingUserInput} onResolveAuthorization={onResolveAuthorization} onResolveUserInput={onResolveUserInput} onOpenArtifact={onOpenArtifact} />;
     })}
-  </div>;
+  </div></ReplyContext.Provider>;
 }
 
 function ActionGroup({ rows, partnerName, onOpenArtifact }: {

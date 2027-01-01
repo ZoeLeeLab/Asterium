@@ -690,6 +690,9 @@ button.message-attachment-card:hover:not(:disabled) { border-color: color-mix(in
 .timeline-file em { flex: 0 0 auto; color: var(--accent-strong); font-size: calc(9px * var(--ui-font-scale,1)); font-style: normal; }
 .turn-text-segment, .turn-timeline > .markdown-content { width: fit-content; min-width: 0; max-width: 100%; color: var(--text-strong); }
 .turn-text-segment > .markdown-content { width: fit-content; min-width: 0; max-width: 100%; }
+.message-canvas .message-row:not(.message-row--mine) :is(.message-stack, .message-bubble-row, .message-bubble, .turn-timeline, .assistant-quote-source, .markdown-content):has(.creation-web, .reply-ui-grid) {
+  width: 100%;
+}
 .turn-text-segment + .turn-text-segment { margin-top: -3px; }
 .timeline-reasoning { width: max-content; max-width: 100%; min-height: 24px; margin: 0; color: var(--muted); font-size: calc(10px * var(--ui-font-scale,1)); }
 .timeline-reasoning--plain { display: flex; min-height: 24px; align-items: center; gap: 5px; padding: 1px 4px; border-radius: 6px; background: color-mix(in srgb,var(--surface-soft) 38%,transparent); transition: background var(--motion-fast); }

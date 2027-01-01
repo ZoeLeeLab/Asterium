@@ -12,7 +12,13 @@
 :root[data-message-style='plain'] .message-row--mine .message-bubble-row { width: fit-content; justify-content: flex-end; }
 :root[data-message-style='plain'] .message-row .message-meta { padding-inline: 0; }
 :root[data-message-style='plain'] .message-row .delivery-state { position: static; margin-right: 8px; align-self: end; }
-:root[data-message-style='plain'] .message-canvas,
+:root[data-message-style='plain'] .center-stage .message-canvas {
+  background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none;
+}
+:root[data-message-style='plain'] .message-canvas .message-list > .message-row {
+  width: 100%; margin-inline: 0; padding-inline: 0;
+}
+:root[data-message-style='plain'] .message-canvas .message-row .message-bubble { background: transparent; }
 :root[data-message-style='plain'] .discussion-view { background: var(--surface-strong); }
 :root[data-custom-background] body { background-image: none; isolation: isolate; }
 :root[data-custom-background] body::before {

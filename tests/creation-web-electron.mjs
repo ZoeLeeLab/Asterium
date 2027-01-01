@@ -1,4 +1,4 @@
-/* global document, window */
+/* global document, window, requestAnimationFrame, getComputedStyle */
 import assert from 'node:assert/strict';
 import { builtinModules } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -63,7 +63,9 @@ await runAutoTest(async () => {
   const source = '给你留了三封信，想从哪一站开始读？\n\n' + '```asterium-html\n' + html + '\n```\n\n下次回来，我们还从这里出发。';
   const fixture = `import React from 'react'; import {createRoot} from 'react-dom/client';
     import {MarkdownContent} from './components/chat/MarkdownContent';
-    createRoot(document.getElementById('root')).render(<MarkdownContent creationScope='["chat-id","message","body","partner-id"]'>{${JSON.stringify(source)}}</MarkdownContent>);`;
+    const root = createRoot(document.getElementById('root'));
+    window.showBatch = () => root.render(<MarkdownContent creationScope='["chat-id","batch","body","partner-id"]'>{${JSON.stringify(Array.from({length:6},(_,i) => '```asterium-html\n<button>互动 '+i+'</button>\n```').join('\n\n'))}}</MarkdownContent>);
+    root.render(<MarkdownContent creationScope='["chat-id","message","body","partner-id"]'>{${JSON.stringify(source)}}</MarkdownContent>);`;
   await build({ configFile:false, logLevel:'error', cacheDir:out, define:{'process.env.NODE_ENV':'"production"'},
     plugins:[{name:'fixture',enforce:'pre',resolveId:id=>id.endsWith('fixture-card.tsx')?entry:null,load:id=>id.endsWith('fixture-card.tsx')?fixture:null}],
     build:{target:'esnext', outDir:out, emptyOutDir:false, lib:{entry,formats:['iife'],name:'CardTest',fileName:()=> 'render.js',cssFileName:'render'},
@@ -145,6 +147,20 @@ await runAutoTest(async () => {
     await page.reload();
     await frame.locator('#where').waitFor();
     assert.equal(await frame.locator('#where').innerText(),'日出观测台');
+    await page.evaluate(()=>window.showBatch());
+    await page.waitForFunction(()=>document.querySelectorAll('iframe').length===3);
+    await page.waitForFunction(()=>document.querySelectorAll('.creation-web > button').length===3);
+    await page.getByText('继续互动').last().click();
+    await page.frameLocator('iframe').last().getByText('互动 5').waitFor();
+    assert.equal(await page.locator('iframe').count(),3);
+    await page.evaluate(()=>{document.documentElement.style.fontSize='22px'; document.body.style.fontSize='22px'; document.documentElement.dataset.theme='dark';});
+    await page.frameLocator('iframe').last().locator('body').evaluate(async body=>{
+      for(let i=0;i<30;i++){
+        if(getComputedStyle(body).fontSize==='22px')return;
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+      }
+      throw Error('Theme did not reach the frame');
+    });
     console.log('Frame isolation, buttons, preload ownership and persisted state passed',evidence);
   } catch (error) { console.error(error); throw error; }
   finally {

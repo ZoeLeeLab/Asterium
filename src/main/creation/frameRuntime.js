@@ -9,6 +9,12 @@ window.addEventListener('message', event => {
   const pending = new Map();
   let seq = 0, activated = false;
   port.onmessage = ({data}) => {
+    if (data.type === 'theme') {
+      for (const key of ['fontFamily','fontSize','lineHeight','color']) {
+        document.documentElement.style.setProperty('--chat-' + key, data[key]);
+      }
+      return;
+    }
     const entry = pending.get(data.id);
     if (!entry) return;
     pending.delete(data.id);
@@ -35,6 +41,11 @@ window.addEventListener('message', event => {
     saving = true;
     defer(publish, 120);
   }
+  function flush() {
+    if (latest === undefined) return;
+    send({type:'save', state:latest});
+    latest = undefined;
+  }
   const api = Object.freeze({
     state: typeof saved === 'string' ? JSON.parse(saved) : null,
     save(value) {
@@ -59,7 +70,7 @@ window.addEventListener('message', event => {
     if (e.target?.closest?.('a,input[type=file]')) e.preventDefault();
     if (!e.isTrusted) return;
     activated = true;
-    defer(() => { activated = false; }, 0);
+    defer(() => { activated = false; flush(); }, 0);
   }, true);
   const input = window.HTMLInputElement.prototype;
   Object.defineProperty(input, 'showPicker', { value: undefined });
@@ -69,7 +80,7 @@ window.addEventListener('message', event => {
     if (height > 0 && height !== last) send({type:'size', height:last=height});
   });
   setInterval(() => send({type:'alive'}), 1500);
-  document.documentElement.innerHTML = '<meta charset="utf-8"><meta name="referrer" content="no-referrer"><style>body{margin:0;display:flow-root;overflow-wrap:anywhere;font:14px/1.55 system-ui,sans-serif;color:#303747}*{box-sizing:border-box}button,input,select,textarea{font:inherit}button{cursor:pointer}canvas,svg,img{max-width:100%}</style>' + source;
+  document.documentElement.innerHTML = '<meta charset="utf-8"><meta name="referrer" content="no-referrer"><style>body{margin:0;display:flow-root;overflow-wrap:anywhere;font-family:var(--chat-fontFamily,system-ui);font-size:var(--chat-fontSize,14px);line-height:var(--chat-lineHeight,1.55);color:var(--chat-color,#303747);background:transparent}*{box-sizing:border-box}button,input,select,textarea{font:inherit}button{cursor:pointer}canvas,svg,img{max-width:100%}</style>' + source;
   // The fixed shell has already loaded. Execute only inline scripts in document
   // order without reopening the document or resetting the isolated world.
   for (const script of Array.from(document.scripts)) {
